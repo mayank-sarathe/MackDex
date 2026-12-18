@@ -2,7 +2,7 @@
 
 A desktop shell for Android tablets and phones. Use a keyboard and mouse (or touch) with a top system bar, an app dock, floating windows and a layout that matches the desktop you already know.
 
-**Status:** early development. The current build is functionally Smart Dock 1.15.0 under the MackDex name; the new shell is being built on top of it. See [PLAN.md](PLAN.md).
+**Status:** early development. The current build is functionally Smart Dock 1.15.0 under the MackDex name; the new shell is being built on top of it. See [ROADMAP.md](ROADMAP.md).
 
 ## Planned layouts
 
