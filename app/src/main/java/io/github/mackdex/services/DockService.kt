@@ -163,6 +163,7 @@ private const val FLOATING_DOCK_MARGIN_DP = 8
 private const val QS_REOPEN_GUARD_MS = 250L
 private const val WINDOW_ANIMATION_MS = 900L
 private const val FLOATING_TITLE_HEIGHT_DP = 30
+private const val BAR_MENU_WIDTH_DP = 250
 private const val FLOATING_TITLE_OVERLAP_DP = 20
 private const val FLOATING_FRAME_EDGE_DP = 3
 private const val WINDOWS_11_ACCENT = 0xFF4CC2FF.toInt()
@@ -277,6 +278,29 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     /** The dock is an accessibility overlay while it sits in the reserved strip. */
     private fun dockWindowManager() =
         if (dockInReservedStrip) topBarWindowManager() else windowManager
+
+    /** Bar + Dock: Finder first, then Launchpad, a divider, and the apps. */
+    private fun applyMacDockStyle() {
+        if (!barDockLayout) return
+        val bar = dock ?: return
+        val finder = bar.findViewById<ImageView>(R.id.dock_finder_btn)
+        val target = finderPackage
+        finder.isVisible = target != null
+        if (target != null) {
+            finder.setImageDrawable(
+                try {
+                    packageManager.getApplicationIcon(target)
+                } catch (_: PackageManager.NameNotFoundException) {
+                    null
+                }
+            )
+            finder.contentDescription = getString(R.string.desktop_title)
+            finder.setOnClickListener { openFiles() }
+        }
+        bar.findViewById<View>(R.id.dock_separator).isVisible = true
+        if (sharedPreferences.getString("menu_icon_uri", "default") == "default")
+            appsBtn.setImageResource(R.drawable.ic_launchpad)
+    }
 
     /**
      * Dresses the bottom bar for the layout it stands in for. The parts are the same in
@@ -1757,6 +1781,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
         }
 
+        // Finder has its own fixed place at the head of the dock.
+        if (barDockLayout) finderPackage?.let { finder -> apps.removeAll { it.packageName == finder } }
+
         tasksGv.layoutParams.width = gridSize * apps.size
         val adapter = tasksGv.adapter
         if (adapter is DockAppAdapter && !recreateAdapter)
@@ -2557,6 +2584,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         placeRunningApps()
 
         applyTaskbarStyle()
+        applyMacDockStyle()
         if (dockInReservedStrip) {
             // A full-width strip over the navigation buttons, with the dock centred in it.
             dockLayoutParams.gravity = Gravity.BOTTOM
@@ -2578,7 +2606,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             // The taskbar layouts fill the strip themselves. Either way the buttons
             // shrink to fit its height.
             val buttonSize = dockHeight - Utils.dpToPx(context, 16)
-            for (button in listOf(appsBtn, backBtn, homeBtn, recentBtn, assistBtn)) {
+            val finderBtn = dock!!.findViewById<ImageView>(R.id.dock_finder_btn)
+            for (button in listOf(finderBtn, appsBtn, backBtn, homeBtn, recentBtn, assistBtn)) {
                 button.layoutParams = (button.layoutParams as LinearLayout.LayoutParams).apply {
                     width = buttonSize
                     height = buttonSize
@@ -2651,7 +2680,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // An app may already be in front when the bar is built, for example after a restart.
         scheduleFrontAppRefresh()
         bar.findViewById<View>(R.id.top_menu_btn).apply {
-            setOnClickListener { toggleSystemMenu() }
+            setOnClickListener { showBarMenu(it, systemMenuEntries()) }
             setOnLongClickListener {
                 launchApp(null, packageName)
                 true
@@ -2885,7 +2914,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         else hideFloatingBar()
     }
 
-    private fun appLabel(target: String): CharSequence = try {
+    private fun appLabel(target: String): CharSequence =
+        if (barDockLayout && target == finderPackage) getString(R.string.desktop_title)
+        else realAppLabel(target)
+
+    private fun realAppLabel(target: String): CharSequence = try {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(target, 0))
     } catch (_: PackageManager.NameNotFoundException) {
         ""
@@ -3211,99 +3244,160 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
+    /** The file manager stands in for Finder: the one chosen in Default apps, or the device's own. */
+    private val finderPackage: String? by lazy {
+        val chosen = sharedPreferences.getString("app_files", "").orEmpty()
+        listOf(
+            chosen, "com.mi.android.globalFileexplorer", "com.google.android.documentsui",
+            "com.android.documentsui", "com.google.android.apps.nbu.files"
+        ).firstOrNull { it.isNotEmpty() && packageManager.getLaunchIntentForPackage(it) != null }
+    }
+
+    private fun openFiles() {
+        val target = finderPackage
+        if (target != null) launchApp(null, target)
+        else Toast.makeText(context, R.string.something_wrong, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun item(label: Int, shortcut: String? = null, action: () -> Unit) =
+        MenuEntry(getString(label), shortcut, action = action)
+
+    private fun separator() = MenuEntry(null)
+
+    private fun sendKeys(command: String): () -> Unit = {
+        CoroutineScope(Dispatchers.Main).launch {
+            if (ShizukuManager.exec("input $command").exitCode != 0) needsShizukuToast()
+        }
+    }
+
+    /** The menu behind the logo, the counterpart of a desktop's system menu. */
+    private fun systemMenuEntries(): List<MenuEntry> = listOf(
+        item(R.string.gm_about_mackdex) { launchApp(null, packageName) },
+        separator(),
+        item(R.string.gm_system_settings) { launchApp(null, null, Intent(Settings.ACTION_SETTINGS)) },
+        item(R.string.gm_mackdex_settings) { launchApp(null, packageName) },
+        separator(),
+        MenuEntry(getString(R.string.shell_layout_title), enabled = false)
+    ) + listOf(
+        ShellLayout.BAR_DOCK to R.string.layout_name_bar_dock,
+        ShellLayout.CENTERED to R.string.layout_name_centered,
+        ShellLayout.CLASSIC to R.string.layout_name_classic,
+        ShellLayout.SHELF to R.string.layout_name_shelf
+    ).map { (layout, name) ->
+        // The shell rebuilds itself when this setting changes.
+        item(name) { sharedPreferences.edit { putString(ShellLayout.PREFERENCE, layout.id) } }
+    } + listOf(
+        separator(),
+        item(R.string.menu_tablet_mode) { switchToTabletMode() },
+        item(R.string.menu_screenshot) {
+            // Wait for the menu to leave the screen so it is not in the picture.
+            dockHandler.postDelayed({ takeScreenshot() }, 350)
+        },
+        separator(),
+        item(R.string.gm_restart_shut_down) { showPowerMenu() },
+        item(R.string.menu_lock) { lockScreen() }
+    )
+
     /**
      * Fills the top bar with the menus a desktop's menu bar has. Android apps do not hand
      * their own menus to the system, so these hold the actions that work for any app.
-     * With no app in front the menus belong to the desktop itself, named Finder.
+     * With no app in front the menus belong to the desktop itself, which is Finder.
      */
     private fun buildGlobalMenus(bar: View) {
         val host = bar.findViewById<LinearLayout>(R.id.top_menus)
         val title = bar.findViewById<TextView>(R.id.top_app_title)
         fun front() = frontAppPackage()
-        fun frontName() = front()?.let { appLabel(it) } ?: ""
-        fun key(command: String): () -> Unit = {
-            CoroutineScope(Dispatchers.Main).launch {
-                if (ShizukuManager.exec("input $command").exitCode != 0) needsShizukuToast()
-            }
-        }
         val allWindows: () -> Unit = { performGlobalAction(GLOBAL_ACTION_RECENTS) }
         val home: () -> Unit = { performGlobalAction(GLOBAL_ACTION_HOME) }
         val settings: () -> Unit = { launchApp(null, packageName) }
 
         title.setOnClickListener { anchor ->
             val target = front()
+            val name = target?.let { appLabel(it) } ?: getString(R.string.desktop_title)
             showBarMenu(anchor, if (target == null) listOf(
-                getString(R.string.gm_about_mackdex) to settings,
-                getString(R.string.menu_mackdex_settings) to settings,
-                getString(R.string.menu_system_settings) to {
-                    launchApp(null, null, Intent(Settings.ACTION_SETTINGS))
-                },
-                getString(R.string.menu_lock) to { lockScreen() }
+                MenuEntry(getString(R.string.gm_about_app, name), action = settings),
+                separator(),
+                item(R.string.gm_settings, "Ctrl+,", settings),
+                separator(),
+                item(R.string.gm_all_windows, action = allWindows),
+                separator(),
+                item(R.string.menu_lock) { lockScreen() }
             ) else listOf(
-                getString(R.string.gm_about_app, frontName()) to {
+                MenuEntry(getString(R.string.gm_about_app, name)) {
                     launchApp(
                         null, null, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                             .setData("package:$target".toUri())
                     )
                 },
-                getString(R.string.gm_hide_app, frontName()) to { minimizeFrontApp() },
-                getString(R.string.gm_quit_app, frontName()) to { closeFrontApp() }
+                separator(),
+                MenuEntry(getString(R.string.gm_hide_app, name), "Ctrl+H") { minimizeFrontApp() },
+                item(R.string.gm_all_windows, action = allWindows),
+                separator(),
+                MenuEntry(getString(R.string.gm_quit_app, name), "Ctrl+Q") { closeFrontApp() }
             ))
         }
-        val menus: List<Pair<Int, () -> List<Pair<String, () -> Unit>>>> = listOf(
+        val menus: List<Pair<Int, () -> List<MenuEntry>>> = listOf(
             R.string.gm_file to {
                 val target = front()
                 if (target == null) listOf(
-                    getString(R.string.gm_new_finder_window) to { openFiles() },
-                    getString(R.string.gm_all_apps) to { showAppMenu() }
+                    item(R.string.gm_new_finder_window, "Ctrl+N") { openFiles() },
+                    separator(),
+                    item(R.string.gm_all_apps) { showAppMenu() }
                 ) else listOf(
-                    getString(R.string.gm_new_window) to { launchApp(null, target, newInstance = true) },
-                    getString(R.string.gm_close_window) to { closeFrontApp() }
+                    item(R.string.gm_new_window, "Ctrl+N") { launchApp(null, target, newInstance = true) },
+                    separator(),
+                    item(R.string.gm_close_window, "Ctrl+W") { closeFrontApp() }
                 )
             },
             R.string.gm_edit to {
                 listOf(
-                    getString(R.string.gm_undo) to key("keycombination 113 54"),
-                    getString(R.string.gm_redo) to key("keycombination 113 59 54"),
-                    getString(R.string.gm_cut) to key("keyevent KEYCODE_CUT"),
-                    getString(R.string.gm_copy) to key("keyevent KEYCODE_COPY"),
-                    getString(R.string.gm_paste) to key("keyevent KEYCODE_PASTE"),
-                    getString(R.string.gm_select_all) to key("keycombination 113 29")
+                    item(R.string.gm_undo, "Ctrl+Z", sendKeys("keycombination 113 54")),
+                    item(R.string.gm_redo, "Ctrl+Shift+Z", sendKeys("keycombination 113 59 54")),
+                    separator(),
+                    item(R.string.gm_cut, "Ctrl+X", sendKeys("keyevent KEYCODE_CUT")),
+                    item(R.string.gm_copy, "Ctrl+C", sendKeys("keyevent KEYCODE_COPY")),
+                    item(R.string.gm_paste, "Ctrl+V", sendKeys("keyevent KEYCODE_PASTE")),
+                    separator(),
+                    item(R.string.gm_select_all, "Ctrl+A", sendKeys("keycombination 113 29"))
                 )
             },
             R.string.gm_view to {
                 listOfNotNull(
-                    (getString(R.string.gm_toggle_full_screen) to { toggleMaximize() })
-                        .takeIf { front() != null },
-                    getString(R.string.gm_show_desktop) to home,
-                    getString(R.string.gm_all_windows) to allWindows
+                    item(R.string.gm_toggle_full_screen) { toggleMaximize() }.takeIf { front() != null },
+                    separator().takeIf { front() != null },
+                    item(R.string.gm_show_desktop, action = home),
+                    item(R.string.gm_all_windows, action = allWindows)
                 )
             },
             R.string.gm_go to {
                 listOf(
-                    getString(R.string.win_back) to { performGlobalAction(GLOBAL_ACTION_BACK); Unit },
-                    getString(R.string.win_forward) to { goForward() },
-                    getString(R.string.gm_home) to home,
-                    getString(R.string.win_recents) to allWindows
+                    item(R.string.win_back, "Alt+Left") { performGlobalAction(GLOBAL_ACTION_BACK) },
+                    item(R.string.win_forward, "Alt+Right") { goForward() },
+                    separator(),
+                    item(R.string.gm_home, action = home),
+                    item(R.string.win_recents, action = allWindows)
                 )
             },
             R.string.gm_window to {
                 listOf(
-                    getString(R.string.gm_minimize) to { minimizeFrontApp() },
-                    getString(R.string.gm_zoom) to { toggleMaximize() },
-                    getString(R.string.gm_close_window) to { closeFrontApp() },
-                    getString(R.string.gm_all_windows) to allWindows
+                    item(R.string.gm_minimize, "Ctrl+M") { minimizeFrontApp() },
+                    item(R.string.gm_zoom) { toggleMaximize() },
+                    separator(),
+                    item(R.string.gm_all_windows, action = allWindows),
+                    separator(),
+                    item(R.string.gm_close_window, "Ctrl+W") { closeFrontApp() }
                 )
             },
             R.string.gm_help to {
                 listOf(
-                    getString(R.string.gm_help_online) to {
+                    item(R.string.gm_help_online) {
                         launchApp(
                             null, null,
                             Intent(Intent.ACTION_VIEW, "https://github.com/mayank-sarathe/MackDex#setup".toUri())
                         )
                     },
-                    getString(R.string.gm_about_mackdex) to settings
+                    separator(),
+                    item(R.string.gm_about_mackdex, action = settings)
                 )
             }
         )
@@ -3325,20 +3419,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
-    /** Opens the file manager: the one chosen in Default apps, or the device's own. */
-    private fun openFiles() {
-        val chosen = sharedPreferences.getString("app_files", "").orEmpty()
-        val candidates = listOf(chosen, "com.mi.android.globalFileexplorer", "com.google.android.documentsui", "com.android.documentsui", "com.google.android.apps.nbu.files")
-        val target = candidates.firstOrNull {
-            it.isNotEmpty() && packageManager.getLaunchIntentForPackage(it) != null
-        }
-        if (target != null) launchApp(null, target)
-        else Toast.makeText(context, R.string.something_wrong, Toast.LENGTH_SHORT).show()
-    }
-
-    /** Drops a plain text menu from the top bar, under the item that was tapped. */
-    @SuppressLint("ClickableViewAccessibility", "InflateParams")
-    private fun showBarMenu(anchor: View, entries: List<Pair<String, () -> Unit>>) {
+    /**
+     * Drops a menu from the top bar, under the item that was tapped: rows of text with an
+     * optional shortcut hint at the right, thin separators, and greyed section headers.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun showBarMenu(anchor: View, entries: List<MenuEntry>) {
         // The tap that closes an open menu as an outside touch must not reopen the same
         // menu, but it may open a different one.
         val reopening = menuAnchor === anchor &&
@@ -3346,34 +3432,66 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         hideSystemMenu()
         if (reopening) return
         menuAnchor = anchor
-        val view = LayoutInflater.from(context).inflate(R.layout.task_list, null)
-        ColorUtils.applyMainColor(context, sharedPreferences, view)
-        val layoutParams = Utils.makeWindowParams(-2, -2, context, preferSecondaryDisplay)
+        fun dp(value: Int) = Utils.dpToPx(context, value)
+        val menu = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.menu_glass)
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            minimumWidth = dp(230)
+            elevation = dp(8).toFloat()
+        }
+        for (entry in entries) {
+            if (entry.label == null) {
+                menu.addView(View(context).apply { setBackgroundColor(0x26FFFFFF) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                        setMargins(dp(9), dp(4), dp(9), dp(4))
+                    })
+                continue
+            }
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(11), 0, dp(11), 0)
+                if (entry.enabled) {
+                    setBackgroundResource(R.drawable.menu_item_bg)
+                    isClickable = true
+                    setOnClickListener {
+                        hideSystemMenu()
+                        entry.action?.invoke()
+                    }
+                }
+            }
+            row.addView(TextView(context).apply {
+                text = entry.label
+                textSize = if (entry.enabled) 13.5f else 11.5f
+                setTextColor(if (entry.enabled) 0xF2FFFFFF.toInt() else 0x80FFFFFF.toInt())
+                isSingleLine = true
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            if (entry.shortcut != null) row.addView(TextView(context).apply {
+                text = entry.shortcut
+                textSize = 12.5f
+                setTextColor(0x80FFFFFF.toInt())
+                setPadding(dp(24), 0, 0, 0)
+            })
+            menu.addView(row, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(if (entry.enabled) 30 else 22)
+            ))
+        }
+        // A fixed width: the rows stretch their label, so the menu cannot size itself.
+        val layoutParams = Utils.makeWindowParams(dp(BAR_MENU_WIDTH_DP), -2, context, preferSecondaryDisplay)
         layoutParams.gravity = Gravity.TOP or Gravity.START
         layoutParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         val location = IntArray(2)
         anchor.getLocationOnScreen(location)
         layoutParams.x = location[0]
-        layoutParams.y = topBarHeight + Utils.dpToPx(context, 4)
-        view.setOnTouchListener { _, event ->
+        layoutParams.y = topBarHeight + dp(3)
+        menu.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_OUTSIDE) hideSystemMenu()
             false
         }
-        val list = view.findViewById<ListView>(R.id.tasks_lv)
-        list.adapter = AppActionsAdapter(context, ArrayList(entries.map { Action(0, it.first) }))
-        list.setOnItemClickListener { _, _, position, _ ->
-            hideSystemMenu()
-            entries.getOrNull(position)?.second?.invoke()
-        }
-        windowManager.addView(view, layoutParams)
-        systemMenu = view
-    }
-
-    private fun toggleSystemMenu() {
-        // The tap that closes the menu as an outside touch must not reopen it.
-        if (SystemClock.uptimeMillis() - systemMenuHiddenAt < QS_REOPEN_GUARD_MS) return
-        if (systemMenu != null) hideSystemMenu() else showSystemMenu()
+        windowManager.addView(menu, layoutParams)
+        systemMenu = menu
     }
 
     private fun hideSystemMenu() {
@@ -3385,81 +3503,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         } catch (e: IllegalArgumentException) {
             Log.w("MackDex/Menu", "System menu window was already gone", e)
         }
-    }
-
-    /** The menu behind the top bar's MackDex button: settings, layout, modes and power. */
-    @SuppressLint("ClickableViewAccessibility", "InflateParams")
-    private fun showSystemMenu() {
-        val view = LayoutInflater.from(context).inflate(R.layout.task_list, null)
-        ColorUtils.applyMainColor(context, sharedPreferences, view)
-        val layoutParams = Utils.makeWindowParams(-2, -2, context, preferSecondaryDisplay)
-        layoutParams.gravity = Gravity.TOP or Gravity.START
-        layoutParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-        layoutParams.x = Utils.dpToPx(context, 6)
-        layoutParams.y = topBarHeight + Utils.dpToPx(context, 6)
-        view.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_OUTSIDE) hideSystemMenu()
-            false
-        }
-
-        val list = view.findViewById<ListView>(R.id.tasks_lv)
-        var entries: List<Pair<Action, () -> Unit>> = emptyList()
-        fun show(newEntries: List<Pair<Action, () -> Unit>>) {
-            entries = newEntries
-            list.adapter = AppActionsAdapter(context, ArrayList(newEntries.map { it.first }))
-        }
-
-        lateinit var mainEntries: List<Pair<Action, () -> Unit>>
-        val layoutEntries = listOf<Pair<Action, () -> Unit>>(
-            Action(R.drawable.ic_arrow_back, "") to { show(mainEntries) }
-        ) + listOf(
-            ShellLayout.BAR_DOCK to R.string.layout_name_bar_dock,
-            ShellLayout.CENTERED to R.string.layout_name_centered,
-            ShellLayout.CLASSIC to R.string.layout_name_classic,
-            ShellLayout.SHELF to R.string.layout_name_shelf
-        ).map { (layout, name) ->
-            Action(R.drawable.ic_layouts, getString(name)) to {
-                hideSystemMenu()
-                // The shell rebuilds itself when this setting changes.
-                sharedPreferences.edit { putString(ShellLayout.PREFERENCE, layout.id) }
-            }
-        }
-        mainEntries = listOf(
-            Action(R.drawable.ic_dock, getString(R.string.menu_mackdex_settings)) to {
-                hideSystemMenu()
-                launchApp(null, packageName)
-            },
-            Action(R.drawable.ic_settings, getString(R.string.menu_system_settings)) to {
-                hideSystemMenu()
-                launchApp(null, null, Intent(Settings.ACTION_SETTINGS))
-            },
-            Action(R.drawable.ic_layouts, getString(R.string.menu_layout)) to {
-                show(layoutEntries)
-            },
-            Action(R.drawable.ic_touch_mode, getString(R.string.menu_tablet_mode)) to {
-                hideSystemMenu()
-                switchToTabletMode()
-            },
-            Action(R.drawable.ic_screenshot, getString(R.string.menu_screenshot)) to {
-                hideSystemMenu()
-                // Wait for the menu to leave the screen so it is not in the picture.
-                dockHandler.postDelayed({ takeScreenshot() }, 350)
-            },
-            Action(R.drawable.ic_lock, getString(R.string.menu_lock)) to {
-                hideSystemMenu()
-                lockScreen()
-            },
-            Action(R.drawable.ic_power, getString(R.string.menu_power)) to {
-                hideSystemMenu()
-                showPowerMenu()
-            }
-        )
-        show(mainEntries)
-        list.setOnItemClickListener { _, _, position, _ -> entries.getOrNull(position)?.second?.invoke() }
-
-        windowManager.addView(view, layoutParams)
-        systemMenu = view
     }
 
     private fun switchToTabletMode() {
@@ -3726,3 +3769,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     }
 }
+
+/** One row of a top bar menu. A null [label] is a separator; a disabled entry is a section header. */
+private class MenuEntry(
+    val label: String?,
+    val shortcut: String? = null,
+    val enabled: Boolean = true,
+    val action: (() -> Unit)? = null
+)

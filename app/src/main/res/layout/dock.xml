@@ -157,11 +157,27 @@
             android:orientation="horizontal">
 
             <ImageView
+                android:id="@+id/dock_finder_btn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_margin="6dp"
+                android:visibility="gone" />
+
+            <ImageView
                 android:id="@+id/apps_btn"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:layout_margin="6dp"
                 android:src="@drawable/ic_apps_menu" />
+
+            <View
+                android:id="@+id/dock_separator"
+                android:layout_width="1dp"
+                android:layout_height="26dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
+                android:background="#40FFFFFF"
+                android:visibility="gone" />
 
             <ImageView
                 android:id="@+id/dock_search_btn"

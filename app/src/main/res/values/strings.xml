@@ -449,4 +449,8 @@
     <string name="gm_zoom">Maximise or restore</string>
     <string name="gm_help_online">MackDex help</string>
     <string name="gm_about_mackdex">About MackDex</string>
+    <string name="gm_system_settings">System Settings…</string>
+    <string name="gm_mackdex_settings">MackDex Settings…</string>
+    <string name="gm_restart_shut_down">Restart or Shut Down…</string>
+    <string name="gm_settings">Settings…</string>
 </resources>
