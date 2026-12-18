@@ -56,6 +56,10 @@ class ControlPanel(
         var busy = false
     }
 
+    // Names shown under the Wi-Fi and Bluetooth cards while they are on; null until known.
+    private var wifiName: String? = null
+    private var bluetoothName: String? = null
+
     private var panel: View? = null
     private var scope: CoroutineScope? = null
     private var cards: List<Card> = emptyList()
@@ -101,6 +105,13 @@ class ControlPanel(
             while (isActive) {
                 refresh(view)
                 delay(REFRESH_MS)
+            }
+        }
+        newScope.launch {
+            while (isActive) {
+                wifiName = ConnectionNames.wifi(context)
+                bluetoothName = ConnectionNames.bluetooth(context)
+                delay(NAMES_REFRESH_MS)
             }
         }
     }
@@ -219,10 +230,16 @@ class ControlPanel(
 
     private fun refresh(view: View) {
         cards.filterNot { it.busy }.forEach { paint(it, SystemToggles.isOn(context, it.toggle)) }
-        val battery = context.getSystemService(BatteryManager::class.java)
-            .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        view.findViewById<TextView>(R.id.panel_battery).text =
-            context.getString(R.string.battery_percent, battery)
+        val batteryManager = context.getSystemService(BatteryManager::class.java)
+        val battery = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        view.findViewById<TextView>(R.id.panel_battery).apply {
+            text = context.getString(R.string.battery_percent, battery)
+            // Set here because the panel is not inflated by AppCompat, which is what
+            // reads the compat drawable attribute in the layout.
+            setCompoundDrawablesRelativeWithIntrinsicBounds(
+                Utils.getBatteryDrawable(battery, batteryManager.isCharging), 0, 0, 0
+            )
+        }
     }
 
     private fun paint(card: Card, on: Boolean) {
@@ -232,7 +249,14 @@ class ControlPanel(
         )
         card.title.setTextColor(foreground)
         card.subtitle.setTextColor(foreground)
-        card.subtitle.setText(if (on) R.string.toggle_on else R.string.toggle_off)
+        val name = when (card.toggle) {
+            SystemToggle.WIFI -> wifiName
+            SystemToggle.BLUETOOTH -> bluetoothName
+            else -> null
+        }
+        card.subtitle.text =
+            if (on && name != null) name
+            else context.getString(if (on) R.string.toggle_on else R.string.toggle_off)
         card.icon.setColorFilter(foreground)
         card.more.setColorFilter(foreground)
     }
@@ -258,6 +282,7 @@ class ControlPanel(
         const val PANEL_WIDTH_DP = 400
         const val CARDS_PER_ROW = 2
         const val REFRESH_MS = 1_500L
+        const val NAMES_REFRESH_MS = 4_000L
         const val REOPEN_GUARD_MS = 250L
         const val SCREENSHOT_DELAY_MS = 350L
         const val CARD_ON_TEXT = 0xFF0E1B24.toInt()

@@ -142,7 +142,7 @@ class NotificationCenter(
         val notifications = host.notifications()
         val adapter = list.adapter
         if (adapter is NotificationAdapter) adapter.updateNotifications(notifications)
-        else list.adapter = NotificationAdapter(list.context, notifications, host)
+        else list.adapter = NotificationAdapter(list.context, notifications, host, cards = true)
         view.findViewById<View>(R.id.nc_empty).isVisible = notifications.isEmpty()
     }
 

@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.PorterDuff
 import android.service.notification.StatusBarNotification
+import android.text.format.DateUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -23,7 +24,9 @@ import io.github.mackdex.utils.Utils
 class NotificationAdapter(
     private val context: Context,
     private var notifications: Array<StatusBarNotification>,
-    private val listener: OnNotificationClickListener
+    private val listener: OnNotificationClickListener,
+    /** Card rows with an app name and time line, as the notification centre shows them. */
+    private val cards: Boolean = false
 ) : RecyclerView.Adapter<NotificationAdapter.ViewHolder>() {
     private var sharedPreferences: SharedPreferences =
         PreferenceManager.getDefaultSharedPreferences(context)
@@ -37,7 +40,7 @@ class NotificationAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, arg1: Int): ViewHolder {
         val itemLayoutView = LayoutInflater.from(parent.context).inflate(
-            R.layout.notification_entry, parent, false
+            if (cards) R.layout.notification_card else R.layout.notification_entry, parent, false
         )
         return ViewHolder(itemLayoutView)
     }
@@ -101,6 +104,16 @@ class NotificationAdapter(
         val formattedProgress = if (progress != 0) " $progress%" else ""
         viewHolder.notifTitle.text = notificationTitle + formattedProgress
         viewHolder.notifText.text = notificationText
+        viewHolder.notifText.visibility =
+            if (cards && notificationText.isNullOrEmpty()) View.GONE else View.VISIBLE
+        viewHolder.notifApp?.text = context.getString(
+            R.string.notification_app_and_time,
+            AppUtils.getPackageLabel(context, sbn.packageName),
+            DateUtils.getRelativeTimeSpanString(
+                sbn.postTime, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+                DateUtils.FORMAT_ABBREV_RELATIVE
+            )
+        )
         if (sbn.isClearable) {
             viewHolder.notifCancelBtn.alpha = 1f
             viewHolder.notifCancelBtn.setOnClickListener { view ->
@@ -119,7 +132,7 @@ class NotificationAdapter(
                 context, sharedPreferences,
                 viewHolder.notifIcon
             )
-            val padding = Utils.dpToPx(context, 14)
+            val padding = Utils.dpToPx(context, if (cards) 9 else 14)
             viewHolder.notifIcon.setPadding(padding, padding, padding, padding)
             viewHolder.notifIcon.setImageIcon(notification.smallIcon)
         }
@@ -141,6 +154,7 @@ class NotificationAdapter(
         var notifCancelBtn: ImageView = itemView.findViewById(R.id.notification_close_btn)
         var notifTitle: TextView = itemView.findViewById(R.id.notification_title_tv)
         var notifText: TextView = itemView.findViewById(R.id.notification_text_tv)
+        val notifApp: TextView? = itemView.findViewById(R.id.notification_app_tv)
         var notifActionsLayout: LinearLayout = itemView.findViewById(R.id.notification_actions_layout)
 
         fun bind(notification: StatusBarNotification, listener: OnNotificationClickListener) {

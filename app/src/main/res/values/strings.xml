@@ -390,4 +390,6 @@
     <string name="move_to_folder">Move to folder…</string>
     <string name="app_menu_folders_title">Group apps into folders</string>
     <string name="app_menu_folders_summary">Sorts apps into Office, Internet, Media and other folders. Long-press an app to move it.</string>
+    <string name="notification_app_and_time">%1$s · %2$s</string>
+    <string name="toggle_not_connected">Not connected</string>
 </resources>
