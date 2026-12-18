@@ -10,6 +10,11 @@
 - **Finder:** the file manager appears as Finder, keeps the first place in the dock, and is followed by a Launchpad button and a divider.
 - **macOS-style menus:** fixed-width menus with separators, section headers and shortcut hints; the logo opens a system menu with settings, layout, tablet mode, screenshot, shut down and lock.
 - **Control Centre after macOS:** toggle tiles whose round icon turns blue when on, Display and Sound tiles with thick pill sliders, and a row of quick actions.
+- **Traffic lights:** in Bar + Dock a floating window's title bar carries the red, yellow and green buttons at the left with the title centred, as on macOS; the back and forward buttons stay at the right. Can be turned off in Appearance.
+- **Launchpad:** the app drawer in Bar + Dock fills the screen above the dock, with a centred search field and folders in a seven-column grid.
+- **Spotlight and Control Centre icons** in the menu bar: the first opens Launchpad's search, the second the Control Centre.
+- **Title bar follows the window:** the bar and its frame appear about 130 ms after a window changes size, instead of lagging behind it, and fade in.
+- **Narrow screens:** menus that do not fit beside the clock drop out from the right, Help first.
 - **Notification Centre after macOS:** a column at the right edge with notifications on top and the calendar, events, world clocks and weather below, each as its own tile over the desktop.
 - **Dock labels:** with a mouse, the dock names the item under the pointer.
 - **Finder on the desktop:** with no app in front the menu bar belongs to the desktop, named Finder, with its own File and Finder menus.
@@ -23,6 +28,11 @@
 ### Fixed
 
 - Window buttons and the app name now appear for every app, including Settings, and for floating windows. The front app is read from what is on screen, so this no longer depends on Shizuku.
+- Window buttons were missing for apps whose window the accessibility service cannot read yet (Chrome, WhatsApp, Camera and others); the system's task list now fills in.
+- Split-screen halves and two-pane apps such as Settings count as docked, not floating.
+- Apps from third-party launchers (the old Smart Dock, for example) are treated as apps, not as the desktop.
+- Permission prompts no longer take the app's place as the front app.
+- MackDex's own settings window gets its title bar when it floats.
 - MackDex's own settings screen now has window buttons, and Home returns from it to the desktop.
 - The dock strip no longer shows on the lock screen.
 - Other home screen apps no longer appear in the dock as running apps.

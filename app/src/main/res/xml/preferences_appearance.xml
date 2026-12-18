@@ -5,6 +5,12 @@
         android:key="shell_layout"
         android:title="@string/shell_layout_title" />
 
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="mac_window_buttons"
+        android:summary="@string/mac_window_buttons_summary"
+        android:title="@string/mac_window_buttons_title" />
+
     <PreferenceCategory android:title="@string/general">
         <Preference
             android:key="dock_layout"

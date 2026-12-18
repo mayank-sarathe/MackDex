@@ -87,7 +87,13 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    override fun onPause() {
+        isShowing = false
+        super.onPause()
+    }
+
     override fun onResume() {
+        isShowing = true
         super.onResume()
         if (::permissionsDialog.isInitialized && permissionsDialog.isShowing) {
             updatePermissionsStatus()
@@ -310,5 +316,12 @@ class MainActivity : AppCompatActivity() {
             )
         }
         dialogBuilder.show()
+    }
+
+    companion object {
+        /** Whether MackDex's settings screen is the one being used right now. */
+        @Volatile
+        var isShowing = false
+            private set
     }
 }

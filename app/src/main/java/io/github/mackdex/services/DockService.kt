@@ -24,6 +24,7 @@ import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.content.pm.ActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.res.Configuration
@@ -162,6 +163,15 @@ private const val TOP_BAR_MIN_HEIGHT_DP = 30
 private const val FLOATING_DOCK_MARGIN_DP = 8
 private const val QS_REOPEN_GUARD_MS = 250L
 private const val WINDOW_ANIMATION_MS = 900L
+private const val FRONT_TICK_MS = 33L
+private const val FLOAT_STABLE_TICKS = 1
+private const val FLOAT_FADE_MS = 120L
+/** Permission prompts and the like float over an app; the app is the one in front. */
+private val SYSTEM_DIALOG_PACKAGES = setOf(
+    "com.google.android.permissioncontroller", "com.android.permissioncontroller"
+)
+private const val FLOATING_MIN_TOP_DP = 40
+private const val FRONT_TRACK_MS = 1_400L
 private const val FLOATING_TITLE_HEIGHT_DP = 30
 private const val BAR_MENU_WIDTH_DP = 250
 private const val FLOATING_TITLE_OVERLAP_DP = 20
@@ -216,6 +226,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var dockLabel: TextView? = null
     private var dockLabelParams: WindowManager.LayoutParams? = null
     private var floatingFrame: View? = null
+    private var floatingFrameBottom = 0
+    private var lastFloatBounds: Rect? = null
+    private var floatStableTicks = 0
     private var floatingFrameParams: WindowManager.LayoutParams? = null
 
     /** The top title bar of a maximised app in the taskbar layouts. */
@@ -1198,7 +1211,17 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val margins = Utils.dpToPx(context, 2)
         val statusBarHeight = DeviceUtils.getStatusBarHeight(context)
         val usableHeight = deviceHeight - dockHeight - statusBarHeight - margins
-        if (sharedPreferences.getBoolean("app_menu_fullscreen", false)) {
+        // In Bar + Dock the drawer is Launchpad: it fills the screen above the dock.
+        val launchpad = barDockLayout
+        val avatar = appMenu!!.findViewById<View>(R.id.avatar_iv)
+        avatar.isVisible = !launchpad
+        powerBtn.isVisible = !launchpad
+        val searchParams = searchEntry.layoutParams as LinearLayout.LayoutParams
+        val inset = if (launchpad) (deviceWidth * 0.28f).toInt() else 0
+        searchParams.marginStart = inset
+        searchParams.marginEnd = inset
+        searchEntry.layoutParams = searchParams
+        if (launchpad || sharedPreferences.getBoolean("app_menu_fullscreen", false)) {
             layoutParams =
                 Utils.makeWindowParams(
                     -1,
@@ -1212,8 +1235,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 appMenu!!.setPadding(padding, padding, padding, padding)
                 searchEntry.gravity = Gravity.CENTER
                 searchLayout.gravity = Gravity.CENTER
-                appsGv.layoutManager = GridLayoutManager(context, 10)
-                favoritesGv.layoutManager = GridLayoutManager(context, 10)
+                // Launchpad is seven wide, with room at the sides, like macOS's.
+                val columns = if (launchpad) 7 else 10
+                appsGv.layoutManager = GridLayoutManager(context, columns)
+                favoritesGv.layoutManager = GridLayoutManager(context, columns)
+                val side = if (launchpad) (deviceWidth * 0.12f).toInt() else 0
+                for (grid in listOf(appsGv, favoritesGv)) grid.setPadding(side, 0, side, 0)
             } else {
                 appsGv.layoutManager = GridLayoutManager(context, 5)
                 favoritesGv.layoutManager = GridLayoutManager(context, 5)
@@ -1258,6 +1285,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         ) Gravity.CENTER_HORIZONTAL else Gravity.START
         layoutParams.gravity = Gravity.BOTTOM or hAlign
         ColorUtils.applyMainColor(context, sharedPreferences, appMenu!!)
+        if (launchpad) {
+            appMenu!!.setBackgroundResource(R.drawable.launchpad_bg)
+            appMenu!!.backgroundTintList = null
+            appMenu!!.background.clearColorFilter()
+        }
         ColorUtils.applyColor(appsSeparator, getMainColors(sharedPreferences, this)[4])
 
         //Load apps
@@ -1334,7 +1366,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      */
     private fun renderDrawer() {
         val query = searchEt.text?.toString().orEmpty()
-        val large = sharedPreferences.getBoolean("app_menu_fullscreen", false)
+        val large = (sharedPreferences.getBoolean("app_menu_fullscreen", false) || barDockLayout)
                 && sharedPreferences.getInt("dock_layout", -1) != 0
         val group = drawerGroups.firstOrNull { it.folder == openFolder }
         if (query.length > 1 || !AppFolders.isEnabled(sharedPreferences)) {
@@ -2744,6 +2776,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
         bar.findViewById<View>(R.id.top_forward_btn).setOnClickListener { goForward() }
+        bar.findViewById<View>(R.id.top_spotlight_btn).setOnClickListener { toggleAppMenu() }
         bar.findViewById<View>(R.id.top_recents_btn).setOnClickListener {
             performGlobalAction(GLOBAL_ACTION_RECENTS)
         }
@@ -2768,7 +2801,18 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         })
         bar.setOnTouchListener { _, event -> swipe.onTouchEvent(event) }
 
-        if (!titleOnly) buildGlobalMenus(bar)
+        if (!titleOnly) {
+            buildGlobalMenus(bar)
+            bar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                if (!fittingMenus) {
+                    fittingMenus = true
+                    bar.post {
+                        fitBarMenus(bar)
+                        fittingMenus = false
+                    }
+                }
+            }
+        }
         if (titleOnly) {
             listOf(R.id.top_menu_btn, R.id.top_menus, R.id.date_btn, R.id.status_area)
                 .forEach { bar.findViewById<View>(it).isVisible = false }
@@ -2822,10 +2866,22 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      */
     private fun scheduleFrontAppRefresh() {
         if (windowControls.isEmpty()) return
-        frontAppHandler.removeCallbacksAndMessages(null)
-        frontAppHandler.postDelayed({ refreshFrontApp() }, WINDOW_CHANGE_SETTLE_MS)
-        // Window animations can outlast the first look.
-        frontAppHandler.postDelayed({ refreshFrontApp() }, WINDOW_ANIMATION_MS)
+        // Follow the window for as long as it may be moving: a tick every few frames keeps
+        // the title bar glued to it through the animation instead of arriving after it.
+        trackFrontAppUntil = SystemClock.uptimeMillis() + FRONT_TRACK_MS
+        frontAppHandler.removeCallbacks(frontAppTick)
+        frontAppHandler.post(frontAppTick)
+    }
+
+    private var lastFrontState = ""
+    private var lastDocked = false
+    private var trackFrontAppUntil = 0L
+    private val frontAppTick = object : Runnable {
+        override fun run() {
+            refreshFrontApp()
+            if (SystemClock.uptimeMillis() < trackFrontAppUntil)
+                frontAppHandler.postDelayed(this, FRONT_TICK_MS)
+        }
     }
 
     private fun createHotCorners() {
@@ -2981,10 +3037,22 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // Like a desktop's menu bar, the top bar always names what is in front.
         topBarTitle?.text =
             if (front == null && barDockLayout) getString(R.string.desktop_title) else label
+        val state = "front=${front?.first} bounds=${front?.second?.toShortString()} " +
+                "floating=$floating docked=$docked"
+        if (state != lastFrontState) {
+            lastFrontState = state
+            Log.d("MackDex/Front", state)
+        }
+        if (docked != lastDocked) {
+            // The buttons take room the menus may need, or give it back.
+            lastDocked = docked
+            fittedBarWidth = -1
+        }
         windowControls.forEach { it.isVisible = docked }
         titleBar?.isVisible = docked && !keyguardManager.isKeyguardLocked
         if (floating && !keyguardManager.isKeyguardLocked) showFloatingBar(front!!.second, label)
         else hideFloatingBar()
+
     }
 
     private fun appLabel(target: String): CharSequence =
@@ -2997,10 +3065,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         ""
     }
 
-    /** A window that leaves a clear part of the screen free is floating, not maximised. */
+    /**
+     * A window with free screen above or below it is floating. One that runs the full height
+     * is docked even when it is narrower than the screen: that is a split-screen half or
+     * one pane of an app that lays itself out in two, such as Settings.
+     */
     private fun isFloatingBounds(bounds: Rect): Boolean {
         val screen = screenBounds()
-        return bounds.width() < screen.width() * 0.97 || bounds.height() < screen.height() * 0.85
+        return bounds.height() < screen.height() * 0.9 ||
+                bounds.top > Utils.dpToPx(context, FLOATING_MIN_TOP_DP)
     }
 
     private fun frontAppPackage(): String? = frontWindow()?.first
@@ -3010,7 +3083,56 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      * screen that is not a desktop. This covers both a full-screen app and a floating
      * window over the desktop, and needs no Shizuku. Null on a bare desktop.
      */
-    private fun frontWindow(): Pair<String, Rect>? = try {
+    private fun frontWindow(): Pair<String, Rect>? {
+        val front = windowListFront() ?: taskListFront() ?: return null
+        // Which app is in front comes from the windows on screen, but where its window is
+        // comes from its task: a task has its final bounds the moment a change starts, while
+        // a window's reported bounds keep changing for a while after it looks settled.
+        return taskBoundsOf(front.first)?.let { front.first to it } ?: front
+    }
+
+    private fun taskBoundsOf(target: String): Rect? = try {
+        activityManagerWrapper?.getRunningTasks(10).orEmpty().firstOrNull { task ->
+            task.baseActivity?.packageName == target && isShowing(task) &&
+                    !(target == packageName && task.topActivity?.className.orEmpty().endsWith("LauncherActivity"))
+        }?.let { taskWindowBounds(it) }
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * The same answer from the system's task list, for when the window list cannot say: an
+     * app's window is not readable until it has drawn, and some apps never make it readable.
+     * Needs Shizuku.
+     */
+    private fun taskListFront(): Pair<String, Rect>? = try {
+        if (activityManagerWrapper == null) initWrappers()
+        val screen = screenBounds()
+        activityManagerWrapper?.getRunningTasks(10).orEmpty().firstNotNullOfOrNull { task ->
+            val owner = task.baseActivity?.packageName ?: return@firstNotNullOfOrNull null
+            val top = task.topActivity?.className.orEmpty()
+            val desktop = isLauncher(owner) && !(owner == packageName && !top.endsWith("LauncherActivity"))
+            if (desktop || owner.contains("systemui") || owner in SYSTEM_DIALOG_PACKAGES ||
+                !isShowing(task)
+            ) return@firstNotNullOfOrNull null
+            val bounds = taskWindowBounds(task) ?: return@firstNotNullOfOrNull null
+            if (!Rect.intersects(bounds, screen)) null else owner to bounds
+        }
+    } catch (e: Exception) {
+        Log.w("MackDex/Window", "Could not read the task list", e)
+        null
+    }
+
+    private fun taskWindowBounds(task: ActivityManager.RunningTaskInfo): Rect? = try {
+        val configuration = ActivityManager.RunningTaskInfo::class.java.getField("configuration").get(task)
+        val windowConfiguration = configuration.javaClass.getField("windowConfiguration").get(configuration)
+        (windowConfiguration.javaClass.getMethod("getBounds").invoke(windowConfiguration) as Rect)
+            .takeIf { !it.isEmpty }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun windowListFront(): Pair<String, Rect>? = try {
         val screen = screenBounds()
         val onScreen = windows
             .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
@@ -3020,15 +3142,19 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 // A minimised floating window is parked off screen; it is not in front.
                 if (owner == null || !Rect.intersects(bounds, screen)) null else owner to bounds
             }
-        // System UI also owns app-type windows (the navigation bar among them).
-        // MackDex's own windows are the desktop, unless its settings screen is open.
-        val front = onScreen.map { it.first }.firstOrNull {
-            if (it == packageName) !LauncherActivity.isShowing
-            else !isLauncher(it) && !it.contains("systemui")
+        // System UI also owns app-type windows (the navigation bar among them). Of
+        // MackDex's own windows only the full-screen desktop is not an app: its settings
+        // screen is one, whether it fills the screen or floats over the desktop.
+        fun isApp(entry: Pair<String, Rect>): Boolean = when {
+            entry.first == packageName ->
+                MainActivity.isShowing || isFloatingBounds(entry.second)
+            else -> !isLauncher(entry.first) && !entry.first.contains("systemui") &&
+                    entry.first !in SYSTEM_DIALOG_PACKAGES
         }
+        val front = onScreen.firstOrNull { isApp(it) }?.first
         // An app can have dialogs and popups on top of its main window; the main window
         // is the biggest one.
-        onScreen.filter { it.first == front }
+        onScreen.filter { it.first == front && isApp(it) }
             .maxByOrNull { it.second.width().toLong() * it.second.height() }
     } catch (e: Exception) {
         Log.w("MackDex/Window", "Could not read the windows on screen", e)
@@ -3038,8 +3164,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     @SuppressLint("ClickableViewAccessibility", "InflateParams")
     private fun showFloatingBar(bounds: Rect, label: CharSequence) {
         val height = Utils.dpToPx(context, FLOATING_TITLE_HEIGHT_DP)
+        val traffic = barDockLayout && sharedPreferences.getBoolean("mac_window_buttons", true)
         val bar = floatingBar ?: LayoutInflater.from(ContextThemeWrapper(this, R.style.AppTheme_Dock))
-            .inflate(R.layout.floating_title_bar, null).also { created ->
+            .inflate(if (traffic) R.layout.floating_title_bar_mac else R.layout.floating_title_bar, null)
+            .also { created ->
+                if (traffic) bindTrafficLights(created)
                 created.findViewById<View>(R.id.float_back_btn)
                     .setOnClickListener { performGlobalAction(GLOBAL_ACTION_BACK) }
                 created.findViewById<View>(R.id.float_forward_btn).setOnClickListener { goForward() }
@@ -3060,16 +3189,52 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 floatingBar = created
             }
         val params = floatingBarParams ?: return
-        bar.findViewById<TextView>(R.id.float_title).text = label
+        val title = bar.findViewById<TextView>(R.id.float_title)
+        if (title.text != label) title.text = label
+        // While the window is still moving (opening, shrinking, being dragged by the system)
+        // its reported position runs behind what is on screen, so the bar would sit in the
+        // wrong place. Keep it out of sight until the window has held still for two ticks.
+        if (bounds != lastFloatBounds) {
+            lastFloatBounds = Rect(bounds)
+            floatStableTicks = 0
+            bar.visibility = View.INVISIBLE
+            floatingFrame?.visibility = View.INVISIBLE
+            return
+        }
+        if (floatStableTicks < FLOAT_STABLE_TICKS) {
+            floatStableTicks++
+            if (floatStableTicks < FLOAT_STABLE_TICKS) return
+        }
+        // Fade in, so a window that has only just settled does not meet a bar that pops.
+        if (bar.visibility != View.VISIBLE) {
+            bar.alpha = 0f
+            bar.visibility = View.VISIBLE
+            bar.animate().alpha(1f).setDuration(FLOAT_FADE_MS).start()
+        }
+        floatingFrame?.let {
+            if (it.visibility != View.VISIBLE) {
+                it.alpha = 0f
+                it.visibility = View.VISIBLE
+                it.animate().alpha(1f).setDuration(FLOAT_FADE_MS).start()
+            }
+        }
         // The bar sits on the window's top edge, but never slides under the top of the screen.
         val highest = if (barDockLayout) topBarHeight else DeviceUtils.getStatusBarHeight(context)
         // The bar overlaps the top of the window by a little, covering the window's own
         // rounded corners and handle, so that bar and window read as one piece.
         val overlap = Utils.dpToPx(context, FLOATING_TITLE_OVERLAP_DP)
         val edge = Utils.dpToPx(context, FLOATING_FRAME_EDGE_DP)
-        params.x = bounds.left - edge
-        params.y = maxOf(bounds.top - height + overlap, highest)
-        params.width = bounds.width() + 2 * edge
+        val newX = bounds.left - edge
+        val newY = maxOf(bounds.top - height + overlap, highest)
+        val newWidth = bounds.width() + 2 * edge
+        // Nothing moved since the last tick: leave the windows alone.
+        if (params.x == newX && params.y == newY && params.width == newWidth &&
+            floatingFrameBottom == bounds.bottom
+        ) return
+        floatingFrameBottom = bounds.bottom
+        params.x = newX
+        params.y = newY
+        params.width = newWidth
         windowManager.updateViewLayout(bar, params)
 
         // The frame wraps window and bar together. It only draws an outline and lets
@@ -3095,6 +3260,25 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         windowManager.updateViewLayout(frame, frameParams)
     }
 
+    /** The glyphs inside the three lights only appear while the pointer is over them. */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun bindTrafficLights(bar: View) {
+        val lights = listOf(
+            bar.findViewById<ImageView>(R.id.float_close_btn) to R.drawable.ic_tl_close,
+            bar.findViewById<ImageView>(R.id.float_minimize_btn) to R.drawable.ic_tl_min,
+            bar.findViewById<ImageView>(R.id.float_maximize_btn) to R.drawable.ic_tl_zoom
+        )
+        val hover = View.OnHoverListener { _, event ->
+            val over = event.action == MotionEvent.ACTION_HOVER_ENTER ||
+                    event.action == MotionEvent.ACTION_HOVER_MOVE
+            lights.forEach { (view, glyph) ->
+                if (over) view.setImageResource(glyph) else view.setImageDrawable(null)
+            }
+            false
+        }
+        lights.forEach { (view, _) -> view.setOnHoverListener(hover) }
+    }
+
     private fun hideFloatingBar() {
         floatingFrame?.let {
             try {
@@ -3105,6 +3289,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         floatingFrame = null
         floatingFrameParams = null
+        lastFloatBounds = null
+        floatStableTicks = 0
         val bar = floatingBar ?: return
         floatingBar = null
         floatingBarParams = null
@@ -3172,9 +3358,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private val launcherPackages: Set<String> by lazy {
         packageManager.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
-        ).map { it.activityInfo.packageName }
+        ).map { it.activityInfo }
             // Settings registers a fallback home screen for first boot; it is not a desktop.
-            .filterNot { it == "com.android.settings" }.toSet() + packageName
+            // A launcher the user installed is an app like any other as far as its windows go:
+            // MackDex's desktop and the device's own launcher are the ones that stand for it.
+            .filter { it.packageName != "com.android.settings" }
+            .filter { it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 }
+            .map { it.packageName }.toSet() + packageName
     }
 
     private fun isLauncher(candidate: String) = candidate in launcherPackages
@@ -3302,8 +3492,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                         "-c android.intent.category.LAUNCHER -n ${launcher.flattenToShortString()}"
             )
             if (result.exitCode != 0) needsShizukuToast()
-            delay(WINDOW_ANIMATION_MS)
-            refreshFrontApp()
+            scheduleFrontAppRefresh()
         }
     }
 
@@ -3315,6 +3504,27 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             Log.w("MackDex/Window", "Could not close task ${task.taskId}", e)
             needsShizukuToast()
         }
+    }
+
+    private var fittingMenus = false
+    private var fittedBarWidth = -1
+
+    /**
+     * On a narrow screen the menus would run into the centred clock. Menus drop out from the
+     * right (Help first) until what is left fits; a new screen width starts over.
+     */
+    private fun fitBarMenus(bar: View) {
+        val host = bar.findViewById<LinearLayout>(R.id.top_menus)
+        val clock = bar.findViewById<View>(R.id.date_btn)
+        val cluster = host.parent as? View ?: return
+        val labels = (0 until host.childCount).map { host.getChildAt(it) }
+        if (bar.width != fittedBarWidth) {
+            fittedBarWidth = bar.width
+            labels.forEach { it.visibility = View.VISIBLE }
+            return
+        }
+        val limit = clock.left - Utils.dpToPx(context, 8)
+        if (cluster.right > limit) labels.lastOrNull { it.isVisible }?.visibility = View.GONE
     }
 
     /** The file manager stands in for Finder: the one chosen in Default apps, or the device's own. */

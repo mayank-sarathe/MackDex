@@ -456,4 +456,6 @@
     <string name="cc_display">Display</string>
     <string name="cc_sound">Sound</string>
     <string name="dock_launchpad">Launchpad</string>
+    <string name="mac_window_buttons_title">Traffic-light window buttons</string>
+    <string name="mac_window_buttons_summary">In Bar + Dock, floating windows carry the red, yellow and green buttons at the left of their title, as on macOS. Off puts the buttons at the right.</string>
 </resources>
