@@ -379,4 +379,15 @@
     <string name="nc_weather_enable">Show weather</string>
     <string name="nc_weather_enable_summary">Sends the city name below to open-meteo.com to fetch a forecast</string>
     <string name="nc_weather_city">City</string>
+    <string name="folder_office">Office</string>
+    <string name="folder_internet">Internet</string>
+    <string name="folder_social">Social</string>
+    <string name="folder_media">Media</string>
+    <string name="folder_games">Games</string>
+    <string name="folder_utilities">Utilities</string>
+    <string name="folder_system">System</string>
+    <string name="folder_other">Other</string>
+    <string name="move_to_folder">Move to folder…</string>
+    <string name="app_menu_folders_title">Group apps into folders</string>
+    <string name="app_menu_folders_summary">Sorts apps into Office, Internet, Media and other folders. Long-press an app to move it.</string>
 </resources>

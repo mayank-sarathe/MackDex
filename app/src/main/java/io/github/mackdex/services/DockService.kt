@@ -98,6 +98,10 @@ import io.github.mackdex.activities.LAUNCHER_RESUMED
 import io.github.mackdex.activities.MainActivity
 import io.github.mackdex.adapters.AppActionsAdapter
 import io.github.mackdex.adapters.AppAdapter
+import io.github.mackdex.drawer.AppFolder
+import io.github.mackdex.drawer.AppFolders
+import io.github.mackdex.drawer.FolderAdapter
+import io.github.mackdex.drawer.FolderGroup
 import io.github.mackdex.adapters.AppAdapter.OnAppClickListener
 import io.github.mackdex.adapters.AppShortcutAdapter
 import io.github.mackdex.adapters.AppTaskAdapter
@@ -188,6 +192,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private lateinit var windowManager: WindowManager
     private lateinit var appsSeparator: View
     private var appMenuVisible = false
+    private var drawerApps: List<App> = emptyList()
+    private var drawerGroups: List<FolderGroup> = emptyList()
+    private var openFolder: AppFolder? = null
+    private var drawerShowing: Any? = null
+    private lateinit var folderHeader: View
+    private lateinit var folderTitleTv: TextView
     private var powerMenuVisible = false
     private var isPinned = false
     private var quickSettingsPanelVisible = false
@@ -433,6 +443,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             actions.add(Action(R.drawable.ic_remove_favorite, getString(R.string.remove)))
         if (getPinActions(app).isNotEmpty())
             actions.add(Action(R.drawable.ic_pin, getString(R.string.add_to)))
+        if (AppFolders.isEnabled(sharedPreferences))
+            actions.add(Action(R.drawable.ic_folder, getString(R.string.move_to_folder)))
 
         return actions
     }
@@ -1011,8 +1023,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 width.coerceAtMost(deviceWidth - margins * 2), height.coerceAtMost(usableHeight),
                 context, preferSecondaryDisplay
             )
-            layoutParams.x = margins
-            layoutParams.y = margins + dockHeight
+            layoutParams.x = if (barDockLayout) 0 else margins
+            layoutParams.y = margins + dockHeight +
+                    if (barDockLayout) Utils.dpToPx(context, FLOATING_DOCK_MARGIN_DP * 2) else 0
             appsGv.layoutManager = GridLayoutManager(
                 context,
                 sharedPreferences.getString("num_columns", "5")!!.toInt()
@@ -1029,7 +1042,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         layoutParams.flags = (WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                 or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
-        val hAlign = if (sharedPreferences.getBoolean(
+        val hAlign = if (barDockLayout || sharedPreferences.getBoolean(
                 "center_app_menu",
                 false
             )
@@ -1076,12 +1089,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     fun hideAppMenu() {
+        openFolder = null
         searchEt.setText("")
-        // Reset filter
-        val adapter = appsGv.adapter
-        if (adapter is AppAdapter) {
-            adapter.filter("")
-        }
         windowManager.removeView(appMenu)
         appMenuVisible = false
     }
@@ -1098,19 +1107,52 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             )!!
             val apps = fetchInstalledApps().filterNot { hiddenApps.contains(it.packageName) }
 
+            val groups = AppFolders.group(context, sharedPreferences, apps)
+
             withContext(Dispatchers.Main) {
-                val menuFullscreen = sharedPreferences.getBoolean("app_menu_fullscreen", false)
-                val phoneLayout = sharedPreferences.getInt("dock_layout", -1) == 0
-                //TODO: Implement efficient adapter
-                val existingAdapter = appsGv.adapter
-                if (existingAdapter is AppAdapter && !recreateAdapter) {
-                    existingAdapter.updateApps(apps)
-                } else {
-                    appsGv.adapter = AppAdapter(
-                        context, apps, this@DockService,
-                        menuFullscreen && !phoneLayout, iconPackUtils
-                    )
+                if (appMenu == null) return@withContext
+                drawerApps = apps
+                drawerGroups = groups
+                drawerShowing = null
+                renderDrawer()
+            }
+        }
+    }
+
+    /**
+     * Shows what the drawer should show right now: search results while a query is typed,
+     * the apps of the open folder, the folders, or every app when folders are turned off.
+     */
+    private fun renderDrawer() {
+        val query = searchEt.text?.toString().orEmpty()
+        val large = sharedPreferences.getBoolean("app_menu_fullscreen", false)
+                && sharedPreferences.getInt("dock_layout", -1) != 0
+        val group = drawerGroups.firstOrNull { it.folder == openFolder }
+        if (query.length > 1 || !AppFolders.isEnabled(sharedPreferences)) {
+            folderHeader.visibility = View.GONE
+            var adapter = appsGv.adapter
+            if (adapter !is AppAdapter || drawerShowing != "all") {
+                adapter = AppAdapter(context, drawerApps, this, large, iconPackUtils)
+                appsGv.adapter = adapter
+                drawerShowing = "all"
+            }
+            adapter.filter(query)
+        } else if (group != null) {
+            folderHeader.visibility = View.VISIBLE
+            folderTitleTv.text = getString(group.folder.titleRes)
+            if (drawerShowing != group.folder) {
+                appsGv.adapter = AppAdapter(context, group.apps, this, large, iconPackUtils)
+                drawerShowing = group.folder
+            }
+        } else {
+            openFolder = null
+            folderHeader.visibility = View.GONE
+            if (drawerShowing != "folders") {
+                appsGv.adapter = FolderAdapter(context, drawerGroups, iconPackUtils) { folder ->
+                    openFolder = folder
+                    renderDrawer()
                 }
+                drawerShowing = "folders"
             }
         }
     }
@@ -1249,10 +1291,25 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         val actionsLv = view.findViewById<ListView>(R.id.tasks_lv)
         actionsLv.adapter = AppActionsAdapter(context, getAppActions(app))
+        var pickingFolder = false
         actionsLv.setOnItemClickListener { adapterView, _, position, _ ->
             if (adapterView.getItemAtPosition(position) is Action) {
                 val action = adapterView.getItemAtPosition(position) as Action
-                if (action.text == getString(R.string.manage)) {
+                val pickedFolder = if (pickingFolder)
+                    AppFolder.values().firstOrNull { getString(it.titleRes) == action.text } else null
+                pickingFolder = false
+                if (pickedFolder != null) {
+                    AppFolders.setFolder(sharedPreferences, app.packageName, pickedFolder)
+                    updateAppMenu()
+                    windowManager.removeView(view)
+                } else if (action.text == getString(R.string.move_to_folder)) {
+                    val actions = ArrayList<Action>()
+                    actions.add(Action(R.drawable.ic_arrow_back, ""))
+                    for (folder in AppFolder.values())
+                        actions.add(Action(R.drawable.ic_folder, getString(folder.titleRes)))
+                    actionsLv.adapter = AppActionsAdapter(context, actions)
+                    pickingFolder = true
+                } else if (action.text == getString(R.string.manage)) {
                     val actions = ArrayList<Action>()
                     actions.add(Action(R.drawable.ic_arrow_back, ""))
                     actions.add(Action(R.drawable.ic_info, getString(R.string.app_info)))
@@ -2417,6 +2474,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val title = topBarTitle ?: return
         // System UI and its vendor plug-ins (shade, volume dialog) are not apps the user opened.
         if (foregroundPackage == null || foregroundPackage.contains("systemui")) return
+        // Neither is the on-screen keyboard.
+        val keyboard = Settings.Secure.getString(
+            contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD
+        )?.substringBefore('/')
+        if (foregroundPackage == keyboard) return
         if (foregroundPackage == packageName) {
             // MackDex's own panels and menus are not an app change; only its desktop is.
             if (windowClass == LauncherActivity::class.java.name) title.text = ""
@@ -2464,6 +2526,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         searchLayout = appMenu!!.findViewById(R.id.search_layout)
         searchTv = appMenu!!.findViewById(R.id.search_tv)
         appsSeparator = appMenu!!.findViewById(R.id.apps_separator)
+        folderHeader = appMenu!!.findViewById(R.id.folder_header)
+        folderTitleTv = appMenu!!.findViewById(R.id.folder_title_tv)
+        folderHeader.setOnClickListener {
+            openFolder = null
+            renderDrawer()
+        }
         val avatarIv = appMenu!!.findViewById<ImageView>(R.id.avatar_iv)
         powerBtn.setOnClickListener {
             if (sharedPreferences.getBoolean("enable_power_menu", false)) {
@@ -2488,8 +2556,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
         searchEt.addTextChangedListener { text ->
             if (text != null) {
-                val appAdapter = appsGv.adapter as AppAdapter
-                appAdapter.filter(text.toString())
+                renderDrawer()
                 if (text.length > 1) {
                     searchLayout.visibility = View.VISIBLE
                     searchTv.text =
@@ -2509,7 +2576,20 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
         searchEt.setOnKeyListener { _, code, event ->
             if (event.action == KeyEvent.ACTION_DOWN) {
-                if (code == KeyEvent.KEYCODE_ENTER && searchEt.text.toString().length > 1) {
+                val firstResult = (appsGv.adapter as? AppAdapter)?.firstApp()
+                if (code == KeyEvent.KEYCODE_ENTER && searchEt.text.toString().length > 1
+                    && firstResult != null
+                ) {
+                    // Enter opens the top result; with no result it searches the web.
+                    onAppClicked(firstResult, appsGv)
+                    return@setOnKeyListener true
+                } else if (code == KeyEvent.KEYCODE_ESCAPE && openFolder != null
+                    && searchEt.text.isEmpty()
+                ) {
+                    openFolder = null
+                    renderDrawer()
+                    return@setOnKeyListener true
+                } else if (code == KeyEvent.KEYCODE_ENTER && searchEt.text.toString().length > 1) {
                     try {
                         launchApp(
                             null, null,

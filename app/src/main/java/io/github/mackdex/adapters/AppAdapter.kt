@@ -99,6 +99,9 @@ class AppAdapter(
         return apps.size
     }
 
+    /** The first app currently shown, which Enter launches from the search box. */
+    fun firstApp(): App? = apps.firstOrNull()
+
     fun updateApps(newApps: List<App>) {
         this.apps = newApps
         this.allApps.clear()

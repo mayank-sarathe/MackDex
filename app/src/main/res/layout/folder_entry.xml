@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?android:attr/selectableItemBackground"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingTop="8dp"
+    android:paddingBottom="8dp">
+
+    <GridLayout
+        android:layout_width="72dp"
+        android:layout_height="72dp"
+        android:background="@drawable/folder_tile_bg"
+        android:columnCount="2"
+        android:padding="8dp"
+        android:rowCount="2">
+
+        <ImageView
+            android:id="@+id/folder_preview_1"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_margin="2dp" />
+
+        <ImageView
+            android:id="@+id/folder_preview_2"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_margin="2dp" />
+
+        <ImageView
+            android:id="@+id/folder_preview_3"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_margin="2dp" />
+
+        <ImageView
+            android:id="@+id/folder_preview_4"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_margin="2dp" />
+    </GridLayout>
+
+    <TextView
+        android:id="@+id/folder_name_tv"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#FFFFFF"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/folder_count_tv"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="#99FFFFFF"
+        android:textSize="12sp" />
+
+</LinearLayout>
