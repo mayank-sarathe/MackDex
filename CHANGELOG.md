@@ -8,7 +8,8 @@
 - **Recent apps** button in the top bar.
 - **MackDex logo as the app icon**, dark on white in light mode and light on dark in dark mode.
 - **Minimise like macOS:** a floating window is tucked away on its own and comes back from its dock icon at the same size and place; other windows stay where they are.
-- **Window buttons in the taskbar layouts**, next to the tray, and the taskbar layouts use the dock strip too.
+- **Title bars like a desktop:** a floating window carries its own title bar with back, forward, minimise, maximise and close, and dragging that bar moves the window. A maximised app has the same buttons in the bar across the top of the screen, in every layout.
+- **Windows 11, Windows 10 and ChromeOS looks** for the three taskbar layouts: their own launcher button, search, Task View, flat or pill tray, two-line clock and a show-desktop edge, in place of the plain dock. They use the dock strip too.
 
 ### Fixed
 

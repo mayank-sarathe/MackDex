@@ -137,6 +137,14 @@
                 android:layout_marginLeft="10dp"
                 android:layout_marginRight="10dp"
                 android:textColor="@android:color/white" />
+
+            <View
+                android:id="@+id/dock_show_desktop"
+                android:layout_width="6dp"
+                android:layout_height="match_parent"
+                android:background="#33FFFFFF"
+                android:contentDescription="@string/taskbar_show_desktop"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
@@ -154,6 +162,32 @@
                 android:layout_height="40dp"
                 android:layout_margin="6dp"
                 android:src="@drawable/ic_apps_menu" />
+
+            <ImageView
+                android:id="@+id/dock_search_btn"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_margin="3dp"
+                android:background="@drawable/win_btn_bg"
+                android:contentDescription="@string/search"
+                android:padding="6dp"
+                android:src="@drawable/ic_search"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/dock_search_box"
+                android:layout_width="230dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="2dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/search_box_bg"
+                android:gravity="center_vertical"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="@string/taskbar_search_hint"
+                android:textColor="#B3FFFFFF"
+                android:textSize="13sp"
+                android:visibility="gone" />
 
             <ImageView
                 android:id="@+id/back_btn"

@@ -419,4 +419,6 @@
     <string name="reserve_dock_space_title">Keep apps clear of the dock</string>
     <string name="reserve_dock_space_summary">Desktop mode uses button navigation and puts the dock in the strip Android keeps free at the bottom, so apps end above it. Takes effect the next time desktop mode is turned on.</string>
     <string name="win_recents">Recent apps</string>
+    <string name="taskbar_search_hint">Type here to search</string>
+    <string name="taskbar_show_desktop">Show desktop</string>
 </resources>

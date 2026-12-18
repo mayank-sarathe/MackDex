@@ -20,7 +20,9 @@ class DockAppAdapter(
     private val context: Context, private var apps: ArrayList<DockApp>,
     private val listener: OnDockAppClickListener, private val iconPackUtils: IconPackUtils?,
     /** Height in pixels the entries must fit in, or 0 for the normal size. */
-    private val maxHeight: Int = 0
+    private val maxHeight: Int = 0,
+    /** Draw the icons as they are, without the round backing the dock gives them. */
+    private val plainIcons: Boolean = false
 ) : RecyclerView.Adapter<DockAppAdapter.ViewHolder>() {
     private var iconBackground = 0
     private val iconPadding: Int
@@ -43,6 +45,7 @@ class DockAppAdapter(
             "round_rect" -> iconBackground = R.drawable.round_square
             "default" -> iconBackground = -1
         }
+        if (plainIcons) iconBackground = -1
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, arg1: Int): ViewHolder {

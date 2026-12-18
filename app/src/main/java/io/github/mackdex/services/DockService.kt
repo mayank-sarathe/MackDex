@@ -162,6 +162,8 @@ private const val TOP_BAR_MIN_HEIGHT_DP = 30
 private const val FLOATING_DOCK_MARGIN_DP = 8
 private const val QS_REOPEN_GUARD_MS = 250L
 private const val WINDOW_ANIMATION_MS = 900L
+private const val FLOATING_TITLE_HEIGHT_DP = 30
+private const val WINDOWS_11_ACCENT = 0xFF4CC2FF.toInt()
 
 class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, OnTouchListener,
     OnAppClickListener, OnDockAppClickListener, OnNotificationClickListener {
@@ -206,7 +208,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     /** Floating windows parked off screen by minimise, with the place they go back to. */
     private val minimizedWindows = HashMap<Int, Rect>()
     private var windowControls: List<View> = emptyList()
-    private var maximizeBtn: ImageView? = null
+
+    /** The top title bar of a maximised app in the taskbar layouts. */
+    private var titleBar: View? = null
+
+    /** The title bar that rides on a floating window, and whether it is being dragged. */
+    private var floatingBar: View? = null
+    private var floatingBarParams: WindowManager.LayoutParams? = null
+    private var draggingFloatingBar = false
     private var systemMenu: View? = null
     private var systemMenuHiddenAt = 0L
     private var drawerApps: List<App> = emptyList()
@@ -262,6 +271,61 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     /** The dock is an accessibility overlay while it sits in the reserved strip. */
     private fun dockWindowManager() =
         if (dockInReservedStrip) topBarWindowManager() else windowManager
+
+    /**
+     * Dresses the bottom bar for the layout it stands in for. The parts are the same in
+     * every layout; what changes is which of them show and how they are drawn.
+     */
+    private fun applyTaskbarStyle() {
+        val layout = shellLayout
+        if (layout == ShellLayout.BAR_DOCK) return
+        val bar = dock ?: return
+        val windows = layout == ShellLayout.CENTERED || layout == ShellLayout.CLASSIC
+        val searchBtn = bar.findViewById<View>(R.id.dock_search_btn)
+        val searchBox = bar.findViewById<View>(R.id.dock_search_box)
+        val showDesktop = bar.findViewById<View>(R.id.dock_show_desktop)
+
+        // None of these desktops has Back and Home buttons in its bar; the title bar and
+        // the launcher button cover them. The pin button has no job in a reserved strip.
+        listOf(backBtn, homeBtn, assistBtn, pinBtn).forEach { it.isVisible = false }
+        recentBtn.isVisible = windows
+        if (sharedPreferences.getString("menu_icon_uri", "default") == "default") {
+            appsBtn.setImageResource(
+                if (windows) R.drawable.ic_start_tiles else R.drawable.ic_launcher_circle
+            )
+            if (layout == ShellLayout.CENTERED) appsBtn.setColorFilter(WINDOWS_11_ACCENT)
+            else appsBtn.clearColorFilter()
+        }
+        searchBtn.isVisible = layout == ShellLayout.CENTERED
+        searchBox.isVisible = layout == ShellLayout.CLASSIC
+        searchBtn.setOnClickListener { toggleAppMenu() }
+        searchBox.setOnClickListener { toggleAppMenu() }
+        showDesktop.isVisible = windows
+        showDesktop.setOnClickListener { performGlobalAction(GLOBAL_ACTION_HOME) }
+
+        if (windows) {
+            // Task View in place of Recents, a flat tray, and a two-line clock.
+            recentBtn.setImageResource(R.drawable.ic_task_view)
+            recentBtn.setBackgroundResource(R.drawable.win_btn_bg)
+            val inset = Utils.dpToPx(context, 4)
+            recentBtn.setPadding(inset, inset, inset, inset)
+            statusArea.background = null
+            dateTv.format12Hour = "h:mm a\nd/M/yyyy"
+            dateTv.format24Hour = "HH:mm\nd/M/yyyy"
+            dateTv.isSingleLine = false
+            dateTv.setLines(2)
+            dateTv.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            dateTv.textSize = 11f
+        } else {
+            // The shelf keeps its status in pills at the right.
+            dateTv.format12Hour = "h:mm"
+            dateTv.format24Hour = "HH:mm"
+            dateTv.setBackgroundResource(R.drawable.search_background)
+            val side = Utils.dpToPx(context, 12)
+            val edge = Utils.dpToPx(context, 6)
+            dateTv.setPadding(side, edge, side, edge)
+        }
+    }
 
     /** How far the panels sit from the edge they hang off: the top bar, or the taskbar. */
     private fun panelOffset() = if (barDockLayout) topBarHeight else dockHeight
@@ -1694,7 +1758,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         else
             tasksGv.adapter = DockAppAdapter(
                 context, apps, this, iconPackUtils,
-                maxHeight = if (dockInReservedStrip) dockHeight - Utils.dpToPx(context, 4) else 0
+                maxHeight = if (dockInReservedStrip) dockHeight - Utils.dpToPx(context, 4) else 0,
+                plainIcons = shellLayout == ShellLayout.CENTERED || shellLayout == ShellLayout.CLASSIC
             )
     }
 
@@ -2327,6 +2392,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // In Bar + Dock the tray and clock live in the top bar; the ids are the same, so
         // everything below that updates or listens to them works on either host.
         topBar = if (barDockLayout) createTopBar() else null
+        titleBar = if (barDockLayout) null else createTopBar(titleOnly = true)
         val trayHost: View = topBar ?: dock!!
         notificationBtn = trayHost.findViewById(R.id.notifications_btn)
         statusArea = trayHost.findViewById(R.id.status_area)
@@ -2336,16 +2402,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         batteryBtn = trayHost.findViewById(R.id.battery_btn)
         dateTv = trayHost.findViewById(R.id.date_btn)
         dock!!.findViewById<View>(R.id.system_tray).isGone = barDockLayout
-        if (!barDockLayout) {
-            // Without a top bar the window buttons live in the taskbar, next to the tray.
-            windowControls = listOf(dock!!.findViewById(R.id.dock_window_controls))
-            maximizeBtn = dock!!.findViewById(R.id.dock_maximize_btn)
-            dock!!.findViewById<View>(R.id.dock_minimize_btn)
-                .setOnClickListener { minimizeFrontApp() }
-            maximizeBtn!!.setOnClickListener { toggleMaximize() }
-            dock!!.findViewById<View>(R.id.dock_close_btn).setOnClickListener { closeFrontApp() }
-            scheduleFrontAppRefresh()
-        }
         dock!!.setOnHoverListener { _, event ->
             if (event.action == MotionEvent.ACTION_HOVER_ENTER) {
                 if (dockLayout.isGone) showDock()
@@ -2479,6 +2535,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         loadPinnedApps()
         placeRunningApps()
 
+        applyTaskbarStyle()
         if (dockInReservedStrip) {
             // A full-width strip over the navigation buttons, with the dock centred in it.
             dockLayoutParams.gravity = Gravity.BOTTOM
@@ -2533,7 +2590,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     /** An accessibility overlay is the only window type that may draw over the status bar. */
     private fun topBarWindowManager() = getSystemService(WINDOW_SERVICE) as WindowManager
 
-    private fun createTopBar(): View {
+    /**
+     * Builds the bar across the top of the screen. In Bar + Dock it is the full system bar.
+     * In the taskbar layouts ([titleOnly]) it is only the title bar of a maximised app:
+     * its name and window buttons, shown while such an app is in front.
+     */
+    private fun createTopBar(titleOnly: Boolean = false): View {
         val bar = LayoutInflater.from(ContextThemeWrapper(this, R.style.AppTheme_Dock))
             .inflate(R.layout.top_bar, null)
         topBarHeight = maxOf(
@@ -2555,7 +2617,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         windowControls = listOf(
             bar.findViewById(R.id.top_nav_controls), bar.findViewById(R.id.top_window_controls)
         )
-        maximizeBtn = bar.findViewById(R.id.top_maximize_btn)
         bar.findViewById<View>(R.id.top_back_btn).setOnClickListener {
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
@@ -2564,7 +2625,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             performGlobalAction(GLOBAL_ACTION_RECENTS)
         }
         bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener { minimizeFrontApp() }
-        maximizeBtn!!.setOnClickListener { toggleMaximize() }
+        bar.findViewById<View>(R.id.top_maximize_btn).setOnClickListener { toggleMaximize() }
         bar.findViewById<View>(R.id.top_close_btn).setOnClickListener { closeFrontApp() }
         // An app may already be in front when the bar is built, for example after a restart.
         scheduleFrontAppRefresh()
@@ -2584,7 +2645,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         })
         bar.setOnTouchListener { _, event -> swipe.onTouchEvent(event) }
 
-        bar.isVisible = !keyguardManager.isKeyguardLocked
+        if (titleOnly) {
+            listOf(R.id.top_menu_btn, R.id.date_btn, R.id.status_area)
+                .forEach { bar.findViewById<View>(it).isVisible = false }
+        }
+        bar.isVisible = !titleOnly && !keyguardManager.isKeyguardLocked
         topBarWindowManager().addView(bar, params)
         watchLockState()
         return bar
@@ -2606,6 +2671,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             override fun onReceive(context: Context, intent: Intent) {
                 val unlocked = intent.action == Intent.ACTION_USER_PRESENT
                 topBar?.isVisible = unlocked
+                if (!unlocked) {
+                    titleBar?.isVisible = false
+                    hideFloatingBar()
+                } else scheduleFrontAppRefresh()
                 // In its reserved strip the dock is drawn above everything, the lock
                 // screen included, so it has to step aside as well.
                 if (dockInReservedStrip) dock?.isVisible = unlocked
@@ -2774,38 +2843,159 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
-    /** Shows the app in front in the top bar, or the bare desktop bar when there is none. */
+    /**
+     * Puts the window buttons where the app in front is. A maximised app has them in the
+     * bar across the top of the screen. A floating window carries its own title bar, and
+     * the top bar then shows only the app's name. A bare desktop has neither.
+     */
     private fun refreshFrontApp() {
-        val front = frontAppPackage()
-        if (front != null) showFrontApp(front)
-        else {
-            topBarTitle?.text = ""
-            windowControls.forEach { it.isVisible = false }
-        }
+        if (draggingFloatingBar) return
+        val front = frontWindow()
+        val floating = front != null && isFloatingBounds(front.second)
+        val docked = front != null && !floating
+        val label = front?.let { appLabel(it.first) } ?: ""
+        topBarTitle?.text = label
+        windowControls.forEach { it.isVisible = docked }
+        titleBar?.isVisible = docked && !keyguardManager.isKeyguardLocked
+        if (floating && !keyguardManager.isKeyguardLocked) showFloatingBar(front!!.second, label)
+        else hideFloatingBar()
     }
 
-    /**
-     * The app the user is looking at: the topmost app window on screen that is not a
-     * desktop. This covers both a full-screen app and a floating window over the desktop,
-     * and needs no Shizuku. Null on a bare desktop.
-     */
-    private fun frontAppPackage(): String? = try {
+    private fun appLabel(target: String): CharSequence = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(target, 0))
+    } catch (_: PackageManager.NameNotFoundException) {
+        ""
+    }
+
+    /** A window that leaves a clear part of the screen free is floating, not maximised. */
+    private fun isFloatingBounds(bounds: Rect): Boolean {
         val screen = screenBounds()
-        val bounds = Rect()
-        windows.asSequence()
+        return bounds.width() < screen.width() * 0.97 || bounds.height() < screen.height() * 0.85
+    }
+
+    private fun frontAppPackage(): String? = frontWindow()?.first
+
+    /**
+     * The app the user is looking at and where its window is: the topmost app window on
+     * screen that is not a desktop. This covers both a full-screen app and a floating
+     * window over the desktop, and needs no Shizuku. Null on a bare desktop.
+     */
+    private fun frontWindow(): Pair<String, Rect>? = try {
+        val screen = screenBounds()
+        val onScreen = windows
             .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-            // A minimised floating window is parked off screen; it is not in front.
-            .filter { it.getBoundsInScreen(bounds); Rect.intersects(bounds, screen) }
-            .mapNotNull { it.root?.packageName?.toString() }
-            // System UI also owns app-type windows (the navigation bar among them).
-            // MackDex's own windows are the desktop, unless its settings screen is open.
-            .firstOrNull {
-                if (it == packageName) !LauncherActivity.isShowing
-                else !isLauncher(it) && !it.contains("systemui")
+            .mapNotNull { window ->
+                val bounds = Rect().also { window.getBoundsInScreen(it) }
+                val owner = window.root?.packageName?.toString()
+                // A minimised floating window is parked off screen; it is not in front.
+                if (owner == null || !Rect.intersects(bounds, screen)) null else owner to bounds
             }
+        // System UI also owns app-type windows (the navigation bar among them).
+        // MackDex's own windows are the desktop, unless its settings screen is open.
+        val front = onScreen.map { it.first }.firstOrNull {
+            if (it == packageName) !LauncherActivity.isShowing
+            else !isLauncher(it) && !it.contains("systemui")
+        }
+        // An app can have dialogs and popups on top of its main window; the main window
+        // is the biggest one.
+        onScreen.filter { it.first == front }
+            .maxByOrNull { it.second.width().toLong() * it.second.height() }
     } catch (e: Exception) {
         Log.w("MackDex/Window", "Could not read the windows on screen", e)
         null
+    }
+
+    @SuppressLint("ClickableViewAccessibility", "InflateParams")
+    private fun showFloatingBar(bounds: Rect, label: CharSequence) {
+        val height = Utils.dpToPx(context, FLOATING_TITLE_HEIGHT_DP)
+        val bar = floatingBar ?: LayoutInflater.from(ContextThemeWrapper(this, R.style.AppTheme_Dock))
+            .inflate(R.layout.floating_title_bar, null).also { created ->
+                created.findViewById<View>(R.id.float_back_btn)
+                    .setOnClickListener { performGlobalAction(GLOBAL_ACTION_BACK) }
+                created.findViewById<View>(R.id.float_forward_btn).setOnClickListener { goForward() }
+                created.findViewById<View>(R.id.float_minimize_btn)
+                    .setOnClickListener { minimizeFrontApp() }
+                created.findViewById<View>(R.id.float_maximize_btn)
+                    .setOnClickListener { toggleMaximize() }
+                created.findViewById<View>(R.id.float_close_btn).setOnClickListener { closeFrontApp() }
+                created.findViewById<View>(R.id.float_title).setOnTouchListener(FloatingBarDrag())
+                val params = Utils.makeWindowParams(bounds.width(), height, context)
+                params.gravity = Gravity.TOP or Gravity.START
+                params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                params.fitInsetsTypes = 0
+                floatingBarParams = params
+                windowManager.addView(created, params)
+                floatingBar = created
+            }
+        val params = floatingBarParams ?: return
+        bar.findViewById<TextView>(R.id.float_title).text = label
+        // The bar sits on the window's top edge, but never slides under the top of the screen.
+        val highest = if (barDockLayout) topBarHeight else DeviceUtils.getStatusBarHeight(context)
+        params.x = bounds.left
+        params.y = maxOf(bounds.top - height, highest)
+        params.width = bounds.width()
+        windowManager.updateViewLayout(bar, params)
+    }
+
+    private fun hideFloatingBar() {
+        val bar = floatingBar ?: return
+        floatingBar = null
+        floatingBarParams = null
+        draggingFloatingBar = false
+        try {
+            windowManager.removeViewImmediate(bar)
+        } catch (e: IllegalArgumentException) {
+            Log.w("MackDex/Window", "Floating title bar was already gone", e)
+        }
+    }
+
+    /** Dragging a floating window's title moves the bar at once and the window on release. */
+    private inner class FloatingBarDrag : View.OnTouchListener {
+        private var downX = 0f
+        private var downY = 0f
+        private var startX = 0
+        private var startY = 0
+        private var taskId = -1
+        private var taskStart: Rect? = null
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouch(view: View, event: MotionEvent): Boolean {
+            val params = floatingBarParams ?: return false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX; downY = event.rawY
+                    startX = params.x; startY = params.y
+                    taskStart = null
+                    taskId = frontTask()?.taskId ?: -1
+                    if (taskId != -1) CoroutineScope(Dispatchers.Main).launch {
+                        taskStart = taskBounds(taskId)
+                    }
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    draggingFloatingBar = true
+                    params.x = startX + (event.rawX - downX).toInt()
+                    params.y = startY + (event.rawY - downY).toInt()
+                    floatingBar?.let { windowManager.updateViewLayout(it, params) }
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val from = taskStart
+                    if (draggingFloatingBar && from != null) try {
+                        val moved = Rect(from)
+                        moved.offset(params.x - startX, params.y - startY)
+                        activityManagerWrapper?.resizeTask(taskId, moved)
+                    } catch (e: Exception) {
+                        Log.w("MackDex/Window", "Could not move task $taskId", e)
+                    }
+                    draggingFloatingBar = false
+                    scheduleFrontAppRefresh()
+                }
+            }
+            return true
+        }
     }
 
     private val launcherPackages: Set<String> by lazy {
@@ -2817,17 +3007,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun isLauncher(candidate: String) = candidate in launcherPackages
-
-    /** Names the app in front in the top bar and shows the window buttons that act on it. */
-    private fun showFrontApp(frontPackage: String) {
-        topBarTitle?.text = try {
-            packageManager.getApplicationLabel(packageManager.getApplicationInfo(frontPackage, 0))
-        } catch (_: PackageManager.NameNotFoundException) {
-            ""
-        }
-        windowControls.forEach { it.isVisible = true }
-        dockHandler.postDelayed({ updateMaximizeIcon() }, WINDOW_CHANGE_SETTLE_MS)
-    }
 
     /** The task of the app in front, which the window buttons act on. Needs Shizuku. */
     private fun frontTask(): ActivityManager.RunningTaskInfo? {
@@ -2858,13 +3037,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             .invoke(task) as Int == WINDOWING_MODE_FREEFORM
     } catch (e: Exception) {
         false
-    }
-
-    private fun updateMaximizeIcon() {
-        val task = frontTask() ?: return
-        maximizeBtn?.setImageResource(
-            if (isFloating(task)) R.drawable.ic_win_maximize else R.drawable.ic_win_restore
-        )
     }
 
     private fun needsShizukuToast() =
@@ -3152,6 +3324,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             controlPanel?.hide()
             notificationCenter?.hide()
             hideSystemMenu()
+            hideFloatingBar()
+            titleBar?.let { topBarWindowManager().removeViewImmediate(it) }
+            titleBar = null
             dock?.let { dockWindowManager().removeViewImmediate(it) }
             topBar?.let { topBarWindowManager().removeViewImmediate(it) }
             dockHandle?.let { windowManager.removeViewImmediate(it) }

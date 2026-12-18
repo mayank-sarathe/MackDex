@@ -122,7 +122,7 @@
                 android:background="@drawable/win_btn_bg"
                 android:contentDescription="@string/win_maximize"
                 android:padding="4dp"
-                android:src="@drawable/ic_win_maximize" />
+                android:src="@drawable/ic_win_restore" />
 
             <ImageView
                 android:id="@+id/top_close_btn"

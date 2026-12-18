@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Title bar that rides on top of a floating window: drag it to move the window. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/floating_title_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="6dp"
+    android:paddingEnd="6dp">
+
+    <ImageView
+        android:id="@+id/float_back_btn"
+        android:layout_width="26dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/win_btn_bg"
+        android:contentDescription="@string/win_back"
+        android:padding="4dp"
+        android:src="@drawable/ic_chevron_left" />
+
+    <ImageView
+        android:id="@+id/float_forward_btn"
+        android:layout_width="26dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/win_btn_bg"
+        android:contentDescription="@string/win_forward"
+        android:padding="4dp"
+        android:src="@drawable/ic_chevron_right" />
+
+    <TextView
+        android:id="@+id/float_title"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:singleLine="true"
+        android:textColor="#D9FFFFFF"
+        android:textSize="13sp" />
+
+    <ImageView
+        android:id="@+id/float_minimize_btn"
+        android:layout_width="30dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/win_btn_bg"
+        android:contentDescription="@string/win_minimize"
+        android:padding="5dp"
+        android:src="@drawable/ic_win_minimize" />
+
+    <ImageView
+        android:id="@+id/float_maximize_btn"
+        android:layout_width="30dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/win_btn_bg"
+        android:contentDescription="@string/win_maximize"
+        android:padding="5dp"
+        android:src="@drawable/ic_win_maximize" />
+
+    <ImageView
+        android:id="@+id/float_close_btn"
+        android:layout_width="30dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/win_btn_bg"
+        android:contentDescription="@string/win_close"
+        android:padding="5dp"
+        android:src="@drawable/ic_win_close" />
+</LinearLayout>
