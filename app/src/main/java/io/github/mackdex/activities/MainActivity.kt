@@ -305,7 +305,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(
                 Intent(
                     Intent.ACTION_VIEW,
-                    "https://github.com/axel358/smartdock#grant-restricted-permissions".toUri()
+                    "https://github.com/mayank-sarathe/MackDex#setup".toUri()
                 )
             )
         }

@@ -1,1 +1,7 @@
-Initial MackDex build based on Smart Dock 1.15.0.
+First MackDex release, based on Smart Dock 1.15.0.
+
+* Four layouts: Bar + Dock, Centred taskbar, Classic taskbar, Shelf
+* Control panel with sliders and system toggles
+* Notification centre with calendar, events, world clocks and optional weather
+* App drawer with search and folders
+* One-tap setup through Shizuku, and a Quick Settings tile to switch between desktop and tablet mode

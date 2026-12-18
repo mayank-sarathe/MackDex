@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outline version for themed icons, which are drawn in a single colour. -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:pathData="M32,35.5h44a4.5,4.5 0,0 1,4.5 4.5v28a4.5,4.5 0,0 1,-4.5 4.5h-44a4.5,4.5 0,0 1,-4.5 -4.5v-28a4.5,4.5 0,0 1,4.5 -4.5z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M27.5,41h53v3.5h-53z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M44.5,59.5h19a4,4 0,0 1,0 8h-19a4,4 0,0 1,0 -8z" />
+</vector>

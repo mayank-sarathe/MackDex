@@ -1,0 +1,27 @@
+# Changelog
+
+## 0.1.0
+
+First MackDex release. It is based on Smart Dock 1.15.0 and keeps its windowing, dock and settings.
+
+### Added
+
+- **Layouts:** Bar + Dock (top system bar with a floating apps-only dock), Centred taskbar, Classic taskbar and Shelf, switched from Appearance or the MackDex menu.
+- **Top bar:** MackDex menu, focused app name, centred date and clock, and a tray with notifications, volume, Bluetooth, Wi-Fi and battery.
+- **Control panel:** volume and brightness sliders, screenshot, settings, lock and power, and cards for Wi-Fi, Bluetooth, Night Light, Dark Style, Airplane Mode and Do Not Disturb.
+- **Notification centre:** notification cards, a month calendar, today's events, world clocks, and weather from Open-Meteo that is off until you turn it on.
+- **App drawer:** search across all apps, and apps sorted into folders that you can rearrange.
+- **Desktop and tablet mode:** a Quick Settings tile that makes MackDex the home screen and hands it back to the device launcher.
+- **Shizuku setup:** one tap grants the permissions MackDex needs and reports any that failed.
+
+### Changed
+
+- Works on Android 15 and 16, including navigation bar height and freeform launch fallbacks.
+- New app icon.
+
+### Known limits
+
+- Tested on one device: Redmi Pad Pro 5G with Android 16 and HyperOS 3.
+- The system toggles, the desktop tile and the Wi-Fi name need Shizuku, which must be started again after each restart of the device.
+- The top bar stays on screen over full-screen video and games.
+- In the three taskbar layouts Android's own status bar is still visible.

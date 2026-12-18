@@ -18,7 +18,7 @@
 		android:title="@string/contributors"
 		android:summary="@string/tap_to_see_the_list_of_great_p" >
 		<intent android:action="android.intent.action.VIEW"
-			android:data="https://github.com/axel358/smartdock/blob/main/Contributors.md"/>
+			android:data="https://github.com/mayank-sarathe/MackDex/blob/main/Contributors.md"/>
 	</Preference>
 	<Preference
 		android:summary="@string/gnu_general_public_licence_v3"

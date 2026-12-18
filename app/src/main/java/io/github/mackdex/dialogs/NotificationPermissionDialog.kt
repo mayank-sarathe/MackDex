@@ -24,7 +24,7 @@ class NotificationPermissionDialog(context: Context, asOverlay: Boolean = false)
             context.startActivity(
                 Intent(
                     Intent.ACTION_VIEW,
-                    "https://github.com/axel358/smartdock#grant-restricted-permissions".toUri()
+                    "https://github.com/mayank-sarathe/MackDex#setup".toUri()
                 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }

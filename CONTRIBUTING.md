@@ -20,7 +20,7 @@ To contribute to this project, please follow these steps:
 - Clone your forked repository to your local development environment using the following command:
 
 ```bash
-git clone https://github.com/your-username/smartdock.git
+git clone https://github.com/your-username/MackDex.git
 ```
 
 ### **4. Set Up the Upstream Remote**
@@ -28,8 +28,8 @@ git clone https://github.com/your-username/smartdock.git
 - Keep a reference to the primary project by adding it as the upstream remote:
 
 ```bash
-cd smartdock
-git remote add upstream https://github.com/axel358/smartdock
+cd MackDex
+git remote add upstream https://github.com/mayank-sarathe/MackDex
 git remote -v
 ```
 

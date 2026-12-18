@@ -43,7 +43,7 @@ Every option a layout sets is also adjustable on its own.
 - [x] Notification centre with calendar, events, world clocks and opt-in weather
 - [x] App drawer with search and folders
 - [x] Centred Taskbar, Classic Taskbar and Shelf layouts, first version
-- [ ] Own icon and visual identity
+- [x] Own app icon
 - [ ] First tagged release
 
 Tested so far on a Redmi Pad Pro 5G (Android 16, HyperOS 3).

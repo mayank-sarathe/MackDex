@@ -1,9 +1,10 @@
 MackDex is a desktop shell for Android tablets and phones.
 
 * Top system bar and apps-only dock
+* Control panel, notification centre with calendar, and an app drawer with folders
 * Floating, snappable app windows
 * Keyboard shortcuts and mouse support
-* Switchable layouts in the style of macOS, Windows and ChromeOS (in development)
+* Switchable layouts in the style of macOS, Windows and ChromeOS
 * Android 11 and newer, no root required
 
 Based on Smart Dock. Licensed under the GNU GPL v3.

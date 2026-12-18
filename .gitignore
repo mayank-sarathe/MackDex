@@ -19,3 +19,8 @@ local.properties
 /baseline/
 /Referance Desktop Images/
 /PLAN.md
+
+# Release signing (never commit)
+/keystore.properties
+*.jks
+*.keystore

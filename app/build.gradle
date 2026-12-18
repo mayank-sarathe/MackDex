@@ -3,6 +3,12 @@ plugins {
     id 'kotlin-android'
 }
 
+// Release signing reads keystore.properties, which is never committed. Without it a
+// release build falls back to the debug key, which is fine for testing only.
+def keystoreFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it) }
+
 android {
     compileSdk 36
     namespace "io.github.mackdex"
@@ -13,14 +19,24 @@ android {
         targetSdk 36
         versionCode 1
         versionName "0.1.0"
-        signingConfig signingConfigs.debug
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreFile.exists()) {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            signingConfig keystoreFile.exists() ? signingConfigs.release : signingConfigs.debug
         }
     }
     compileOptions {
