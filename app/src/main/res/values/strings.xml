@@ -361,4 +361,22 @@
     <string name="toggle_off">Off</string>
     <string name="toggle_failed">%1$s could not be changed here. Opening its settings instead.</string>
     <string name="battery_percent">%1$d%%</string>
+    <string name="nc_no_notifications">No notifications</string>
+    <string name="nc_clear">Clear</string>
+    <string name="nc_today">Today</string>
+    <string name="nc_no_events">No events today</string>
+    <string name="nc_untitled">(No title)</string>
+    <string name="nc_all_day">All day</string>
+    <string name="nc_calendar_permission">Tap to allow calendar access</string>
+    <string name="nc_world_clocks">World Clocks</string>
+    <string name="nc_weather">Weather</string>
+    <string name="nc_weather_in">Weather · %1$s</string>
+    <string name="nc_weather_off">Off. Turn it on in MackDex settings, under Notifications.</string>
+    <string name="nc_weather_no_city">Set a city in MackDex settings, under Notifications.</string>
+    <string name="nc_weather_failed">Could not load the forecast</string>
+    <string name="nc_settings_category">Notification centre</string>
+    <string name="nc_world_clocks_summary">Time zone ids separated by commas, for example Asia/Kolkata, Europe/London. Leave empty for the device time zone.</string>
+    <string name="nc_weather_enable">Show weather</string>
+    <string name="nc_weather_enable_summary">Sends the city name below to open-meteo.com to fetch a forecast</string>
+    <string name="nc_weather_city">City</string>
 </resources>

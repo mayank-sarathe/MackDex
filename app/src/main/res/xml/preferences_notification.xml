@@ -37,6 +37,21 @@
             android:key="ignored_notifications_panel"
             android:title="@string/hidden_notifications" />
     </PreferenceCategory>
+    <PreferenceCategory android:title="@string/nc_settings_category">
+        <EditTextPreference
+            android:key="world_clocks"
+            android:summary="@string/nc_world_clocks_summary"
+            android:title="@string/nc_world_clocks" />
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="weather_enabled"
+            android:summary="@string/nc_weather_enable_summary"
+            android:title="@string/nc_weather_enable" />
+        <EditTextPreference
+            android:dependency="weather_enabled"
+            android:key="weather_city"
+            android:title="@string/nc_weather_city" />
+    </PreferenceCategory>
     <Preference android:title="@string/manage_service">
         <intent android:action="android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS" />
     </Preference>

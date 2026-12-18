@@ -40,7 +40,7 @@ Every option a layout sets is also adjustable on its own.
 - [x] Desktop / tablet Quick Settings tile
 - [x] Top bar and apps-only dock (Bar + Dock layout), first version
 - [x] Control panel with sliders, quick actions and toggle cards
-- [ ] Notification centre with calendar, clocks and weather
+- [x] Notification centre with calendar, events, world clocks and opt-in weather
 - [ ] App drawer with folders
 - [ ] Centred Taskbar, Classic Taskbar and Shelf layouts
 - [ ] Own icon and visual identity

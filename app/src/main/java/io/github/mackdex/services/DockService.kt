@@ -90,6 +90,7 @@ import com.google.android.material.tabs.TabLayout
 import io.github.mackdex.INotificationCallback
 import io.github.mackdex.INotificationServiceBridge
 import io.github.mackdex.R
+import io.github.mackdex.notif.NotificationCenter
 import io.github.mackdex.panel.ControlPanel
 import io.github.mackdex.activities.LauncherActivity
 import io.github.mackdex.activities.LAUNCHER_ACTION
@@ -207,6 +208,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var topBar: View? = null
     private var topBarTitle: TextView? = null
     private var controlPanel: ControlPanel? = null
+    private var notificationCenter: NotificationCenter? = null
     private var topBarHeight = 0
     private var quickSettingsHiddenAt = 0L
     private var lockStateReceiver: BroadcastReceiver? = null
@@ -1916,15 +1918,19 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         updateBluetoothStatus()
     }
 
+    /** Notifications to list in a panel: hidden apps removed, playing media first. */
+    private fun panelNotifications(): Array<StatusBarNotification> {
+        val all = notificationBridge?.notifications ?: return emptyArray()
+        val ignoredApps = sharedPreferences.getStringSet("ignored_notifications_panel", setOf())!!
+        return all.filterNotNull().filterNot { ignoredApps.contains(it.packageName) }
+            .sortedWith(
+                compareByDescending { AppUtils.isMediaNotification(it.notification) && it.isOngoing })
+            .toTypedArray()
+    }
+
     private fun updateNotificationArea() {
         if (notificationBridge?.notifications != null) {
-            val ignoredApps =
-                sharedPreferences.getStringSet("ignored_notifications_panel", setOf())!!
-            val notifications =
-                notificationBridge?.notifications!!.filterNot { ignoredApps.contains(it.packageName) }
-                    .sortedWith(
-                        compareByDescending { AppUtils.isMediaNotification(it.notification) && it.isOngoing })
-                    .toTypedArray<StatusBarNotification>()
+            val notifications = panelNotifications()
             var adapter = notificationsLv!!.adapter
             if (adapter is NotificationAdapter)
                 adapter.updateNotifications(notifications)
@@ -2272,7 +2278,23 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
         if (barDockLayout) {
             // The centred clock opens notifications; the tray opens the control panel.
-            dateTv.setOnClickListener { toggleQuickSettingsPanel(0) }
+            val center = NotificationCenter(context, windowManager, object : NotificationCenter.Host,
+                NotificationAdapter.OnNotificationClickListener by this {
+                override fun notifications() = panelNotifications()
+                override fun clearAllNotifications() {
+                    notificationBridge?.cancelAll()
+                }
+
+                override fun launch(intent: Intent) = launchApp(null, null, intent)
+            })
+            notificationCenter = center
+            dateTv.setOnClickListener {
+                if (DeviceUtils.isServiceRunning(this, NotificationService::class.java))
+                    center.toggle(topBarHeight)
+                else
+                    NotificationPermissionDialog(this, true)
+            }
+            notificationBtn.setOnClickListener { dateTv.performClick() }
             val panel = ControlPanel(context, windowManager, object : ControlPanel.Actions {
                 override fun takeScreenshot() = this@DockService.takeScreenshot()
                 override fun lockScreen() = this@DockService.lockScreen()
@@ -2393,7 +2415,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun updateTopBarTitle(foregroundPackage: String?, windowClass: String?) {
         val title = topBarTitle ?: return
-        if (foregroundPackage == null || foregroundPackage == "com.android.systemui") return
+        // System UI and its vendor plug-ins (shade, volume dialog) are not apps the user opened.
+        if (foregroundPackage == null || foregroundPackage.contains("systemui")) return
         if (foregroundPackage == packageName) {
             // MackDex's own panels and menus are not an app change; only its desktop is.
             if (windowClass == LauncherActivity::class.java.name) title.text = ""
@@ -2599,6 +2622,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun removeAllViews() {
         try {
             controlPanel?.hide()
+            notificationCenter?.hide()
             dock?.let { windowManager.removeViewImmediate(it) }
             topBar?.let { topBarWindowManager().removeViewImmediate(it) }
             dockHandle?.let { windowManager.removeViewImmediate(it) }
@@ -2613,6 +2637,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         topBar = null
         topBarTitle = null
         controlPanel = null
+        notificationCenter = null
         dockHandle = null
         appMenu = null
         topRightCorner = null
@@ -2656,6 +2681,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             notificationBridge = INotificationServiceBridge.Stub.asInterface(p1)
             notificationBridge?.registerCallback(object : INotificationCallback.Stub() {
                 override fun onNotificationPosted(sbn: StatusBarNotification?) {
+                    notificationCenter?.refreshNotifications()
                     if (quickSettingsPanelVisible)
                         updateNotificationArea()
                     updateNotificationCount()
@@ -2669,6 +2695,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 }
 
                 override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+                    notificationCenter?.refreshNotifications()
                     if (quickSettingsPanelVisible)
                         updateNotificationArea()
                     updateNotificationCount()
