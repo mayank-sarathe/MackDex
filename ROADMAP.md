@@ -39,7 +39,7 @@ Every option a layout sets is also adjustable on its own.
 - [x] Android 15/16 robustness fixes
 - [x] Desktop / tablet Quick Settings tile
 - [x] Top bar and apps-only dock (Bar + Dock layout), first version
-- [ ] Control panel with toggle cards
+- [x] Control panel with sliders, quick actions and toggle cards
 - [ ] Notification centre with calendar, clocks and weather
 - [ ] App drawer with folders
 - [ ] Centred Taskbar, Classic Taskbar and Shelf layouts

@@ -1,0 +1,266 @@
+package io.github.mackdex.panel
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.res.Resources
+import android.media.AudioManager
+import android.os.BatteryManager
+import android.os.SystemClock
+import android.provider.Settings
+import android.util.Log
+import android.view.ContextThemeWrapper
+import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.view.isVisible
+import io.github.mackdex.R
+import io.github.mackdex.utils.Utils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * The single panel that opens under the top bar's tray: battery, quick actions,
+ * volume and brightness sliders, and one card per [SystemToggle].
+ */
+class ControlPanel(
+    private val context: Context,
+    private val windowManager: WindowManager,
+    private val actions: Actions
+) {
+    interface Actions {
+        fun takeScreenshot()
+        fun lockScreen()
+        fun showPowerMenu()
+        fun openShellSettings()
+        fun launch(intent: Intent)
+    }
+
+    private class Card(val toggle: SystemToggle, val view: View) {
+        val icon: ImageView = view.findViewById(R.id.card_icon)
+        val title: TextView = view.findViewById(R.id.card_title)
+        val subtitle: TextView = view.findViewById(R.id.card_subtitle)
+        val more: ImageView = view.findViewById(R.id.card_more)
+        var busy = false
+    }
+
+    private var panel: View? = null
+    private var scope: CoroutineScope? = null
+    private var cards: List<Card> = emptyList()
+    private var hiddenAt = 0L
+
+    val isShowing: Boolean get() = panel != null
+
+    /** [topOffset] is the height of the bar the panel hangs under, in pixels. */
+    fun toggle(topOffset: Int) {
+        // A tap on the tray while the panel is open first closes it as an outside touch;
+        // without this guard the same tap would then reopen it.
+        if (SystemClock.uptimeMillis() - hiddenAt < REOPEN_GUARD_MS) return
+        if (isShowing) hide() else show(topOffset)
+    }
+
+    @SuppressLint("ClickableViewAccessibility", "InflateParams")
+    fun show(topOffset: Int) {
+        if (isShowing) return
+        val view = LayoutInflater.from(ContextThemeWrapper(context, R.style.AppTheme_Dock))
+            .inflate(R.layout.control_panel, null)
+        val params = Utils.makeWindowParams(Utils.dpToPx(context, PANEL_WIDTH_DP), -2, context)
+        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        params.gravity = Gravity.TOP or Gravity.END
+        params.x = Utils.dpToPx(context, 8)
+        params.y = topOffset + Utils.dpToPx(context, 6)
+        view.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_OUTSIDE) hide()
+            false
+        }
+
+        val newScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        scope = newScope
+        bindActions(view)
+        bindSliders(view)
+        cards = buildCards(view.findViewById(R.id.panel_cards), newScope)
+
+        windowManager.addView(view, params)
+        panel = view
+        // Other things change these switches too (system settings, the shade), so keep
+        // the cards in step for as long as the panel is open.
+        newScope.launch {
+            while (isActive) {
+                refresh(view)
+                delay(REFRESH_MS)
+            }
+        }
+    }
+
+    fun hide() {
+        val view = panel ?: return
+        hiddenAt = SystemClock.uptimeMillis()
+        scope?.cancel()
+        scope = null
+        panel = null
+        cards = emptyList()
+        try {
+            windowManager.removeView(view)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Control panel window was already gone", e)
+        }
+    }
+
+    private fun bindActions(view: View) {
+        view.findViewById<View>(R.id.panel_screenshot).setOnClickListener {
+            // Close first so the panel is not in the picture.
+            hide()
+            view.postDelayed({ actions.takeScreenshot() }, SCREENSHOT_DELAY_MS)
+        }
+        view.findViewById<View>(R.id.panel_settings).setOnClickListener {
+            hide()
+            actions.openShellSettings()
+        }
+        view.findViewById<View>(R.id.panel_lock).setOnClickListener {
+            hide()
+            actions.lockScreen()
+        }
+        view.findViewById<View>(R.id.panel_power).setOnClickListener {
+            hide()
+            actions.showPowerMenu()
+        }
+        view.findViewById<View>(R.id.panel_volume_more).setOnClickListener {
+            hide()
+            actions.launch(Intent(Settings.ACTION_SOUND_SETTINGS))
+        }
+    }
+
+    private fun bindSliders(view: View) {
+        val audio = context.getSystemService(AudioManager::class.java)
+        view.findViewById<SeekBar>(R.id.panel_volume).apply {
+            max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            progress = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            onUserChange { audio.setStreamVolume(AudioManager.STREAM_MUSIC, it, 0) }
+        }
+        view.findViewById<SeekBar>(R.id.panel_brightness).apply {
+            max = systemInt("config_screenBrightnessSettingMaximum", 255)
+            min = systemInt("config_screenBrightnessSettingMinimum", 1)
+            progress = Settings.System.getInt(
+                context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, max / 2
+            )
+            onUserChange { value ->
+                try {
+                    Settings.System.putInt(
+                        context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, value
+                    )
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "Brightness needs the Modify system settings permission", e)
+                }
+            }
+        }
+    }
+
+    private fun buildCards(container: LinearLayout, scope: CoroutineScope): List<Card> {
+        val inflater = LayoutInflater.from(container.context)
+        return SystemToggle.values().toList().chunked(CARDS_PER_ROW).flatMap { rowToggles ->
+            val row = LinearLayout(container.context).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            container.addView(row)
+            rowToggles.map { toggle ->
+                val card = Card(toggle, inflater.inflate(R.layout.control_card, row, false))
+                row.addView(card.view)
+                card.icon.setImageResource(toggle.icon)
+                card.title.setText(toggle.title)
+                card.more.isVisible = toggle.hasDetails
+                card.more.setOnClickListener { openSettings(toggle) }
+                card.view.setOnClickListener { flip(card, scope) }
+                card.view.setOnLongClickListener {
+                    openSettings(toggle)
+                    true
+                }
+                card
+            }
+        }
+    }
+
+    private fun flip(card: Card, scope: CoroutineScope) {
+        if (card.busy) return
+        card.busy = true
+        val wanted = !SystemToggles.isOn(context, card.toggle)
+        paint(card, wanted)
+        scope.launch {
+            val changed = SystemToggles.set(context, card.toggle, wanted)
+            card.busy = false
+            paint(card, SystemToggles.isOn(context, card.toggle))
+            if (!changed) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.toggle_failed, context.getString(card.toggle.title)),
+                    Toast.LENGTH_LONG
+                ).show()
+                openSettings(card.toggle)
+            }
+        }
+    }
+
+    private fun openSettings(toggle: SystemToggle) {
+        hide()
+        actions.launch(toggle.settingsIntent())
+    }
+
+    private fun refresh(view: View) {
+        cards.filterNot { it.busy }.forEach { paint(it, SystemToggles.isOn(context, it.toggle)) }
+        val battery = context.getSystemService(BatteryManager::class.java)
+            .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        view.findViewById<TextView>(R.id.panel_battery).text =
+            context.getString(R.string.battery_percent, battery)
+    }
+
+    private fun paint(card: Card, on: Boolean) {
+        val foreground = if (on) CARD_ON_TEXT else CARD_OFF_TEXT
+        card.view.setBackgroundResource(
+            if (on) R.drawable.control_card_on else R.drawable.control_card_off
+        )
+        card.title.setTextColor(foreground)
+        card.subtitle.setTextColor(foreground)
+        card.subtitle.setText(if (on) R.string.toggle_on else R.string.toggle_off)
+        card.icon.setColorFilter(foreground)
+        card.more.setColorFilter(foreground)
+    }
+
+    private fun systemInt(name: String, fallback: Int): Int {
+        val id = Resources.getSystem().getIdentifier(name, "integer", "android")
+        return if (id != 0) Resources.getSystem().getInteger(id) else fallback
+    }
+
+    private fun SeekBar.onUserChange(change: (Int) -> Unit) {
+        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                if (fromUser) change(value)
+            }
+
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+    }
+
+    private companion object {
+        const val TAG = "MackDex/ControlPanel"
+        const val PANEL_WIDTH_DP = 400
+        const val CARDS_PER_ROW = 2
+        const val REFRESH_MS = 1_500L
+        const val REOPEN_GUARD_MS = 250L
+        const val SCREENSHOT_DELAY_MS = 350L
+        const val CARD_ON_TEXT = 0xFF0E1B24.toInt()
+        const val CARD_OFF_TEXT = 0xFFFFFFFF.toInt()
+    }
+}

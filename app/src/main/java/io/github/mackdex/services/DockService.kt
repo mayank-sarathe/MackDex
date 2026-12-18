@@ -90,6 +90,7 @@ import com.google.android.material.tabs.TabLayout
 import io.github.mackdex.INotificationCallback
 import io.github.mackdex.INotificationServiceBridge
 import io.github.mackdex.R
+import io.github.mackdex.panel.ControlPanel
 import io.github.mackdex.activities.LauncherActivity
 import io.github.mackdex.activities.LAUNCHER_ACTION
 import io.github.mackdex.activities.LAUNCHER_RESUMED
@@ -205,6 +206,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var dock: HoverInterceptorLayout? = null
     private var topBar: View? = null
     private var topBarTitle: TextView? = null
+    private var controlPanel: ControlPanel? = null
     private var topBarHeight = 0
     private var quickSettingsHiddenAt = 0L
     private var lockStateReceiver: BroadcastReceiver? = null
@@ -2271,6 +2273,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (barDockLayout) {
             // The centred clock opens notifications; the tray opens the control panel.
             dateTv.setOnClickListener { toggleQuickSettingsPanel(0) }
+            val panel = ControlPanel(context, windowManager, object : ControlPanel.Actions {
+                override fun takeScreenshot() = this@DockService.takeScreenshot()
+                override fun lockScreen() = this@DockService.lockScreen()
+                override fun showPowerMenu() = this@DockService.showPowerMenu()
+                override fun openShellSettings() = launchApp(null, packageName)
+                override fun launch(intent: Intent) = launchApp(null, null, intent)
+            })
+            controlPanel = panel
+            statusArea.setOnClickListener { panel.toggle(topBarHeight) }
             statusArea.setOnLongClickListener {
                 performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
                 true
@@ -2587,6 +2598,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun removeAllViews() {
         try {
+            controlPanel?.hide()
             dock?.let { windowManager.removeViewImmediate(it) }
             topBar?.let { topBarWindowManager().removeViewImmediate(it) }
             dockHandle?.let { windowManager.removeViewImmediate(it) }
@@ -2600,6 +2612,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         dock = null
         topBar = null
         topBarTitle = null
+        controlPanel = null
         dockHandle = null
         appMenu = null
         topRightCorner = null
