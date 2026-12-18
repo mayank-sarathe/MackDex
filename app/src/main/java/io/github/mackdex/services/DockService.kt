@@ -39,7 +39,9 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
+import android.database.ContentObserver
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityWindowInfo
 import android.view.ViewGroup
 import android.os.IBinder
 import android.os.Looper
@@ -198,6 +200,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private lateinit var windowManager: WindowManager
     private lateinit var appsSeparator: View
     private var appMenuVisible = false
+    private val frontAppHandler = Handler(Looper.getMainLooper())
     private var windowControls: List<View> = emptyList()
     private var maximizeBtn: ImageView? = null
     private var systemMenu: View? = null
@@ -242,6 +245,19 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     /** With gesture navigation the Back, Home and Recents buttons only take up room. */
     private val gestureNavigation: Boolean
         get() = Settings.Secure.getInt(contentResolver, "navigation_mode", 0) == 2
+
+    /**
+     * With button navigation Android keeps a strip at the bottom of the screen free of
+     * app content. In Bar + Dock the dock moves into that strip, covering the buttons, so
+     * apps end above the dock instead of running underneath it. Zero when there is no strip.
+     */
+    private val reservedDockHeight: Int
+        get() = if (barDockLayout && !gestureNavigation) DeviceUtils.getNavBarHeight(context) else 0
+    private var dockInReservedStrip = false
+
+    /** The dock is an accessibility overlay while it sits in the reserved strip. */
+    private fun dockWindowManager() =
+        if (dockInReservedStrip) topBarWindowManager() else windowManager
 
     /** How far the panels sit from the edge they hang off: the top bar, or the taskbar. */
     private fun panelOffset() = if (barDockLayout) topBarHeight else dockHeight
@@ -563,8 +579,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
-            updateTopBarTitle(event.packageName?.toString(), event.className?.toString())
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+            || event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
+        ) scheduleFrontAppRefresh()
         if (!isPinned)
             return
 
@@ -831,12 +848,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         dock!!.isVisible = !keyguardManager.isKeyguardLocked
         dockHandle!!.visibility = View.GONE
 
-        val shownWidth =
-            if (barDockLayout) WindowManager.LayoutParams.WRAP_CONTENT else dockLayoutParams.width
+        val shownWidth = when {
+            dockInReservedStrip -> WindowManager.LayoutParams.MATCH_PARENT
+            barDockLayout -> WindowManager.LayoutParams.WRAP_CONTENT
+            else -> dockLayoutParams.width
+        }
         if (dockLayoutParams.height != dockHeight || dockLayoutParams.width != shownWidth) {
             dockLayoutParams.height = dockHeight
             dockLayoutParams.width = shownWidth
-            windowManager.updateViewLayout(dock, dockLayoutParams)
+            dockWindowManager().updateViewLayout(dock, dockLayoutParams)
         }
 
         dockHandler.removeCallbacksAndMessages(null)
@@ -854,6 +874,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun unpinDock() {
+        // Its space is reserved, so hiding it would only leave an empty strip.
+        if (dockInReservedStrip) return
         pinBtn.setImageResource(R.drawable.ic_unpin)
         isPinned = false
         if (dockLayout.isVisible)
@@ -878,7 +900,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                             // Hidden floating dock: widen the window so the swipe area spans the edge.
                             if (barDockLayout)
                                 dockLayoutParams.width = WindowManager.LayoutParams.MATCH_PARENT
-                            windowManager.updateViewLayout(dock, dockLayoutParams)
+                            dockWindowManager().updateViewLayout(dock, dockLayoutParams)
                         } else {
                             dock!!.visibility = View.GONE
                             dockHandle!!.visibility = View.VISIBLE
@@ -989,7 +1011,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
-        windowManager.updateViewLayout(dock, dockLayoutParams)
+        dockWindowManager().updateViewLayout(dock, dockLayoutParams)
     }
 
     private fun toggleAppMenu() {
@@ -1540,7 +1562,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (!isPinned) {
             val height = sharedPreferences.getString("dock_activation_area", "10")!!.toInt()
             dockLayoutParams.height = Utils.dpToPx(context, height)
-            windowManager.updateViewLayout(dock, dockLayoutParams)
+            dockWindowManager().updateViewLayout(dock, dockLayoutParams)
         }
     }
 
@@ -1563,7 +1585,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             Utils.dpToPx(context, sharedPreferences.getString("dock_height", "56")!!.toInt())
         if (isPinned) {
             dockLayoutParams.height = dockHeight
-            windowManager.updateViewLayout(dock, dockLayoutParams)
+            dockWindowManager().updateViewLayout(dock, dockLayoutParams)
         }
     }
 
@@ -1624,7 +1646,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 apps.add(DockApp(pinnedApp.name, pinnedApp.packageName, pinnedApp.icon))
             }
 
-        val gridSize = Utils.dpToPx(context, 52)
+        // An entry is its icon plus 12dp of side margins; icons are smaller in the strip.
+        val gridSize = if (dockInReservedStrip) dockHeight - Utils.dpToPx(context, 3)
+        else Utils.dpToPx(context, 52)
 
         //TODO: We can eliminate another for
         //TODO: Don't do anything if tasks has not changed
@@ -1662,7 +1686,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (adapter is DockAppAdapter && !recreateAdapter)
             adapter.updateApps(apps)
         else
-            tasksGv.adapter = DockAppAdapter(context, apps, this, iconPackUtils)
+            tasksGv.adapter = DockAppAdapter(
+                context, apps, this, iconPackUtils,
+                maxHeight = if (dockInReservedStrip) dockHeight - Utils.dpToPx(context, 4) else 0
+            )
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -2415,10 +2442,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
         }
 
-        dockHeight =
+        val reserved = reservedDockHeight
+        dockInReservedStrip = reserved > 0
+        dockHeight = if (dockInReservedStrip) reserved else
             Utils.dpToPx(context, sharedPreferences.getString("dock_height", "56")!!.toInt())
-        dockLayoutParams =
-            Utils.makeWindowParams(-1, dockHeight, context, preferSecondaryDisplay)
+        dockLayoutParams = Utils.makeWindowParams(
+            -1, dockHeight, context, preferSecondaryDisplay, accessibilityWindow = dockInReservedStrip
+        )
         dockLayoutParams.screenOrientation =
             if (sharedPreferences.getBoolean("lock_landscape", false))
                 ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -2433,7 +2463,30 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         loadPinnedApps()
         placeRunningApps()
 
-        if (barDockLayout) {
+        if (dockInReservedStrip) {
+            // A full-width strip over the navigation buttons, with the dock centred in it.
+            dockLayoutParams.gravity = Gravity.BOTTOM
+            dockLayoutParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            dockLayoutParams.fitInsetsTypes = 0
+            dockLayoutParams.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            dock!!.setBackgroundColor(getColor(R.color.top_bar_background))
+            (dock as LinearLayout).gravity = Gravity.CENTER
+            dockLayout.layoutParams = dockLayout.layoutParams.apply {
+                width = ViewGroup.LayoutParams.WRAP_CONTENT
+                height = dockHeight - Utils.dpToPx(context, 4)
+            }
+            // The launcher button shrinks with the strip.
+            val buttonSize = dockHeight - Utils.dpToPx(context, 16)
+            appsBtn.layoutParams = (appsBtn.layoutParams as LinearLayout.LayoutParams).apply {
+                width = buttonSize
+                height = buttonSize
+                val margin = Utils.dpToPx(context, 4)
+                setMargins(margin, margin, margin, margin)
+            }
+        } else if (barDockLayout) {
             // Floating pill: the window hugs its content and sits just above the screen edge.
             dockLayoutParams.width = WindowManager.LayoutParams.WRAP_CONTENT
             dockLayoutParams.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
@@ -2444,7 +2497,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         } else {
             dockLayoutParams.gravity = Gravity.BOTTOM or Gravity.START
         }
-        windowManager.addView(dock, dockLayoutParams)
+        dockWindowManager().addView(dock, dockLayoutParams)
 
         //Dock handle
         handleLayoutParams = Utils.makeWindowParams(
@@ -2485,6 +2538,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
         bar.findViewById<View>(R.id.top_forward_btn).setOnClickListener { goForward() }
+        bar.findViewById<View>(R.id.top_recents_btn).setOnClickListener {
+            performGlobalAction(GLOBAL_ACTION_RECENTS)
+        }
         bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener {
             // Android has no per-window minimise; showing the desktop sends the app to the back.
             performGlobalAction(GLOBAL_ACTION_HOME)
@@ -2492,7 +2548,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         maximizeBtn!!.setOnClickListener { toggleMaximize() }
         bar.findViewById<View>(R.id.top_close_btn).setOnClickListener { closeFrontApp() }
         // An app may already be in front when the bar is built, for example after a restart.
-        dockHandler.postDelayed({ refreshFrontAppFromTasks() }, WINDOW_ANIMATION_MS)
+        scheduleFrontAppRefresh()
         bar.findViewById<View>(R.id.top_menu_btn).apply {
             setOnClickListener { toggleSystemMenu() }
             setOnLongClickListener {
@@ -2518,6 +2574,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     /** Keep the bar off the lock screen: an accessibility overlay would otherwise cover it. */
     private fun watchLockState() {
         if (lockStateReceiver != null) return
+        // The dock's place depends on the navigation mode, so rebuild when that changes.
+        contentResolver.registerContentObserver(
+            Settings.Secure.getUriFor("navigation_mode"), false,
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    dockHandler.postDelayed({ restartUI() }, WINDOW_ANIMATION_MS)
+                }
+            }
+        )
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 topBar?.isVisible = intent.action == Intent.ACTION_USER_PRESENT
@@ -2534,30 +2599,17 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         )
     }
 
-    private fun updateTopBarTitle(foregroundPackage: String?, windowClass: String?) {
-        val title = topBarTitle ?: return
-        // System UI and its vendor plug-ins (shade, volume dialog) are not apps the user opened.
-        if (foregroundPackage == null || foregroundPackage.contains("systemui")) return
-        // Neither is the on-screen keyboard.
-        val keyboard = Settings.Secure.getString(
-            contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD
-        )?.substringBefore('/')
-        if (foregroundPackage == keyboard) return
-        val otherLauncher = foregroundPackage != packageName && isLauncher(foregroundPackage)
-        if (foregroundPackage == packageName || otherLauncher) {
-            // MackDex's own panels and menus are not an app change; only its desktop is.
-            // The device's launcher counts as a desktop too: on some devices it also
-            // draws the frame around floating windows.
-            if (otherLauncher || windowClass == LauncherActivity::class.java.name) {
-                // The desktop also reports itself when it shows behind a floating window,
-                // so ask which task is really on top once the change has settled.
-                // Window animations can outlast the first check, so look once more after them.
-                dockHandler.postDelayed({ refreshFrontAppFromTasks() }, WINDOW_CHANGE_SETTLE_MS)
-                dockHandler.postDelayed({ refreshFrontAppFromTasks() }, WINDOW_ANIMATION_MS)
-            }
-            return
-        }
-        showFrontApp(foregroundPackage)
+    /**
+     * Called for every window change. The change itself says little (system panels,
+     * keyboards and launchers all report themselves), so wait for it to settle and then
+     * read which app is actually on screen.
+     */
+    private fun scheduleFrontAppRefresh() {
+        if (topBar == null) return
+        frontAppHandler.removeCallbacksAndMessages(null)
+        frontAppHandler.postDelayed({ refreshFrontApp() }, WINDOW_CHANGE_SETTLE_MS)
+        // Window animations can outlast the first look.
+        frontAppHandler.postDelayed({ refreshFrontApp() }, WINDOW_ANIMATION_MS)
     }
 
     private fun createHotCorners() {
@@ -2699,9 +2751,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
-    /** Shows the app whose task is on top, or the bare desktop bar when that is a launcher. */
-    private fun refreshFrontAppFromTasks() {
-        val front = frontTask()?.baseActivity?.packageName
+    /** Shows the app in front in the top bar, or the bare desktop bar when there is none. */
+    private fun refreshFrontApp() {
+        val front = frontAppPackage()
         if (front != null) showFrontApp(front)
         else {
             topBarTitle?.text = ""
@@ -2709,10 +2761,28 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
+    /**
+     * The app the user is looking at: the topmost app window on screen that is not a
+     * desktop. This covers both a full-screen app and a floating window over the desktop,
+     * and needs no Shizuku. Null on a bare desktop.
+     */
+    private fun frontAppPackage(): String? = try {
+        windows.asSequence()
+            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .mapNotNull { it.root?.packageName?.toString() }
+            // System UI also owns app-type windows (the navigation bar among them).
+            .firstOrNull { !isLauncher(it) && !it.contains("systemui") }
+    } catch (e: Exception) {
+        Log.w("MackDex/Window", "Could not read the windows on screen", e)
+        null
+    }
+
     private val launcherPackages: Set<String> by lazy {
         packageManager.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
-        ).map { it.activityInfo.packageName }.toSet() + packageName
+        ).map { it.activityInfo.packageName }
+            // Settings registers a fallback home screen for first boot; it is not a desktop.
+            .filterNot { it == "com.android.settings" }.toSet() + packageName
     }
 
     private fun isLauncher(candidate: String) = candidate in launcherPackages
@@ -2728,21 +2798,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         dockHandler.postDelayed({ updateMaximizeIcon() }, WINDOW_CHANGE_SETTLE_MS)
     }
 
-    /**
-     * The task the window buttons act on: the task on top, or, when the desktop is on
-     * top, a floating window that is still showing over it. Null on a bare desktop or
-     * without Shizuku.
-     */
+    /** The task of the app in front, which the window buttons act on. Needs Shizuku. */
     private fun frontTask(): ActivityManager.RunningTaskInfo? {
+        val front = frontAppPackage() ?: return null
         if (activityManagerWrapper == null) initWrappers()
         return try {
-            // Some system tasks have no activity of their own; they are never the front app.
-            val tasks = activityManagerWrapper?.getRunningTasks(8).orEmpty()
-                .filter { it.baseActivity != null }
-            fun isApp(task: ActivityManager.RunningTaskInfo) =
-                task.baseActivity?.packageName?.let { !isLauncher(it) } == true
-            tasks.firstOrNull()?.takeIf { isApp(it) }
-                ?: tasks.firstOrNull { isApp(it) && isFloating(it) && isShowing(it) }
+            activityManagerWrapper?.getRunningTasks(12).orEmpty().firstOrNull {
+                it.baseActivity?.packageName == front || it.topActivity?.packageName == front
+            }
         } catch (e: Exception) {
             Log.w("MackDex/Window", "Could not read running tasks", e)
             null
@@ -2802,7 +2865,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             )
             if (result.exitCode != 0) needsShizukuToast()
             delay(WINDOW_ANIMATION_MS)
-            refreshFrontAppFromTasks()
+            refreshFrontApp()
         }
     }
 
@@ -2926,7 +2989,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         removeAllViews()
         createViews()
         updateBatteryBtn()
-        if (sharedPreferences.getBoolean("pin_dock", true))
+        if (dockInReservedStrip || sharedPreferences.getBoolean("pin_dock", true))
             pinDock()
         else
             Toast.makeText(context, R.string.start_message, Toast.LENGTH_LONG).show()
@@ -2994,7 +3057,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             controlPanel?.hide()
             notificationCenter?.hide()
             hideSystemMenu()
-            dock?.let { windowManager.removeViewImmediate(it) }
+            dock?.let { dockWindowManager().removeViewImmediate(it) }
             topBar?.let { topBarWindowManager().removeViewImmediate(it) }
             dockHandle?.let { windowManager.removeViewImmediate(it) }
             appMenu?.let { windowManager.removeViewImmediate(it) }

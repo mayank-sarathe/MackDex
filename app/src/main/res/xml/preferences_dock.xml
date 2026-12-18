@@ -40,5 +40,11 @@
             android:summary="@string/auto_pin_summary"
             android:title="@string/auto_pin_title" />
 
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="reserve_dock_space"
+            android:summary="@string/reserve_dock_space_summary"
+            android:title="@string/reserve_dock_space_title" />
     </PreferenceCategory>
 </PreferenceScreen>

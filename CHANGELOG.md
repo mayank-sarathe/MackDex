@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Dock strip:** in desktop mode the dock sits in the strip Android keeps free for navigation buttons, so apps end above it instead of running underneath. Can be turned off in Dock settings.
+- **Recent apps** button in the top bar.
+
+### Fixed
+
+- Window buttons and the app name now appear for every app, including Settings, and for floating windows. The front app is read from what is on screen, so this no longer depends on Shizuku.
+
 ## 0.1.0
 
 First MackDex release. It is based on Smart Dock 1.15.0 and keeps its windowing, dock and settings.

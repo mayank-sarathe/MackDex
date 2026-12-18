@@ -18,7 +18,9 @@ import io.github.mackdex.utils.Utils
 
 class DockAppAdapter(
     private val context: Context, private var apps: ArrayList<DockApp>,
-    private val listener: OnDockAppClickListener, private val iconPackUtils: IconPackUtils?
+    private val listener: OnDockAppClickListener, private val iconPackUtils: IconPackUtils?,
+    /** Height in pixels the entries must fit in, or 0 for the normal size. */
+    private val maxHeight: Int = 0
 ) : RecyclerView.Adapter<DockAppAdapter.ViewHolder>() {
     private var iconBackground = 0
     private val iconPadding: Int
@@ -46,6 +48,19 @@ class DockAppAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, arg1: Int): ViewHolder {
         val itemLayoutView =
             LayoutInflater.from(parent.context).inflate(R.layout.app_task_entry, null)
+        if (maxHeight > 0) {
+            // Shrink the icon so icon, gap and running indicator fit a shorter dock.
+            val icon = itemLayoutView.findViewById<View>(R.id.icon_iv)
+            val size = maxHeight - Utils.dpToPx(context, 11)
+            icon.layoutParams = icon.layoutParams.apply {
+                width = size
+                height = size
+            }
+            val holder = icon.parent as View
+            holder.layoutParams = (holder.layoutParams as ViewGroup.MarginLayoutParams).apply {
+                topMargin = Utils.dpToPx(context, 2)
+            }
+        }
         return ViewHolder(itemLayoutView)
     }
 

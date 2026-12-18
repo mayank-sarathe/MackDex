@@ -26,6 +26,7 @@ object DesktopMode {
     // Xiaomi turns full-screen gestures off when a third-party launcher becomes the default
     // and does not turn them back on afterwards, so the value is saved and put back.
     private const val XIAOMI_GESTURES = "force_fsg_nav_bar"
+    private const val KEY_RESERVE_DOCK = "reserve_dock_space"
     private const val GESTURE_SETTLE_MS = 1_500L
     private const val GESTURE_ATTEMPTS = 3
 
@@ -52,7 +53,8 @@ object DesktopMode {
 
         val mine = ComponentName(context, LauncherActivity::class.java)
         setHome(context, mine)?.let { return it }
-        keepGestures(context, gestures)
+        if (prefs.getBoolean(KEY_RESERVE_DOCK, true)) useButtonNavigation(context, gestures)
+        else keepGestures(context, gestures)
         try {
             DeviceUtils.enableService(context)
         } catch (e: SecurityException) {
@@ -109,6 +111,18 @@ object DesktopMode {
             if (readGestures(context) == value) return
         }
         Log.w(TAG, "Gesture navigation could not be kept on in desktop mode")
+    }
+
+    /**
+     * With button navigation Android keeps a strip at the bottom free of app content,
+     * and the dock sits in that strip. Xiaomi drops to buttons by itself when the home
+     * screen changes; write it anyway so the result does not depend on that.
+     */
+    private suspend fun useButtonNavigation(context: Context, previous: Int?) {
+        if (previous == null) return
+        delay(GESTURE_SETTLE_MS)
+        val result = ShizukuManager.exec("settings put global $XIAOMI_GESTURES 0")
+        if (!result.ok) Log.w(TAG, "Could not switch to button navigation: ${result.describeFailure()}")
     }
 
     private suspend fun restoreGestures(value: Int?) {
