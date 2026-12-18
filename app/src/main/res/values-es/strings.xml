@@ -1,7 +1,7 @@
 <resources>
 
     <!-- General -->
-    <string name="app_name">Smart Dock</string>
+    <string name="app_name">MackDex</string>
     <string name="none">Ninguno</string>
     <string name="move">Mover</string>
     <string name="ok">OK</string>
@@ -29,7 +29,7 @@
     <string name="overlays_in_settings">Permitir superposición en Ajustes</string>
     <string name="overlays_in_settings_desc">Permite mantener el dock visible mientras la app de Ajustes está abierta. Esto permite a cualquier mostrar contenido <b>a cualquier app</b> sobre la app de Ajustes no solo al Dock. Debe habilitarse desde Ajustes de desarrollador</string>
     <string name="write_secure">Escribir ajustes protegidos</string>
-    <string name="write_secure_desc">Se necesita para usar ajustes avanzados. Este es un permiso especial que debe condederse con root o adb ejecutando: \npm grant cu.axel.smartdock android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="write_secure_desc">Se necesita para usar ajustes avanzados. Este es un permiso especial que debe condederse con root o adb ejecutando: \npm grant io.github.mackdex android.permission.WRITE_SECURE_SETTINGS</string>
     <string name="manage">Administrar…</string>
     <string name="grant">Conceder</string>
     <string name="enable">Habilitar</string>
@@ -248,9 +248,8 @@
 
     <!-- Help and about page -->
     <string name="help_and_about">Ayuda y acerca de</string>
-    <string name="a_launcher_for_android_x86_by_">Un lanzador para Android x86 por Axel358</string>
     <string name="help">Ayuda</string>
-    <string name="smart_dock_its_free_and_open_">Smart Dock es gratuito y de código abierto. Contribuir en GitHub</string>
+    <string name="smart_dock_its_free_and_open_">MackDex es gratuito y de código abierto. Contribuir en GitHub</string>
     <string name="github">GitHub</string>
     <string name="show_help_summary">Toca para obtener ayuda</string>
     <string name="app_help">    La aplicación debe instalarse como una aplicación del sistema para obtener los permisos correctos.
@@ -263,7 +262,7 @@
     \nPara desinstalar la aplicación, debe eliminar el permiso de administrador del dispositivo en la configuración del sistema</string>
     <string name="more_help">Más ayuda</string>
     <string name="contributors">Colaboradores</string>
-    <string name="tap_to_see_the_list_of_great_p">Toque para ver la lista de grandes personas que han contribuido a Smart Dock</string>
+    <string name="tap_to_see_the_list_of_great_p">Toque para ver la lista de grandes personas que han contribuido a MackDex</string>
     <string name="accessibility_service_description">Permite realizar acciones como Atrás</string>
     <string name="join_telegram_title">grupo de telegramas</string>
     <string name="join_telegram_summary">¿Tienes alguna pregunta? Únete al grupo de soporte de Telegram</string>
@@ -301,8 +300,8 @@
     <string name="display_settings">Configuración de pantalla</string>
 
     <!-- Toasts -->
-    <string name="start_message">Smart Dock iniciado</string>
-    <string name="enable_access_help">Encuentre y habilite el servicio Smart Dock</string>
+    <string name="start_message">MackDex iniciado</string>
+    <string name="enable_access_help">Encuentre y habilite el servicio MackDex</string>
 
     <!-- Crash dialog -->
     <string name="something_wrong">Algo salió mal</string>
@@ -317,13 +316,13 @@
     <string name="dock_background_opacity">Opacidad del fondo</string>
     <string name="override_dock_background_opacity">Opacidad del fondo perzonalizada</string>
     <string name="dock_hidden">Dock oculto</string>
-    <string name="dock_hidden_message_handle">Smart Dock está oculto, puede mostarlo de nuevo tocando en el botón</string>
+    <string name="dock_hidden_message_handle">MackDex está oculto, puede mostarlo de nuevo tocando en el botón</string>
     <string name="close">Cerrar</string>
     <string name="hide_notifications">Ocultar notificaciones</string>
     <string name="hide_notification_panel">Ocultar notificaciones para esta app en el panel? Puede configuar las notificaiones ocultas en los ajustes del Panel de Notificaciones</string>
-    <string name="dock_hidden_message_swipe">Smart Dock está oculto, puede mostarlo de nuevo vía:\n- Deslizando desde la parte inferior de la pantalla (teléfono)\n- Pasando el cursor del ratón cerca de la parte inferior de la pantalla (escritorio)</string>
+    <string name="dock_hidden_message_swipe">MackDex está oculto, puede mostarlo de nuevo vía:\n- Deslizando desde la parte inferior de la pantalla (teléfono)\n- Pasando el cursor del ratón cerca de la parte inferior de la pantalla (escritorio)</string>
     <string name="shizuku_permission">Acceso a Shizuku</string>
-    <string name="shizuku_permission_desc">Permite a Smart Dock accedes a algunas funciones del systema a través de Shizuku</string>
+    <string name="shizuku_permission_desc">Permite a MackDex accedes a algunas funciones del systema a través de Shizuku</string>
     <string name="shizuku_is_not_running">Shizuku no está corriendo</string>
     <string name="resize">Redimensionar…</string>
     <string name="snap">Mover…</string>

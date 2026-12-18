@@ -1,7 +1,7 @@
 ### Hide Android navigation buttons:
 
 **With root:**
-- From Smart Dock advanced settings
+- From MackDex advanced settings
 - Edit /system/build.prop and add qemu.hw.mainkeys=1
 - Run "echo qemu.hw.mainkeys=1 >> /system/build.prop"
 

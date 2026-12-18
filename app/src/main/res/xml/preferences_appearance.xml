@@ -34,7 +34,7 @@
             android:key="override_dock_background_alpha"
             android:title="@string/override_dock_background_opacity" />
 
-        <cu.axel.smartdock.preferences.SliderPreference
+        <io.github.mackdex.preferences.SliderPreference
             android:defaultValue="255"
             android:dependency="override_dock_background_alpha"
             android:key="dock_background_alpha"

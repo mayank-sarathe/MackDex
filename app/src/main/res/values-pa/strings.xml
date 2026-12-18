@@ -29,7 +29,7 @@
     <string name="overlays_in_settings">ਸੈਟਿਗਾ ਤੇ ਉਵਰਲੇ ਸੂਚਿਤ ਕਰੋ</string>
     <string name="overlays_in_settings_desc">ਜਦੋਂ ਸੈਟਿਗਾ ਐਪ ਖੁਲਿਆ ਹੋਵੇ ਉਸ ਸਮੇ ਡੋਕ ਨੂੰ ਦਿਖਾਉਣ ਲਈ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ| ਇਹ <b>ਕਿਸੇ ਵੀ ਐਪ</b> ਦਾ ਕੰਟੈਂਟ ਸਿਰਫ ਡੋਕ ਤੇ ਹੀ ਨਹੀਂ ਸੈਟਿੰਗ ਐਪ ਤੇ ਵੀ ਦਿਖਾਵੇਗਾ, ਡਿਵੈਲਪਰ ਆਪਸ਼ਨ ਵਿੱਚੋ ਚਾਲੂ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ|</string>
     <string name="write_secure">Write secure ਸੈਟਿੰਗ</string>
-    <string name="write_secure_desc">advanced ਸੈਟਿੰਗਾਂ ਲਈ ਲੋੜੀਂਦਾ ਹੈ। ਇਹ ਇੱਕ ਵਿਸ਼ੇਸ਼ ਅਨੁਮਤੀ ਹੈ ਜੋ ਰੂਟ ਜਾਂ adb ਨਾਲ ਚਲਾ ਕੇ ਦਿੱਤੀ ਜਾਣੀ ਚਾਹੀਦੀ ਹੈ: \npm cu.axel.smartdock android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="write_secure_desc">advanced ਸੈਟਿੰਗਾਂ ਲਈ ਲੋੜੀਂਦਾ ਹੈ। ਇਹ ਇੱਕ ਵਿਸ਼ੇਸ਼ ਅਨੁਮਤੀ ਹੈ ਜੋ ਰੂਟ ਜਾਂ adb ਨਾਲ ਚਲਾ ਕੇ ਦਿੱਤੀ ਜਾਣੀ ਚਾਹੀਦੀ ਹੈ: \npm io.github.mackdex android.permission.WRITE_SECURE_SETTINGS</string>
     <string name="manage">ਮੈਨਜ ਕਰਨਾ </string>
     <string name="grant">ਗ੍ਰਾਂਟ</string>
     <string name="enable">ਚਾਲੂ ਕਰੋ</string>
@@ -243,7 +243,6 @@
 
     <!-- Help and about page -->
     <string name="help_and_about">ਮਦਦ ਅਤੇ ਇਸ ਬਾਰੇ</string>
-    <string name="a_launcher_for_android_x86_by_">Axel358 ਦੁਆਰਾ Android x86 ਲਈ ਇੱਕ ਲਾਂਚਰ</string>
     <string name="help">ਮਦਦ</string>
     <string name="smart_dock_its_free_and_open_">ਸਮਾਰਟ ਡੌਕ ਇਹ ਮੁਫਤ ਅਤੇ ਓਪਨ ਸੋਰਸ ਹੈ। GitHub \'ਤੇ ਯੋਗਦਾਨ ਪਾਓ</string>
     <string name="github">GitHub</string>

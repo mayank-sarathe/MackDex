@@ -1,0 +1,1 @@
+Initial MackDex build based on Smart Dock 1.15.0.

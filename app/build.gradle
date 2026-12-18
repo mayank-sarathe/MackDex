@@ -5,14 +5,14 @@ plugins {
 
 android {
     compileSdk 36
-    namespace "cu.axel.smartdock"
+    namespace "io.github.mackdex"
 	
     defaultConfig {
-        applicationId "cu.axel.smartdock"
+        applicationId "io.github.mackdex"
         minSdk 30
         targetSdk 36
-        versionCode 1150
-        versionName "1.15.0"
+        versionCode 1
+        versionName "0.1.0"
         signingConfig signingConfigs.debug
     }
 

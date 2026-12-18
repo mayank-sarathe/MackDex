@@ -1,6 +1,6 @@
-# Contributing to Smart Dock
+# Contributing to MackDex
 
-Thank you for your interest in contributing to the SmartDock project. Your contributions can help us enhance this innovative docking software. We have outlined the following guidelines to ensure a smooth and collaborative experience:
+Thank you for your interest in contributing to the MackDex project. Your contributions can help us enhance this innovative docking software. We have outlined the following guidelines to ensure a smooth and collaborative experience:
 
 ## **Submitting Contributions**
 
@@ -79,7 +79,7 @@ While contributing, consider engaging with the community in the following ways:
 
 ### **11. Join Discussions**
 
-- Participate in discussions related to SmartDock's features, enhancements, and bug fixes. Share your insights and expertise, and collaborate with others to achieve common goals.
+- Participate in discussions related to MackDex's features, enhancements, and bug fixes. Share your insights and expertise, and collaborate with others to achieve common goals.
 
 ### **12. Share Ideas**
 
@@ -87,6 +87,6 @@ While contributing, consider engaging with the community in the following ways:
 
 ## **Acknowledgment**
 
-We appreciate your interest in enhancing SmartDock. Your contributions are vital to the project's development and success. If you have questions or require assistance, please feel free to contact the project maintainers.
+We appreciate your interest in enhancing MackDex. Your contributions are vital to the project's development and success. If you have questions or require assistance, please feel free to contact the project maintainers.
 
-Thank you for your valuable contributions, and we look forward to collaborating with you on the SmartDock project! 🚀🔧🙌
+Thank you for your valuable contributions, and we look forward to collaborating with you on the MackDex project! 🚀🔧🙌

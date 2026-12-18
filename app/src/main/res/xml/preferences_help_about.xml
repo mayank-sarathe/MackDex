@@ -9,20 +9,10 @@
         android:title="@string/help" >
     </Preference>
     <Preference
-        android:key="join_telegram"
-        android:title="@string/join_telegram_title"
-        android:summary="@string/join_telegram_summary" />
-    <Preference
-		android:summary="@string/smart_dock_its_free_and_open_"
-		android:title="@string/github" >
+		android:summary="@string/based_on_summary"
+		android:title="@string/based_on_title" >
 		<intent android:action="android.intent.action.VIEW"
 		android:data="https://github.com/axel358/smartdock"/>
-	</Preference>
-    <Preference
-		android:summary="@string/support_the_project"
-		android:title="@string/donate" >
-		<intent android:action="android.intent.action.VIEW"
-			android:data="https://github.com/axel358/smartdock/blob/main/README.md#support-the-project"/>
 	</Preference>
 	<Preference
 		android:title="@string/contributors"

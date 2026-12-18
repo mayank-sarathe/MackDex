@@ -1,3 +1,7 @@
+# Smart Dock contributors
+
+MackDex is built on Smart Dock. These are the people credited by the upstream project.
+
 - [Kirandeep Maan](https://github.com/KSMaan45)
 
 - [utzcoz](https://github.com/utzcoz)

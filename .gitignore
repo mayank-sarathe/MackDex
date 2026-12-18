@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# MackDex working files
+/upstream/
+/baseline/
+/Referance Desktop Images/
