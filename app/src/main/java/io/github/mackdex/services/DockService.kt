@@ -98,6 +98,7 @@ import io.github.mackdex.activities.LAUNCHER_RESUMED
 import io.github.mackdex.activities.MainActivity
 import io.github.mackdex.adapters.AppActionsAdapter
 import io.github.mackdex.adapters.AppAdapter
+import io.github.mackdex.desktop.DesktopMode
 import io.github.mackdex.desktop.ShellLayout
 import io.github.mackdex.drawer.AppFolder
 import io.github.mackdex.drawer.AppFolders
@@ -193,6 +194,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private lateinit var windowManager: WindowManager
     private lateinit var appsSeparator: View
     private var appMenuVisible = false
+    private var systemMenu: View? = null
+    private var systemMenuHiddenAt = 0L
     private var drawerApps: List<App> = emptyList()
     private var drawerGroups: List<FolderGroup> = emptyList()
     private var openFolder: AppFolder? = null
@@ -2469,7 +2472,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
         topBarTitle = bar.findViewById(R.id.top_app_title)
         bar.findViewById<View>(R.id.top_menu_btn).apply {
-            setOnClickListener { showPowerMenu() }
+            setOnClickListener { toggleSystemMenu() }
             setOnLongClickListener {
                 launchApp(null, packageName)
                 true
@@ -2671,6 +2674,112 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
+    private fun toggleSystemMenu() {
+        // The tap that closes the menu as an outside touch must not reopen it.
+        if (SystemClock.uptimeMillis() - systemMenuHiddenAt < QS_REOPEN_GUARD_MS) return
+        if (systemMenu != null) hideSystemMenu() else showSystemMenu()
+    }
+
+    private fun hideSystemMenu() {
+        val menu = systemMenu ?: return
+        systemMenu = null
+        systemMenuHiddenAt = SystemClock.uptimeMillis()
+        try {
+            windowManager.removeViewImmediate(menu)
+        } catch (e: IllegalArgumentException) {
+            Log.w("MackDex/Menu", "System menu window was already gone", e)
+        }
+    }
+
+    /** The menu behind the top bar's MackDex button: settings, layout, modes and power. */
+    @SuppressLint("ClickableViewAccessibility", "InflateParams")
+    private fun showSystemMenu() {
+        val view = LayoutInflater.from(context).inflate(R.layout.task_list, null)
+        ColorUtils.applyMainColor(context, sharedPreferences, view)
+        val layoutParams = Utils.makeWindowParams(-2, -2, context, preferSecondaryDisplay)
+        layoutParams.gravity = Gravity.TOP or Gravity.START
+        layoutParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        layoutParams.x = Utils.dpToPx(context, 6)
+        layoutParams.y = topBarHeight + Utils.dpToPx(context, 6)
+        view.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_OUTSIDE) hideSystemMenu()
+            false
+        }
+
+        val list = view.findViewById<ListView>(R.id.tasks_lv)
+        var entries: List<Pair<Action, () -> Unit>> = emptyList()
+        fun show(newEntries: List<Pair<Action, () -> Unit>>) {
+            entries = newEntries
+            list.adapter = AppActionsAdapter(context, ArrayList(newEntries.map { it.first }))
+        }
+
+        lateinit var mainEntries: List<Pair<Action, () -> Unit>>
+        val layoutEntries = listOf<Pair<Action, () -> Unit>>(
+            Action(R.drawable.ic_arrow_back, "") to { show(mainEntries) }
+        ) + listOf(
+            ShellLayout.BAR_DOCK to R.string.layout_name_bar_dock,
+            ShellLayout.CENTERED to R.string.layout_name_centered,
+            ShellLayout.CLASSIC to R.string.layout_name_classic,
+            ShellLayout.SHELF to R.string.layout_name_shelf
+        ).map { (layout, name) ->
+            Action(R.drawable.ic_layouts, getString(name)) to {
+                hideSystemMenu()
+                // The shell rebuilds itself when this setting changes.
+                sharedPreferences.edit { putString(ShellLayout.PREFERENCE, layout.id) }
+            }
+        }
+        mainEntries = listOf(
+            Action(R.drawable.ic_dock, getString(R.string.menu_mackdex_settings)) to {
+                hideSystemMenu()
+                launchApp(null, packageName)
+            },
+            Action(R.drawable.ic_settings, getString(R.string.menu_system_settings)) to {
+                hideSystemMenu()
+                launchApp(null, null, Intent(Settings.ACTION_SETTINGS))
+            },
+            Action(R.drawable.ic_layouts, getString(R.string.menu_layout)) to {
+                show(layoutEntries)
+            },
+            Action(R.drawable.ic_touch_mode, getString(R.string.menu_tablet_mode)) to {
+                hideSystemMenu()
+                switchToTabletMode()
+            },
+            Action(R.drawable.ic_screenshot, getString(R.string.menu_screenshot)) to {
+                hideSystemMenu()
+                // Wait for the menu to leave the screen so it is not in the picture.
+                dockHandler.postDelayed({ takeScreenshot() }, 350)
+            },
+            Action(R.drawable.ic_lock, getString(R.string.menu_lock)) to {
+                hideSystemMenu()
+                lockScreen()
+            },
+            Action(R.drawable.ic_power, getString(R.string.menu_power)) to {
+                hideSystemMenu()
+                showPowerMenu()
+            }
+        )
+        show(mainEntries)
+        list.setOnItemClickListener { _, _, position, _ -> entries.getOrNull(position)?.second?.invoke() }
+
+        windowManager.addView(view, layoutParams)
+        systemMenu = view
+    }
+
+    private fun switchToTabletMode() {
+        CoroutineScope(Dispatchers.Main).launch {
+            when (val result = DesktopMode.disable(applicationContext)) {
+                DesktopMode.Result.Success -> Unit
+                DesktopMode.Result.NeedsShizuku -> Toast.makeText(
+                    context, R.string.desktop_mode_needs_shizuku, Toast.LENGTH_LONG
+                ).show()
+
+                is DesktopMode.Result.Failure ->
+                    Toast.makeText(context, result.reason, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun restartUI() {
         removeAllViews()
         createViews()
@@ -2742,6 +2851,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         try {
             controlPanel?.hide()
             notificationCenter?.hide()
+            hideSystemMenu()
             dock?.let { windowManager.removeViewImmediate(it) }
             topBar?.let { topBarWindowManager().removeViewImmediate(it) }
             dockHandle?.let { windowManager.removeViewImmediate(it) }

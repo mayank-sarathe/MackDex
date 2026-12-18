@@ -394,4 +394,19 @@
     <string name="app_menu_folders_summary">Sorts apps into Office, Internet, Media and other folders. Long-press an app to move it.</string>
     <string name="notification_app_and_time">%1$s · %2$s</string>
     <string name="toggle_not_connected">Not connected</string>
+    <string name="layout_name_bar_dock">Bar + Dock</string>
+    <string name="layout_name_centered">Centred taskbar</string>
+    <string name="layout_name_classic">Classic taskbar</string>
+    <string name="layout_name_shelf">Shelf</string>
+    <string name="layout_style_bar_dock">macOS style</string>
+    <string name="layout_style_centered">Windows 11 style</string>
+    <string name="layout_style_classic">Windows 10 style</string>
+    <string name="layout_style_shelf">ChromeOS style</string>
+    <string name="menu_mackdex_settings">MackDex settings</string>
+    <string name="menu_system_settings">System settings</string>
+    <string name="menu_layout">Layout…</string>
+    <string name="menu_tablet_mode">Tablet mode</string>
+    <string name="menu_screenshot">Take screenshot</string>
+    <string name="menu_lock">Lock screen</string>
+    <string name="menu_power">Power…</string>
 </resources>
