@@ -2,6 +2,7 @@ package io.github.mackdex.utils
 
 import android.app.ActivityManager
 import android.app.ActivityOptions
+import android.util.Log
 import android.app.Notification
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -372,10 +373,30 @@ object AppUtils {
             )
         }
         options.launchDisplayId = display
-        val methodName = "setLaunchWindowingMode"
-        val method = ActivityOptions::class.java.getMethod(methodName, Int::class.javaPrimitiveType)
-        method.invoke(options, windowMode)
+        setLaunchWindowingMode(options, windowMode)
         return options
+    }
+
+    /**
+     * setLaunchWindowingMode is a hidden API. Try the public lookup, then the declared one,
+     * and if both fail launch with the system default instead of crashing the dock.
+     */
+    private fun setLaunchWindowingMode(options: ActivityOptions, windowMode: Int) {
+        val name = "setLaunchWindowingMode"
+        val intType = Int::class.javaPrimitiveType
+        try {
+            ActivityOptions::class.java.getMethod(name, intType).invoke(options, windowMode)
+            return
+        } catch (e: ReflectiveOperationException) {
+            Log.w("MackDex/Launch", "Public lookup of $name failed, trying declared", e)
+        }
+        try {
+            ActivityOptions::class.java.getDeclaredMethod(name, intType)
+                .apply { isAccessible = true }
+                .invoke(options, windowMode)
+        } catch (e: ReflectiveOperationException) {
+            Log.e("MackDex/Launch", "Could not set windowing mode $windowMode; using system default", e)
+        }
     }
 
     fun resizeTask(context: Context, mode: String, taskId: Int, dockHeight: Int) {

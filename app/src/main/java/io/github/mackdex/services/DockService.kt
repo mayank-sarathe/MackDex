@@ -140,6 +140,8 @@ const val ACTION_LAUNCH_APP = "launch_app"
 const val DESKTOP_APP_PINNED = "desktop_app_pinned"
 const val DOCK_SERVICE_ACTION = "dock_service_action"
 
+private const val WINDOW_CHANGE_SETTLE_MS = 150L
+
 class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, OnTouchListener,
     OnAppClickListener, OnDockAppClickListener, OnNotificationClickListener {
 
@@ -520,7 +522,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     AccessibilityEvent.WINDOWS_CHANGE_ADDED
                 ) == AccessibilityEvent.WINDOWS_CHANGE_ADDED
             )
-                updateRunningTasks()
+                scheduleRunningTasksUpdate()
         } else if (sharedPreferences.getBoolean(
                 "custom_toasts",
                 false
@@ -832,6 +834,17 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 dockLayout.startAnimation(animation)
             }
         }, delay.toLong())
+    }
+
+    private val runningTasksUpdate = Runnable { updateRunningTasks() }
+
+    /**
+     * events in bursts of hundreds per second. Coalesce them and refresh once the burst
+     * settles; the last change always triggers a refresh.
+     */
+    private fun scheduleRunningTasksUpdate() {
+        dockHandler.removeCallbacks(runningTasksUpdate)
+        dockHandler.postDelayed(runningTasksUpdate, WINDOW_CHANGE_SETTLE_MS)
     }
 
     private fun getDefaultLaunchMode(app: String?): String {

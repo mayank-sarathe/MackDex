@@ -7,6 +7,7 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.content.Context
+import android.util.Log
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -172,6 +173,17 @@ object DeviceUtils {
 
     @SuppressLint("DiscouragedApi", "InternalInsetResource")
     fun getNavBarHeight(context: Context): Int {
+        // Android 15+ with gesture navigation: the dimen resource reports 0 although overlays
+        if (Build.VERSION.SDK_INT >= 35) {
+            try {
+                val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                val bottom = windowManager.currentWindowMetrics.windowInsets
+                    .getInsets(WindowInsets.Type.navigationBars()).bottom
+                if (bottom > 0) return bottom
+            } catch (e: Exception) {
+                Log.w("MackDex/Device", "Could not read navigation bar insets", e)
+            }
+        }
         //FIXME: This returns 0 with Dex
         return try {
             context.display
