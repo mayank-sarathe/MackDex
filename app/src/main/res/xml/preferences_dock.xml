@@ -40,9 +40,5 @@
             android:summary="@string/auto_pin_summary"
             android:title="@string/auto_pin_title" />
 
-        <SwitchPreferenceCompat
-            android:defaultValue="true"
-            android:key="center_running_apps"
-            android:title="@string/center_running_apps_title" />
     </PreferenceCategory>
 </PreferenceScreen>

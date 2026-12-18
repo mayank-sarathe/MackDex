@@ -27,11 +27,11 @@
             android:key="enable_qs_notif_landscape"
             android:title="@string/enable_notif_btn" />
         <SwitchPreferenceCompat
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:key="enable_qs_bluetooth_landscape"
             android:title="@string/enable_qs_bluetooth_title" />
         <SwitchPreferenceCompat
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:key="enable_qs_battery_landscape"
             android:title="@string/enable_qs_battery_title" />
         <SwitchPreferenceCompat

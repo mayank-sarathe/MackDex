@@ -98,6 +98,7 @@ import io.github.mackdex.activities.LAUNCHER_RESUMED
 import io.github.mackdex.activities.MainActivity
 import io.github.mackdex.adapters.AppActionsAdapter
 import io.github.mackdex.adapters.AppAdapter
+import io.github.mackdex.desktop.ShellLayout
 import io.github.mackdex.drawer.AppFolder
 import io.github.mackdex.drawer.AppFolders
 import io.github.mackdex.drawer.FolderAdapter
@@ -225,7 +226,16 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     /** Bar + Dock: system items live in a top bar and the bottom dock holds apps only. */
     private val barDockLayout: Boolean
-        get() = sharedPreferences.getString("shell_layout", "bar_dock") == "bar_dock"
+        get() = shellLayout == ShellLayout.BAR_DOCK
+    private val shellLayout: ShellLayout
+        get() = ShellLayout.from(sharedPreferences)
+
+    /** With gesture navigation the Back, Home and Recents buttons only take up room. */
+    private val gestureNavigation: Boolean
+        get() = Settings.Secure.getInt(contentResolver, "navigation_mode", 0) == 2
+
+    /** How far the panels sit from the edge they hang off: the top bar, or the taskbar. */
+    private fun panelOffset() = if (barDockLayout) topBarHeight else dockHeight
     private lateinit var bluetoothManager: BluetoothManager
     private lateinit var pinnedApps: ArrayList<App>
     private lateinit var dateTv: TextClock
@@ -1023,7 +1033,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 width.coerceAtMost(deviceWidth - margins * 2), height.coerceAtMost(usableHeight),
                 context, preferSecondaryDisplay
             )
-            layoutParams.x = if (barDockLayout) 0 else margins
+            layoutParams.x = if (shellLayout.centredDrawer) 0 else margins
             layoutParams.y = margins + dockHeight +
                     if (barDockLayout) Utils.dpToPx(context, FLOATING_DOCK_MARGIN_DP * 2) else 0
             appsGv.layoutManager = GridLayoutManager(
@@ -1042,7 +1052,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         layoutParams.flags = (WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                 or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
-        val hAlign = if (barDockLayout || sharedPreferences.getBoolean(
+        val hAlign = if (shellLayout.centredDrawer || sharedPreferences.getBoolean(
                 "center_app_menu",
                 false
             )
@@ -1553,16 +1563,39 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             RelativeLayout.LayoutParams.MATCH_PARENT,
             RelativeLayout.LayoutParams.WRAP_CONTENT
         )
-        if (barDockLayout) {
-            layoutParams.width = RelativeLayout.LayoutParams.WRAP_CONTENT
-            layoutParams.addRule(RelativeLayout.END_OF, R.id.nav_panel)
-            layoutParams.addRule(RelativeLayout.CENTER_VERTICAL)
-        } else if (sharedPreferences.getBoolean("center_running_apps", true)) {
-            layoutParams.addRule(RelativeLayout.CENTER_IN_PARENT)
-        } else {
-            layoutParams.addRule(RelativeLayout.END_OF, R.id.nav_panel)
-            layoutParams.addRule(RelativeLayout.START_OF, R.id.system_tray)
+        val navPanel = dock!!.findViewById<View>(R.id.nav_panel)
+        val navParams = navPanel.layoutParams as RelativeLayout.LayoutParams
+        navParams.removeRule(RelativeLayout.ALIGN_PARENT_START)
+        navParams.removeRule(RelativeLayout.START_OF)
+        when (shellLayout) {
+            ShellLayout.BAR_DOCK -> {
+                layoutParams.width = RelativeLayout.LayoutParams.WRAP_CONTENT
+                layoutParams.addRule(RelativeLayout.END_OF, R.id.nav_panel)
+                layoutParams.addRule(RelativeLayout.CENTER_VERTICAL)
+                navParams.addRule(RelativeLayout.ALIGN_PARENT_START)
+            }
+
+            ShellLayout.CENTERED -> {
+                // Apps in the middle, with the launcher button riding on their left.
+                layoutParams.width = RelativeLayout.LayoutParams.WRAP_CONTENT
+                layoutParams.addRule(RelativeLayout.CENTER_IN_PARENT)
+                navParams.addRule(RelativeLayout.START_OF, R.id.apps_lv)
+            }
+
+            ShellLayout.SHELF -> {
+                layoutParams.width = RelativeLayout.LayoutParams.WRAP_CONTENT
+                layoutParams.addRule(RelativeLayout.CENTER_IN_PARENT)
+                navParams.addRule(RelativeLayout.ALIGN_PARENT_START)
+            }
+
+            ShellLayout.CLASSIC -> {
+                layoutParams.addRule(RelativeLayout.END_OF, R.id.nav_panel)
+                layoutParams.addRule(RelativeLayout.START_OF, R.id.system_tray)
+                layoutParams.addRule(RelativeLayout.CENTER_VERTICAL)
+                navParams.addRule(RelativeLayout.ALIGN_PARENT_START)
+            }
         }
+        navPanel.layoutParams = navParams
         tasksGv.layoutParams = layoutParams
     }
 
@@ -1679,6 +1712,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (barDockLayout) {
             // Apps only: keep the launcher button, drop Back / Home / Recents / Assistant.
             listOf(backBtn, homeBtn, recentBtn, assistBtn).forEach { it.visibility = View.GONE }
+        } else if (gestureNavigation) {
+            listOf(backBtn, homeBtn, recentBtn).forEach { it.visibility = View.GONE }
         }
     }
 
@@ -1694,11 +1729,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         notificationBtn.isVisible = notifEnabled
 
         val bluetoothEnabled =
-            sharedPreferences.getBoolean("enable_qs_bluetooth$orientationValue", false)
+            sharedPreferences.getBoolean("enable_qs_bluetooth$orientationValue", true)
         bluetoothBtn.isVisible = bluetoothEnabled
 
         val batteryEnabled =
-            sharedPreferences.getBoolean("enable_qs_battery$orientationValue", false)
+            sharedPreferences.getBoolean("enable_qs_battery$orientationValue", true)
         batteryBtn.isVisible = batteryEnabled
 
         val wifiEnabled = sharedPreferences.getBoolean("enable_qs_wifi$orientationValue", true)
@@ -2100,6 +2135,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun updateBatteryBtn() {
+        batteryReceiver.attach(batteryBtn)
         if (barDockLayout || sharedPreferences.getBoolean("show_battery_level$orientationValue", false)) {
             batteryReceiver.showLevel = true
             batteryBtn.text = "${batteryReceiver.level}%"
@@ -2178,8 +2214,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     override fun onDestroy() {
         //TODO: Unregister all receivers
         sharedPreferences.unregisterOnSharedPreferenceChangeListener(this)
+        lockStateReceiver?.let { unregisterReceiver(it) }
         if (::batteryReceiver.isInitialized)
-            lockStateReceiver?.let { unregisterReceiver(it) }
             unregisterReceiver(batteryReceiver)
         if (::soundEventsReceiver.isInitialized)
             unregisterReceiver(soundEventsReceiver)
@@ -2333,8 +2369,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             true
         }
 
-        if (barDockLayout) {
-            // The centred clock opens notifications; the tray opens the control panel.
+        run {
+            // In every layout the clock opens notifications and the tray opens the control
+            // panel; they hang under the top bar, or sit above the taskbar.
             val center = NotificationCenter(context, windowManager, object : NotificationCenter.Host,
                 NotificationAdapter.OnNotificationClickListener by this {
                 override fun notifications() = panelNotifications()
@@ -2347,7 +2384,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             notificationCenter = center
             dateTv.setOnClickListener {
                 if (DeviceUtils.isServiceRunning(this, NotificationService::class.java))
-                    center.toggle(topBarHeight)
+                    center.toggle(panelOffset(), fromBottom = !barDockLayout)
                 else
                     NotificationPermissionDialog(this, true)
             }
@@ -2360,7 +2397,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 override fun launch(intent: Intent) = launchApp(null, null, intent)
             })
             controlPanel = panel
-            statusArea.setOnClickListener { panel.toggle(topBarHeight) }
+            statusArea.setOnClickListener {
+                panel.toggle(panelOffset(), fromBottom = !barDockLayout)
+            }
             statusArea.setOnLongClickListener {
                 performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
                 true

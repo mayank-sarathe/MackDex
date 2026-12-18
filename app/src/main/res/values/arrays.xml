@@ -109,11 +109,15 @@
     </string-array>
     <string-array name="shell_layout_entries">
         <item>@string/shell_layout_bar_dock</item>
+        <item>@string/shell_layout_centered</item>
         <item>@string/shell_layout_classic</item>
+        <item>@string/shell_layout_shelf</item>
     </string-array>
     <string-array name="shell_layout_values">
         <item>bar_dock</item>
+        <item>centered</item>
         <item>classic</item>
+        <item>shelf</item>
     </string-array>
 </resources>
 

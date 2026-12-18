@@ -11,7 +11,7 @@ import io.github.mackdex.utils.Utils
 
 class BatteryStatsReceiver(
     private val context: Context,
-    private val batteryBtn: TextView,
+    private var batteryBtn: TextView,
     var showLevel: Boolean
 ) : BroadcastReceiver() {
     var level = 0
@@ -19,19 +19,27 @@ class BatteryStatsReceiver(
     init {
         val batteryManager = context.applicationContext.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         level = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        update(batteryManager.isCharging)
+        update(isUnplugged = !batteryManager.isCharging)
+    }
+
+    /** Points the receiver at the tray's battery view after the shell was rebuilt. */
+    fun attach(view: TextView) {
+        batteryBtn = view
+        val batteryManager =
+            context.applicationContext.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        update(isUnplugged = !batteryManager.isCharging)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         level = intent.extras!!.getInt("level")
         if (showLevel)
             batteryBtn.text = "$level%"
-        update(intent.extras!!.getInt("plugged") == 0)
+        update(isUnplugged = intent.extras!!.getInt("plugged") == 0)
 
     }
 
-    private fun update(isPlugged: Boolean) {
-        if (isPlugged)
+    private fun update(isUnplugged: Boolean) {
+        if (isUnplugged)
             batteryBtn.setCompoundDrawablesWithIntrinsicBounds(
                 AppCompatResources.getDrawable(
                     context,

@@ -349,8 +349,10 @@
     <string name="desktop_mode_needs_shizuku">Start Shizuku and grant MackDex access to switch modes</string>
     <string name="desktop_mode_allow_shizuku">Allow MackDex in the Shizuku prompt, then tap the tile again</string>
     <string name="shell_layout_title">Layout</string>
-    <string name="shell_layout_bar_dock">Bar + Dock (top system bar, apps-only dock)</string>
-    <string name="shell_layout_classic">Classic taskbar (everything in one bottom bar)</string>
+    <string name="shell_layout_bar_dock">Bar + Dock (macOS style: top bar, floating dock)</string>
+    <string name="shell_layout_centered">Centred taskbar (Windows 11 style: apps in the middle)</string>
+    <string name="shell_layout_classic">Classic taskbar (Windows 10 style: apps on the left)</string>
+    <string name="shell_layout_shelf">Shelf (ChromeOS style: launcher on the left, apps in the middle)</string>
     <string name="toggle_wifi">Wi-Fi</string>
     <string name="toggle_bluetooth">Bluetooth</string>
     <string name="toggle_night_light">Night Light</string>

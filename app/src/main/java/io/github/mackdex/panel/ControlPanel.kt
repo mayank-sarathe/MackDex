@@ -67,25 +67,28 @@ class ControlPanel(
 
     val isShowing: Boolean get() = panel != null
 
-    /** [topOffset] is the height of the bar the panel hangs under, in pixels. */
-    fun toggle(topOffset: Int) {
+    /**
+     * [edgeOffset] is the height in pixels of the bar the panel is attached to: it hangs
+     * under a top bar, or sits above a bottom taskbar when [fromBottom].
+     */
+    fun toggle(edgeOffset: Int, fromBottom: Boolean = false) {
         // A tap on the tray while the panel is open first closes it as an outside touch;
         // without this guard the same tap would then reopen it.
         if (SystemClock.uptimeMillis() - hiddenAt < REOPEN_GUARD_MS) return
-        if (isShowing) hide() else show(topOffset)
+        if (isShowing) hide() else show(edgeOffset, fromBottom)
     }
 
     @SuppressLint("ClickableViewAccessibility", "InflateParams")
-    fun show(topOffset: Int) {
+    fun show(edgeOffset: Int, fromBottom: Boolean = false) {
         if (isShowing) return
         val view = LayoutInflater.from(ContextThemeWrapper(context, R.style.AppTheme_Dock))
             .inflate(R.layout.control_panel, null)
         val params = Utils.makeWindowParams(Utils.dpToPx(context, PANEL_WIDTH_DP), -2, context)
         params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-        params.gravity = Gravity.TOP or Gravity.END
+        params.gravity = (if (fromBottom) Gravity.BOTTOM else Gravity.TOP) or Gravity.END
         params.x = Utils.dpToPx(context, 8)
-        params.y = topOffset + Utils.dpToPx(context, 6)
+        params.y = edgeOffset + Utils.dpToPx(context, 6)
         view.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_OUTSIDE) hide()
             false
