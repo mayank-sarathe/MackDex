@@ -198,6 +198,11 @@ object AppUtils {
                     )
                 ) continue
 
+                // Other home screen apps stay alive in the background; they are not apps
+                // the user opened, so they do not belong in the dock.
+                if (isOtherHomeApp(packageManager, taskInfo.baseActivity!!.packageName))
+                    continue
+
                 if (!taskInfo.isRunning)
                     continue
 
@@ -215,6 +220,19 @@ object AppUtils {
             }
         }
         return appTasks
+    }
+
+    private var homePackages: Set<String>? = null
+
+    private fun isOtherHomeApp(packageManager: PackageManager, candidate: String): Boolean {
+        val known = homePackages ?: packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
+        ).map { it.activityInfo.packageName }
+            // Settings only registers a fallback home screen, and MackDex's own settings
+            // screen is handled above.
+            .filterNot { it == "com.android.settings" || it == "io.github.mackdex" }
+            .toSet().also { homePackages = it }
+        return candidate in known
     }
 
     fun getRecentTasks(context: Context, max: Int): ArrayList<AppTask> {

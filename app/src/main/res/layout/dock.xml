@@ -32,6 +32,43 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
+            <LinearLayout
+                android:id="@+id/dock_window_controls"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/dock_minimize_btn"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/win_btn_bg"
+                    android:contentDescription="@string/win_minimize"
+                    android:padding="5dp"
+                    android:src="@drawable/ic_win_minimize" />
+
+                <ImageView
+                    android:id="@+id/dock_maximize_btn"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/win_btn_bg"
+                    android:contentDescription="@string/win_maximize"
+                    android:padding="5dp"
+                    android:src="@drawable/ic_win_maximize" />
+
+                <ImageView
+                    android:id="@+id/dock_close_btn"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/win_btn_bg"
+                    android:contentDescription="@string/win_close"
+                    android:padding="5dp"
+                    android:src="@drawable/ic_win_close" />
+            </LinearLayout>
+
             <ImageView
                 android:id="@+id/pin_btn"
                 android:layout_width="35dp"

@@ -40,6 +40,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.database.ContentObserver
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.ViewGroup
@@ -201,6 +202,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private lateinit var appsSeparator: View
     private var appMenuVisible = false
     private val frontAppHandler = Handler(Looper.getMainLooper())
+
+    /** Floating windows parked off screen by minimise, with the place they go back to. */
+    private val minimizedWindows = HashMap<Int, Rect>()
     private var windowControls: List<View> = emptyList()
     private var maximizeBtn: ImageView? = null
     private var systemMenu: View? = null
@@ -252,7 +256,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      * apps end above the dock instead of running underneath it. Zero when there is no strip.
      */
     private val reservedDockHeight: Int
-        get() = if (barDockLayout && !gestureNavigation) DeviceUtils.getNavBarHeight(context) else 0
+        get() = if (!gestureNavigation) DeviceUtils.getNavBarHeight(context) else 0
     private var dockInReservedStrip = false
 
     /** The dock is an accessibility overlay while it sits in the reserved strip. */
@@ -515,6 +519,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     override fun onDockAppClicked(app: DockApp, anchor: View) {
+        restoreMinimized(app.packageName)
         val tasks = app.tasks
         if (tasks.size == 1) {
             val taskId = tasks[0].id
@@ -952,6 +957,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         newInstance: Boolean = false,
         rememberMode: Boolean = true
     ) {
+        (packageName ?: app?.packageName)?.let { restoreMinimized(it) }
         var launchMode = mode
         if (launchMode == null)
             launchMode = getDefaultLaunchMode(packageName)
@@ -2330,6 +2336,16 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         batteryBtn = trayHost.findViewById(R.id.battery_btn)
         dateTv = trayHost.findViewById(R.id.date_btn)
         dock!!.findViewById<View>(R.id.system_tray).isGone = barDockLayout
+        if (!barDockLayout) {
+            // Without a top bar the window buttons live in the taskbar, next to the tray.
+            windowControls = listOf(dock!!.findViewById(R.id.dock_window_controls))
+            maximizeBtn = dock!!.findViewById(R.id.dock_maximize_btn)
+            dock!!.findViewById<View>(R.id.dock_minimize_btn)
+                .setOnClickListener { minimizeFrontApp() }
+            maximizeBtn!!.setOnClickListener { toggleMaximize() }
+            dock!!.findViewById<View>(R.id.dock_close_btn).setOnClickListener { closeFrontApp() }
+            scheduleFrontAppRefresh()
+        }
         dock!!.setOnHoverListener { _, event ->
             if (event.action == MotionEvent.ACTION_HOVER_ENTER) {
                 if (dockLayout.isGone) showDock()
@@ -2472,19 +2488,25 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             dockLayoutParams.fitInsetsTypes = 0
             dockLayoutParams.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            dock!!.setBackgroundColor(getColor(R.color.top_bar_background))
-            (dock as LinearLayout).gravity = Gravity.CENTER
-            dockLayout.layoutParams = dockLayout.layoutParams.apply {
-                width = ViewGroup.LayoutParams.WRAP_CONTENT
-                height = dockHeight - Utils.dpToPx(context, 4)
+            if (barDockLayout) {
+                // A dark strip with the dock as a pill in the middle of it.
+                dock!!.setBackgroundColor(getColor(R.color.top_bar_background))
+                (dock as LinearLayout).gravity = Gravity.CENTER
+                dockLayout.layoutParams = dockLayout.layoutParams.apply {
+                    width = ViewGroup.LayoutParams.WRAP_CONTENT
+                    height = dockHeight - Utils.dpToPx(context, 4)
+                }
             }
-            // The launcher button shrinks with the strip.
+            // The taskbar layouts fill the strip themselves. Either way the buttons
+            // shrink to fit its height.
             val buttonSize = dockHeight - Utils.dpToPx(context, 16)
-            appsBtn.layoutParams = (appsBtn.layoutParams as LinearLayout.LayoutParams).apply {
-                width = buttonSize
-                height = buttonSize
-                val margin = Utils.dpToPx(context, 4)
-                setMargins(margin, margin, margin, margin)
+            for (button in listOf(appsBtn, backBtn, homeBtn, recentBtn, assistBtn)) {
+                button.layoutParams = (button.layoutParams as LinearLayout.LayoutParams).apply {
+                    width = buttonSize
+                    height = buttonSize
+                    val margin = Utils.dpToPx(context, 4)
+                    setMargins(margin, margin, margin, margin)
+                }
             }
         } else if (barDockLayout) {
             // Floating pill: the window hugs its content and sits just above the screen edge.
@@ -2541,10 +2563,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         bar.findViewById<View>(R.id.top_recents_btn).setOnClickListener {
             performGlobalAction(GLOBAL_ACTION_RECENTS)
         }
-        bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener {
-            // Android has no per-window minimise; showing the desktop sends the app to the back.
-            performGlobalAction(GLOBAL_ACTION_HOME)
-        }
+        bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener { minimizeFrontApp() }
         maximizeBtn!!.setOnClickListener { toggleMaximize() }
         bar.findViewById<View>(R.id.top_close_btn).setOnClickListener { closeFrontApp() }
         // An app may already be in front when the bar is built, for example after a restart.
@@ -2585,7 +2604,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         )
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                topBar?.isVisible = intent.action == Intent.ACTION_USER_PRESENT
+                val unlocked = intent.action == Intent.ACTION_USER_PRESENT
+                topBar?.isVisible = unlocked
+                // In its reserved strip the dock is drawn above everything, the lock
+                // screen included, so it has to step aside as well.
+                if (dockInReservedStrip) dock?.isVisible = unlocked
             }
         }
         lockStateReceiver = receiver
@@ -2605,7 +2628,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      * read which app is actually on screen.
      */
     private fun scheduleFrontAppRefresh() {
-        if (topBar == null) return
+        if (windowControls.isEmpty()) return
         frontAppHandler.removeCallbacksAndMessages(null)
         frontAppHandler.postDelayed({ refreshFrontApp() }, WINDOW_CHANGE_SETTLE_MS)
         // Window animations can outlast the first look.
@@ -2767,11 +2790,19 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      * and needs no Shizuku. Null on a bare desktop.
      */
     private fun frontAppPackage(): String? = try {
+        val screen = screenBounds()
+        val bounds = Rect()
         windows.asSequence()
             .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            // A minimised floating window is parked off screen; it is not in front.
+            .filter { it.getBoundsInScreen(bounds); Rect.intersects(bounds, screen) }
             .mapNotNull { it.root?.packageName?.toString() }
             // System UI also owns app-type windows (the navigation bar among them).
-            .firstOrNull { !isLauncher(it) && !it.contains("systemui") }
+            // MackDex's own windows are the desktop, unless its settings screen is open.
+            .firstOrNull {
+                if (it == packageName) !LauncherActivity.isShowing
+                else !isLauncher(it) && !it.contains("systemui")
+            }
     } catch (e: Exception) {
         Log.w("MackDex/Window", "Could not read the windows on screen", e)
         null
@@ -2843,6 +2874,70 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         CoroutineScope(Dispatchers.Main).launch {
             val result = ShizukuManager.exec("input keyevent KEYCODE_FORWARD")
             if (result.exitCode != 0) needsShizukuToast()
+        }
+    }
+
+    /**
+     * Minimises only the window in front and leaves its app running in the dock. A
+     * full-screen app is covered by the desktop. A floating window is parked below the
+     * screen edge, because Android has no call to hide one window: going home would
+     * instead shrink every floating window into a corner on some devices.
+     */
+    private fun minimizeFrontApp() {
+        val task = frontTask()
+        if (task == null || !isFloating(task)) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            return
+        }
+        CoroutineScope(Dispatchers.Main).launch {
+            val bounds = taskBounds(task.taskId)
+            if (bounds == null) {
+                performGlobalAction(GLOBAL_ACTION_HOME)
+                return@launch
+            }
+            val below = screenBounds().height() + Utils.dpToPx(context, 100)
+            try {
+                activityManagerWrapper?.resizeTask(
+                    task.taskId, Rect(bounds.left, below, bounds.right, below + bounds.height())
+                )
+                minimizedWindows[task.taskId] = bounds
+                scheduleFrontAppRefresh()
+            } catch (e: Exception) {
+                Log.w("MackDex/Window", "Could not park task ${task.taskId}", e)
+                performGlobalAction(GLOBAL_ACTION_HOME)
+            }
+        }
+    }
+
+    private fun screenBounds() = DeviceUtils.getDisplayBounds(context, Display.DEFAULT_DISPLAY)
+
+    /**
+     * The exact bounds of a task. The window list cannot be used for this: some devices
+     * draw floating windows scaled, so what is on screen is not the task's own size.
+     */
+    private suspend fun taskBounds(taskId: Int): Rect? {
+        val result = ShizukuManager.exec("am stack list")
+        if (result.exitCode != 0) return null
+        val match = Regex("taskId=$taskId: .*? bounds=\\[(-?\\d+),(-?\\d+)]\\[(-?\\d+),(-?\\d+)]")
+            .find(result.stdout) ?: return null
+        val (left, top, right, bottom) = match.destructured
+        return Rect(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+    }
+
+    /** Puts the minimised windows of [target] back where they were. */
+    private fun restoreMinimized(target: String) {
+        if (minimizedWindows.isEmpty()) return
+        try {
+            val running = activityManagerWrapper?.getRunningTasks(30).orEmpty()
+            // Forget windows whose app was closed while minimised.
+            minimizedWindows.keys.retainAll(running.map { it.taskId }.toSet())
+            for (task in running) {
+                if (task.baseActivity?.packageName != target) continue
+                val bounds = minimizedWindows.remove(task.taskId) ?: continue
+                activityManagerWrapper?.resizeTask(task.taskId, bounds)
+            }
+        } catch (e: Exception) {
+            Log.w("MackDex/Window", "Could not restore minimised windows of $target", e)
         }
     }
 

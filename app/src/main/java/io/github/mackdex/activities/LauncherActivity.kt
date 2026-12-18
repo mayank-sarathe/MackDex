@@ -150,6 +150,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
     }
 
     override fun onResume() {
+        isShowing = true
         super.onResume()
         sendBroadcast(
             Intent(LAUNCHER_ACTION)
@@ -172,6 +173,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
     }
 
     override fun onPause() {
+        isShowing = false
         super.onPause()
         if (sharedPreferences.getBoolean("show_notes", false))
             saveNotes()
@@ -386,5 +388,12 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
             } else
                 null
         }
+    }
+
+    companion object {
+        /** Whether the desktop itself is on screen, as opposed to MackDex's settings. */
+        @Volatile
+        var isShowing = false
+            private set
     }
 }

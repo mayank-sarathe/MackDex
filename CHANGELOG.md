@@ -6,10 +6,15 @@
 
 - **Dock strip:** in desktop mode the dock sits in the strip Android keeps free for navigation buttons, so apps end above it instead of running underneath. Can be turned off in Dock settings.
 - **Recent apps** button in the top bar.
+- **Minimise like macOS:** a floating window is tucked away on its own and comes back from its dock icon at the same size and place; other windows stay where they are.
+- **Window buttons in the taskbar layouts**, next to the tray, and the taskbar layouts use the dock strip too.
 
 ### Fixed
 
 - Window buttons and the app name now appear for every app, including Settings, and for floating windows. The front app is read from what is on screen, so this no longer depends on Shizuku.
+- MackDex's own settings screen now has window buttons, and Home returns from it to the desktop.
+- The dock strip no longer shows on the lock screen.
+- Other home screen apps no longer appear in the dock as running apps.
 
 ## 0.1.0
 
