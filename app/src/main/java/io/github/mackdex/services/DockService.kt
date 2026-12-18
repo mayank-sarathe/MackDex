@@ -122,6 +122,9 @@ import io.github.mackdex.models.App
 import io.github.mackdex.models.AppTask
 import io.github.mackdex.models.DockApp
 import io.github.mackdex.models.WINDOWING_MODE_FREEFORM
+import kotlinx.coroutines.delay
+import io.github.mackdex.privileged.ShizukuManager
+import io.github.mackdex.models.WINDOWING_MODE_FULLSCREEN
 import io.github.mackdex.preferences.NAV_LONG_ACTIONS
 import io.github.mackdex.receivers.BatteryStatsReceiver
 import io.github.mackdex.receivers.SoundEventsReceiver
@@ -155,6 +158,7 @@ private const val WINDOW_CHANGE_SETTLE_MS = 150L
 private const val TOP_BAR_MIN_HEIGHT_DP = 30
 private const val FLOATING_DOCK_MARGIN_DP = 8
 private const val QS_REOPEN_GUARD_MS = 250L
+private const val WINDOW_ANIMATION_MS = 900L
 
 class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, OnTouchListener,
     OnAppClickListener, OnDockAppClickListener, OnNotificationClickListener {
@@ -194,6 +198,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private lateinit var windowManager: WindowManager
     private lateinit var appsSeparator: View
     private var appMenuVisible = false
+    private var windowControls: List<View> = emptyList()
+    private var maximizeBtn: ImageView? = null
     private var systemMenu: View? = null
     private var systemMenuHiddenAt = 0L
     private var drawerApps: List<App> = emptyList()
@@ -2471,6 +2477,22 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
 
         topBarTitle = bar.findViewById(R.id.top_app_title)
+        windowControls = listOf(
+            bar.findViewById(R.id.top_nav_controls), bar.findViewById(R.id.top_window_controls)
+        )
+        maximizeBtn = bar.findViewById(R.id.top_maximize_btn)
+        bar.findViewById<View>(R.id.top_back_btn).setOnClickListener {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+        }
+        bar.findViewById<View>(R.id.top_forward_btn).setOnClickListener { goForward() }
+        bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener {
+            // Android has no per-window minimise; showing the desktop sends the app to the back.
+            performGlobalAction(GLOBAL_ACTION_HOME)
+        }
+        maximizeBtn!!.setOnClickListener { toggleMaximize() }
+        bar.findViewById<View>(R.id.top_close_btn).setOnClickListener { closeFrontApp() }
+        // An app may already be in front when the bar is built, for example after a restart.
+        dockHandler.postDelayed({ refreshFrontAppFromTasks() }, WINDOW_ANIMATION_MS)
         bar.findViewById<View>(R.id.top_menu_btn).apply {
             setOnClickListener { toggleSystemMenu() }
             setOnLongClickListener {
@@ -2521,18 +2543,21 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD
         )?.substringBefore('/')
         if (foregroundPackage == keyboard) return
-        if (foregroundPackage == packageName) {
+        val otherLauncher = foregroundPackage != packageName && isLauncher(foregroundPackage)
+        if (foregroundPackage == packageName || otherLauncher) {
             // MackDex's own panels and menus are not an app change; only its desktop is.
-            if (windowClass == LauncherActivity::class.java.name) title.text = ""
+            // The device's launcher counts as a desktop too: on some devices it also
+            // draws the frame around floating windows.
+            if (otherLauncher || windowClass == LauncherActivity::class.java.name) {
+                // The desktop also reports itself when it shows behind a floating window,
+                // so ask which task is really on top once the change has settled.
+                // Window animations can outlast the first check, so look once more after them.
+                dockHandler.postDelayed({ refreshFrontAppFromTasks() }, WINDOW_CHANGE_SETTLE_MS)
+                dockHandler.postDelayed({ refreshFrontAppFromTasks() }, WINDOW_ANIMATION_MS)
+            }
             return
         }
-        title.text = try {
-            packageManager.getApplicationLabel(
-                packageManager.getApplicationInfo(foregroundPackage, 0)
-            )
-        } catch (_: PackageManager.NameNotFoundException) {
-            ""
-        }
+        showFrontApp(foregroundPackage)
     }
 
     private fun createHotCorners() {
@@ -2671,6 +2696,123 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 hideAppMenu()
             }
             false
+        }
+    }
+
+    /** Shows the app whose task is on top, or the bare desktop bar when that is a launcher. */
+    private fun refreshFrontAppFromTasks() {
+        val front = frontTask()?.baseActivity?.packageName
+        if (front != null) showFrontApp(front)
+        else {
+            topBarTitle?.text = ""
+            windowControls.forEach { it.isVisible = false }
+        }
+    }
+
+    private val launcherPackages: Set<String> by lazy {
+        packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
+        ).map { it.activityInfo.packageName }.toSet() + packageName
+    }
+
+    private fun isLauncher(candidate: String) = candidate in launcherPackages
+
+    /** Names the app in front in the top bar and shows the window buttons that act on it. */
+    private fun showFrontApp(frontPackage: String) {
+        topBarTitle?.text = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(frontPackage, 0))
+        } catch (_: PackageManager.NameNotFoundException) {
+            ""
+        }
+        windowControls.forEach { it.isVisible = true }
+        dockHandler.postDelayed({ updateMaximizeIcon() }, WINDOW_CHANGE_SETTLE_MS)
+    }
+
+    /**
+     * The task the window buttons act on: the task on top, or, when the desktop is on
+     * top, a floating window that is still showing over it. Null on a bare desktop or
+     * without Shizuku.
+     */
+    private fun frontTask(): ActivityManager.RunningTaskInfo? {
+        if (activityManagerWrapper == null) initWrappers()
+        return try {
+            // Some system tasks have no activity of their own; they are never the front app.
+            val tasks = activityManagerWrapper?.getRunningTasks(8).orEmpty()
+                .filter { it.baseActivity != null }
+            fun isApp(task: ActivityManager.RunningTaskInfo) =
+                task.baseActivity?.packageName?.let { !isLauncher(it) } == true
+            tasks.firstOrNull()?.takeIf { isApp(it) }
+                ?: tasks.firstOrNull { isApp(it) && isFloating(it) && isShowing(it) }
+        } catch (e: Exception) {
+            Log.w("MackDex/Window", "Could not read running tasks", e)
+            null
+        }
+    }
+
+    private fun isShowing(task: ActivityManager.RunningTaskInfo): Boolean = try {
+        ActivityManager.RunningTaskInfo::class.java.getField("isVisible").getBoolean(task)
+    } catch (e: Exception) {
+        try {
+            ActivityManager.RunningTaskInfo::class.java.getMethod("isVisible").invoke(task) as Boolean
+        } catch (e: Exception) {
+            true
+        }
+    }
+
+    private fun isFloating(task: ActivityManager.RunningTaskInfo): Boolean = try {
+        ActivityManager.RunningTaskInfo::class.java.getMethod("getWindowingMode")
+            .invoke(task) as Int == WINDOWING_MODE_FREEFORM
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun updateMaximizeIcon() {
+        val task = frontTask() ?: return
+        maximizeBtn?.setImageResource(
+            if (isFloating(task)) R.drawable.ic_win_maximize else R.drawable.ic_win_restore
+        )
+    }
+
+    private fun needsShizukuToast() =
+        Toast.makeText(context, R.string.win_needs_shizuku, Toast.LENGTH_LONG).show()
+
+    private fun goForward() {
+        CoroutineScope(Dispatchers.Main).launch {
+            val result = ShizukuManager.exec("input keyevent KEYCODE_FORWARD")
+            if (result.exitCode != 0) needsShizukuToast()
+        }
+    }
+
+    /** Switches the app in front between full screen and a floating window. */
+    private fun toggleMaximize() {
+        val task = frontTask() ?: return needsShizukuToast()
+        val target = task.baseActivity?.packageName ?: return
+        val launcher = packageManager.getLaunchIntentForPackage(target)?.component
+        if (launcher == null) {
+            Toast.makeText(context, R.string.win_cannot_float, Toast.LENGTH_LONG).show()
+            return
+        }
+        val mode = if (isFloating(task)) WINDOWING_MODE_FULLSCREEN else WINDOWING_MODE_FREEFORM
+        CoroutineScope(Dispatchers.Main).launch {
+            // Starting the launcher entry of a running app brings its task forward as it
+            // is, and the windowing mode option moves that task into the new mode.
+            val result = ShizukuManager.exec(
+                "am start --windowingMode $mode -a android.intent.action.MAIN " +
+                        "-c android.intent.category.LAUNCHER -n ${launcher.flattenToShortString()}"
+            )
+            if (result.exitCode != 0) needsShizukuToast()
+            delay(WINDOW_ANIMATION_MS)
+            refreshFrontAppFromTasks()
+        }
+    }
+
+    private fun closeFrontApp() {
+        val task = frontTask() ?: return needsShizukuToast()
+        try {
+            activityManagerWrapper?.removeTask(task.taskId)
+        } catch (e: Exception) {
+            Log.w("MackDex/Window", "Could not close task ${task.taskId}", e)
+            needsShizukuToast()
         }
     }
 

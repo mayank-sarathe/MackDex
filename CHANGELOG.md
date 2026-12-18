@@ -8,6 +8,7 @@ First MackDex release. It is based on Smart Dock 1.15.0 and keeps its windowing,
 
 - **Layouts:** Bar + Dock (top system bar with a floating apps-only dock), Centred taskbar, Classic taskbar and Shelf, switched from Appearance or the MackDex menu.
 - **Top bar:** MackDex menu, focused app name, centred date and clock, and a tray with notifications, volume, Bluetooth, Wi-Fi and battery.
+- **Window buttons:** back, forward, minimise, maximise or restore to a floating window, and close for the app in front, in the top bar.
 - **Control panel:** volume and brightness sliders, screenshot, settings, lock and power, and cards for Wi-Fi, Bluetooth, Night Light, Dark Style, Airplane Mode and Do Not Disturb.
 - **Notification centre:** notification cards, a month calendar, today's events, world clocks, and weather from Open-Meteo that is off until you turn it on.
 - **App drawer:** search across all apps, and apps sorted into folders that you can rearrange.

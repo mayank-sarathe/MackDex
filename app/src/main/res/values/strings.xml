@@ -409,4 +409,11 @@
     <string name="menu_screenshot">Take screenshot</string>
     <string name="menu_lock">Lock screen</string>
     <string name="menu_power">Power…</string>
+    <string name="win_back">Back</string>
+    <string name="win_forward">Forward</string>
+    <string name="win_minimize">Minimise</string>
+    <string name="win_maximize">Maximise or restore</string>
+    <string name="win_close">Close</string>
+    <string name="win_needs_shizuku">This window button needs Shizuku to be running</string>
+    <string name="win_cannot_float">This app cannot be switched to a window</string>
 </resources>

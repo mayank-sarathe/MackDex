@@ -41,6 +41,32 @@
             android:singleLine="true"
             android:textColor="#D9FFFFFF"
             android:textSize="13sp" />
+
+        <LinearLayout
+            android:id="@+id/top_nav_controls"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/top_back_btn"
+                android:layout_width="26dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/win_btn_bg"
+                android:contentDescription="@string/win_back"
+                android:padding="4dp"
+                android:src="@drawable/ic_chevron_left" />
+
+            <ImageView
+                android:id="@+id/top_forward_btn"
+                android:layout_width="26dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/win_btn_bg"
+                android:contentDescription="@string/win_forward"
+                android:padding="4dp"
+                android:src="@drawable/ic_chevron_right" />
+        </LinearLayout>
     </LinearLayout>
 
     <TextClock
@@ -58,10 +84,51 @@
         android:textStyle="bold" />
 
     <LinearLayout
-        android:id="@+id/status_area"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
         android:layout_gravity="end"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/top_window_controls"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="10dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/top_minimize_btn"
+                android:layout_width="30dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/win_btn_bg"
+                android:contentDescription="@string/win_minimize"
+                android:padding="4dp"
+                android:src="@drawable/ic_win_minimize" />
+
+            <ImageView
+                android:id="@+id/top_maximize_btn"
+                android:layout_width="30dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/win_btn_bg"
+                android:contentDescription="@string/win_maximize"
+                android:padding="4dp"
+                android:src="@drawable/ic_win_maximize" />
+
+            <ImageView
+                android:id="@+id/top_close_btn"
+                android:layout_width="30dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/win_btn_bg"
+                android:contentDescription="@string/win_close"
+                android:padding="4dp"
+                android:src="@drawable/ic_win_close" />
+        </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/status_area"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -110,5 +177,6 @@
             android:textSize="13sp"
             android:textStyle="bold"
             app:drawableStartCompat="@drawable/battery_charging_full" />
+    </LinearLayout>
     </LinearLayout>
 </FrameLayout>
