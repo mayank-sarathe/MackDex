@@ -343,4 +343,9 @@
     <string name="shizuku_setup_done">Permissions granted and freeform windows enabled</string>
     <string name="shizuku_setup_partial">Some setup steps failed</string>
     <string name="shizuku_freeform_not_applied">Freeform windows could not be enabled on this device</string>
+    <string name="desktop_mode">MackDex desktop</string>
+    <string name="desktop_mode_on">Desktop</string>
+    <string name="desktop_mode_off">Tablet</string>
+    <string name="desktop_mode_needs_shizuku">Start Shizuku and grant MackDex access to switch modes</string>
+    <string name="desktop_mode_allow_shizuku">Allow MackDex in the Shizuku prompt, then tap the tile again</string>
 </resources>
