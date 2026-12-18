@@ -1,23 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="0dp"
-    android:layout_height="52dp"
+    android:layout_height="56dp"
     android:layout_margin="4dp"
     android:layout_weight="1"
-    android:background="@drawable/control_card_off"
+    android:background="@drawable/cc_tile"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="14dp">
+    android:paddingStart="10dp">
 
     <ImageView
         android:id="@+id/card_icon"
-        android:layout_width="20dp"
-        android:layout_height="20dp" />
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:background="@drawable/cc_icon_off"
+        android:padding="7dp" />
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="10dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -26,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:singleLine="true"
-            android:textSize="14sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
 
         <TextView
@@ -40,9 +42,9 @@
 
     <ImageView
         android:id="@+id/card_more"
-        android:layout_width="40dp"
+        android:layout_width="34dp"
         android:layout_height="match_parent"
-        android:padding="11dp"
+        android:padding="9dp"
         android:src="@drawable/ic_arrow_right"
         android:visibility="gone" />
 </LinearLayout>

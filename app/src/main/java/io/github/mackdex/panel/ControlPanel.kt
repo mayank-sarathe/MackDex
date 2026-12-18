@@ -246,12 +246,11 @@ class ControlPanel(
     }
 
     private fun paint(card: Card, on: Boolean) {
-        val foreground = if (on) CARD_ON_TEXT else CARD_OFF_TEXT
-        card.view.setBackgroundResource(
-            if (on) R.drawable.control_card_on else R.drawable.control_card_off
-        )
+        // The tile stays the same; the round icon lights up blue when the switch is on.
+        val foreground = CARD_TEXT
+        card.icon.setBackgroundResource(if (on) R.drawable.cc_icon_on else R.drawable.cc_icon_off)
         card.title.setTextColor(foreground)
-        card.subtitle.setTextColor(foreground)
+        card.subtitle.setTextColor(CARD_SUBTEXT)
         val name = when (card.toggle) {
             SystemToggle.WIFI -> wifiName
             SystemToggle.BLUETOOTH -> bluetoothName
@@ -282,13 +281,13 @@ class ControlPanel(
 
     private companion object {
         const val TAG = "MackDex/ControlPanel"
-        const val PANEL_WIDTH_DP = 400
+        const val PANEL_WIDTH_DP = 350
         const val CARDS_PER_ROW = 2
         const val REFRESH_MS = 1_500L
         const val NAMES_REFRESH_MS = 4_000L
         const val REOPEN_GUARD_MS = 250L
         const val SCREENSHOT_DELAY_MS = 350L
-        const val CARD_ON_TEXT = 0xFF0E1B24.toInt()
-        const val CARD_OFF_TEXT = 0xFFFFFFFF.toInt()
+        const val CARD_TEXT = 0xFFFFFFFF.toInt()
+        const val CARD_SUBTEXT = 0xB3FFFFFF.toInt()
     }
 }

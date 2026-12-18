@@ -134,6 +134,8 @@ class DockAppAdapter(
         return apps.size
     }
 
+    fun appAt(position: Int): DockApp? = apps.getOrNull(position)
+
     fun updateApps(newApps: ArrayList<DockApp>) {
         apps = newApps
         notifyDataSetChanged()

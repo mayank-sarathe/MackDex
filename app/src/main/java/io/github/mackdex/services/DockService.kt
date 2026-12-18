@@ -213,6 +213,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var windowControls: List<View> = emptyList()
 
     private var menuAnchor: View? = null
+    private var dockLabel: TextView? = null
+    private var dockLabelParams: WindowManager.LayoutParams? = null
     private var floatingFrame: View? = null
     private var floatingFrameParams: WindowManager.LayoutParams? = null
 
@@ -278,6 +280,72 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     /** The dock is an accessibility overlay while it sits in the reserved strip. */
     private fun dockWindowManager() =
         if (dockInReservedStrip) topBarWindowManager() else windowManager
+
+    /** Shows the name of the dock item at screen position [pointerX], or hides the label. */
+    private fun updateDockLabel(pointerX: Int) {
+        val bar = dock ?: return
+        val spot = IntArray(2)
+        fun covers(view: View): Boolean {
+            if (!view.isShown) return false
+            view.getLocationOnScreen(spot)
+            return pointerX >= spot[0] && pointerX < spot[0] + view.width
+        }
+        val finder = bar.findViewById<View>(R.id.dock_finder_btn)
+        var name: CharSequence? = null
+        var target: View? = null
+        if (covers(finder)) {
+            name = getString(R.string.desktop_title); target = finder
+        } else if (covers(appsBtn)) {
+            name = getString(R.string.dock_launchpad); target = appsBtn
+        } else for (index in 0 until tasksGv.childCount) {
+            val child = tasksGv.getChildAt(index)
+            if (!covers(child)) continue
+            val app = (tasksGv.adapter as? DockAppAdapter)
+                ?.appAt(tasksGv.getChildAdapterPosition(child)) ?: break
+            name = appLabel(app.packageName).ifEmpty { app.name }
+            target = child
+            break
+        }
+        if (name == null || target == null) return hideDockLabel()
+        target.getLocationOnScreen(spot)
+        showDockLabel(name, spot[0] + target.width / 2)
+    }
+
+    @SuppressLint("InflateParams")
+    private fun showDockLabel(name: CharSequence, centreX: Int) {
+        val label = dockLabel ?: TextView(context).also { created ->
+            created.setBackgroundResource(R.drawable.menu_glass)
+            created.setTextColor(0xF2FFFFFF.toInt())
+            created.textSize = 12.5f
+            val side = Utils.dpToPx(context, 10)
+            val edge = Utils.dpToPx(context, 5)
+            created.setPadding(side, edge, side, edge)
+            val params = Utils.makeWindowParams(-2, -2, context, preferSecondaryDisplay)
+            params.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            dockLabelParams = params
+            windowManager.addView(created, params)
+            dockLabel = created
+        }
+        val params = dockLabelParams ?: return
+        if (label.text == name && params.x == centreX - screenBounds().width() / 2) return
+        label.text = name
+        params.x = centreX - screenBounds().width() / 2
+        params.y = dockHeight + Utils.dpToPx(context, 8)
+        windowManager.updateViewLayout(label, params)
+    }
+
+    private fun hideDockLabel() {
+        val label = dockLabel ?: return
+        dockLabel = null
+        dockLabelParams = null
+        try {
+            windowManager.removeViewImmediate(label)
+        } catch (e: IllegalArgumentException) {
+            Log.w("MackDex/Dock", "Dock label was already gone", e)
+        }
+    }
 
     /** Bar + Dock: Finder first, then Launchpad, a divider, and the apps. */
     private fun applyMacDockStyle() {
@@ -2456,6 +2524,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             } else if (event.action == MotionEvent.ACTION_HOVER_EXIT) if (dockLayout.isVisible) {
                 hideDock(500)
             }
+            // With a mouse, the dock names the item under the pointer.
+            if (barDockLayout) {
+                if (event.action == MotionEvent.ACTION_HOVER_EXIT) hideDockLabel()
+                else updateDockLabel(event.rawX.toInt())
+            }
             false
         }
         gestureDetector = GestureDetector(context, object : OnSwipeListener() {
@@ -3591,6 +3664,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             controlPanel?.hide()
             notificationCenter?.hide()
             hideSystemMenu()
+            hideDockLabel()
             hideFloatingBar()
             titleBar?.let { topBarWindowManager().removeViewImmediate(it) }
             titleBar = null
