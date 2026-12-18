@@ -82,15 +82,18 @@ class NotificationCenter(
         if (isShowing) return
         val view = LayoutInflater.from(ContextThemeWrapper(context, R.style.AppTheme_Dock))
             .inflate(R.layout.notification_center, null)
+        // A column down the right edge, from the bar it hangs off to near the far edge.
+        val gap = Utils.dpToPx(context, 8)
+        val screenHeight = context.resources.displayMetrics.heightPixels
         val params = Utils.makeWindowParams(
-            Utils.dpToPx(context, WIDTH_DP), Utils.dpToPx(context, HEIGHT_DP), context
+            Utils.dpToPx(context, WIDTH_DP),
+            screenHeight - edgeOffset - gap - Utils.dpToPx(context, FAR_EDGE_ROOM_DP), context
         )
         params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-        params.gravity =
-            if (fromBottom) Gravity.BOTTOM or Gravity.END else Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        if (fromBottom) params.x = Utils.dpToPx(context, 8)
-        params.y = edgeOffset + Utils.dpToPx(context, 6)
+        params.gravity = (if (fromBottom) Gravity.BOTTOM else Gravity.TOP) or Gravity.END
+        params.x = gap
+        params.y = edgeOffset + gap
         view.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_OUTSIDE) hide()
             false
@@ -309,8 +312,9 @@ class NotificationCenter(
     companion object {
         const val KEY_WORLD_CLOCKS = "world_clocks"
         private const val TAG = "MackDex/NotifCentre"
-        private const val WIDTH_DP = 700
-        private const val HEIGHT_DP = 640
+        private const val WIDTH_DP = 360
+        // Room left at the far end of the column, for the dock or the status bar.
+        private const val FAR_EDGE_ROOM_DP = 64
         private const val REOPEN_GUARD_MS = 250L
         private const val CLOCK_REFRESH_MS = 20_000L
         private const val PRIMARY = 0xFFFFFFFF.toInt()

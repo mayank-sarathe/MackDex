@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="8dp"
-    android:background="@drawable/control_card_off"
+    android:background="@drawable/nc_tile"
     android:orientation="horizontal"
     android:paddingStart="12dp"
     android:paddingTop="10dp"

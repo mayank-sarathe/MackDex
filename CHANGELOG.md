@@ -10,6 +10,7 @@
 - **Finder:** the file manager appears as Finder, keeps the first place in the dock, and is followed by a Launchpad button and a divider.
 - **macOS-style menus:** fixed-width menus with separators, section headers and shortcut hints; the logo opens a system menu with settings, layout, tablet mode, screenshot, shut down and lock.
 - **Control Centre after macOS:** toggle tiles whose round icon turns blue when on, Display and Sound tiles with thick pill sliders, and a row of quick actions.
+- **Notification Centre after macOS:** a column at the right edge with notifications on top and the calendar, events, world clocks and weather below, each as its own tile over the desktop.
 - **Dock labels:** with a mouse, the dock names the item under the pointer.
 - **Finder on the desktop:** with no app in front the menu bar belongs to the desktop, named Finder, with its own File and Finder menus.
 - **Looks tuned against YukiOS's themes:** a glass dock with dot indicators for Bar + Dock, Windows-style line indicators with an accent for the app in front, darker Windows 10 bar, and a round-cornered ChromeOS shelf.
