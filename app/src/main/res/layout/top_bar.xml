@@ -17,17 +17,18 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <TextView
+        <ImageView
             android:id="@+id/top_menu_btn"
-            android:layout_width="wrap_content"
+            android:layout_width="38dp"
             android:layout_height="match_parent"
-            android:gravity="center_vertical"
+            android:background="@drawable/win_btn_bg"
+            android:contentDescription="@string/app_name"
             android:paddingStart="6dp"
-            android:paddingEnd="10dp"
-            android:text="@string/app_name"
-            android:textColor="@android:color/white"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:paddingTop="4dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="4dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_mackdex_logo" />
 
         <TextView
             android:id="@+id/top_app_title"
@@ -39,8 +40,15 @@
             android:paddingStart="6dp"
             android:paddingEnd="6dp"
             android:singleLine="true"
-            android:textColor="#D9FFFFFF"
-            android:textSize="13sp" />
+            android:textColor="@android:color/white"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/top_menus"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:orientation="horizontal" />
 
         <LinearLayout
             android:id="@+id/top_nav_controls"

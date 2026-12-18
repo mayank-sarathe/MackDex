@@ -6,6 +6,8 @@
 
 - **Dock strip:** in desktop mode the dock sits in the strip Android keeps free for navigation buttons, so apps end above it instead of running underneath. Can be turned off in Dock settings.
 - **Recent apps** button in the top bar.
+- **Global menus:** the top bar starts with the MackDex logo, then the name of the app in front and File, Edit, View, Go, Window and Help menus with the actions that work for any app.
+- **Framed floating windows:** the title bar is the top edge of a frame drawn around the window, so bar and window read as one piece.
 - **MackDex logo as the app icon**, dark on white in light mode and light on dark in dark mode.
 - **Minimise like macOS:** a floating window is tucked away on its own and comes back from its dock icon at the same size and place; other windows stay where they are.
 - **Title bars like a desktop:** a floating window carries its own title bar with back, forward, minimise, maximise and close, and dragging that bar moves the window. A maximised app has the same buttons in the bar across the top of the screen, in every layout.

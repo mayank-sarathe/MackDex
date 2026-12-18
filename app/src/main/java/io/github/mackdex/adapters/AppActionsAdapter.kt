@@ -22,7 +22,9 @@ class AppActionsAdapter(private val context: Context, actions: ArrayList<Action>
         val text = convertView.findViewById<TextView>(R.id.menu_entry_tv)
         ColorUtils.applySecondaryColor(context, PreferenceManager.getDefaultSharedPreferences(context), icon)
         text.text = action!!.text
-        icon.setImageResource(action.icon)
+        // Plain text menus pass no icon.
+        icon.visibility = if (action.icon == 0) View.GONE else View.VISIBLE
+        if (action.icon != 0) icon.setImageResource(action.icon)
         return convertView
     }
 }

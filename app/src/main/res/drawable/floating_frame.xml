@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The wrapper drawn around a floating window; its top edge is the title bar. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="12dp" />
+    <stroke android:width="3dp" android:color="@color/top_bar_background" />
+    <solid android:color="@android:color/transparent" />
+</shape>
