@@ -1,4 +1,13 @@
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto" xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <ListPreference
+        android:defaultValue="bar_dock"
+        android:entries="@array/shell_layout_entries"
+        android:entryValues="@array/shell_layout_values"
+        android:key="shell_layout"
+        android:title="@string/shell_layout_title"
+        app:useSimpleSummaryProvider="true" />
+
     <PreferenceCategory android:title="@string/general">
         <Preference
             android:key="dock_layout"

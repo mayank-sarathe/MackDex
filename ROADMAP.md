@@ -38,7 +38,7 @@ Every option a layout sets is also adjustable on its own.
 - [x] Shizuku one-tap setup with reported failures; freeform windows enabled
 - [x] Android 15/16 robustness fixes
 - [x] Desktop / tablet Quick Settings tile
-- [ ] Top bar and apps-only dock (Bar + Dock layout)
+- [x] Top bar and apps-only dock (Bar + Dock layout), first version
 - [ ] Control panel with toggle cards
 - [ ] Notification centre with calendar, clocks and weather
 - [ ] App drawer with folders

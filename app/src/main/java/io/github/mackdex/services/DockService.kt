@@ -39,6 +39,8 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
+import android.os.SystemClock
+import android.view.ViewGroup
 import android.os.IBinder
 import android.os.Looper
 import android.os.Process
@@ -88,6 +90,7 @@ import com.google.android.material.tabs.TabLayout
 import io.github.mackdex.INotificationCallback
 import io.github.mackdex.INotificationServiceBridge
 import io.github.mackdex.R
+import io.github.mackdex.activities.LauncherActivity
 import io.github.mackdex.activities.LAUNCHER_ACTION
 import io.github.mackdex.activities.LAUNCHER_RESUMED
 import io.github.mackdex.activities.MainActivity
@@ -141,6 +144,9 @@ const val DESKTOP_APP_PINNED = "desktop_app_pinned"
 const val DOCK_SERVICE_ACTION = "dock_service_action"
 
 private const val WINDOW_CHANGE_SETTLE_MS = 150L
+private const val TOP_BAR_MIN_HEIGHT_DP = 30
+private const val FLOATING_DOCK_MARGIN_DP = 8
+private const val QS_REOPEN_GUARD_MS = 250L
 
 class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, OnTouchListener,
     OnAppClickListener, OnDockAppClickListener, OnNotificationClickListener {
@@ -197,6 +203,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private lateinit var db: DBHelper
     private lateinit var dockHandler: Handler
     private var dock: HoverInterceptorLayout? = null
+    private var topBar: View? = null
+    private var topBarTitle: TextView? = null
+    private var topBarHeight = 0
+    private var quickSettingsHiddenAt = 0L
+    private var lockStateReceiver: BroadcastReceiver? = null
+
+    /** Bar + Dock: system items live in a top bar and the bottom dock holds apps only. */
+    private val barDockLayout: Boolean
+        get() = sharedPreferences.getString("shell_layout", "bar_dock") == "bar_dock"
     private lateinit var bluetoothManager: BluetoothManager
     private lateinit var pinnedApps: ArrayList<App>
     private lateinit var dateTv: TextClock
@@ -513,6 +528,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)
+            updateTopBarTitle(event.packageName?.toString(), event.className?.toString())
         if (!isPinned)
             return
 
@@ -779,8 +796,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         dock!!.isVisible = !keyguardManager.isKeyguardLocked
         dockHandle!!.visibility = View.GONE
 
-        if (dockLayoutParams.height != dockHeight) {
+        val shownWidth =
+            if (barDockLayout) WindowManager.LayoutParams.WRAP_CONTENT else dockLayoutParams.width
+        if (dockLayoutParams.height != dockHeight || dockLayoutParams.width != shownWidth) {
             dockLayoutParams.height = dockHeight
+            dockLayoutParams.width = shownWidth
             windowManager.updateViewLayout(dock, dockLayoutParams)
         }
 
@@ -820,6 +840,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                             val height =
                                 sharedPreferences.getString("dock_activation_area", "10")!!.toInt()
                             dockLayoutParams.height = Utils.dpToPx(context, height)
+                            // Hidden floating dock: widen the window so the swipe area spans the edge.
+                            if (barDockLayout)
+                                dockLayoutParams.width = WindowManager.LayoutParams.MATCH_PARENT
                             windowManager.updateViewLayout(dock, dockLayoutParams)
                         } else {
                             dock!!.visibility = View.GONE
@@ -1374,7 +1397,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     override fun onSharedPreferenceChanged(p1: SharedPreferences, preference: String?) {
         if (preference == null)
             return
-        if (preference.startsWith("theme"))
+        if (preference == "shell_layout")
+            restartUI()
+        else if (preference.startsWith("theme"))
             applyTheme()
         else if (preference == "menu_icon_uri")
             updateMenuIcon()
@@ -1467,7 +1492,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             RelativeLayout.LayoutParams.MATCH_PARENT,
             RelativeLayout.LayoutParams.WRAP_CONTENT
         )
-        if (sharedPreferences.getBoolean("center_running_apps", true)) {
+        if (barDockLayout) {
+            layoutParams.width = RelativeLayout.LayoutParams.WRAP_CONTENT
+            layoutParams.addRule(RelativeLayout.END_OF, R.id.nav_panel)
+            layoutParams.addRule(RelativeLayout.CENTER_VERTICAL)
+        } else if (sharedPreferences.getBoolean("center_running_apps", true)) {
             layoutParams.addRule(RelativeLayout.CENTER_IN_PARENT)
         } else {
             layoutParams.addRule(RelativeLayout.END_OF, R.id.nav_panel)
@@ -1548,7 +1577,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun updateDockShape() {
         dockLayout.setBackgroundResource(
-            if (sharedPreferences.getBoolean(
+            if (barDockLayout || sharedPreferences.getBoolean(
                     "round_dock",
                     false
                 )
@@ -1586,9 +1615,20 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 false
             )
         ) View.VISIBLE else View.GONE
+        if (barDockLayout) {
+            // Apps only: keep the launcher button, drop Back / Home / Recents / Assistant.
+            listOf(backBtn, homeBtn, recentBtn, assistBtn).forEach { it.visibility = View.GONE }
+        }
     }
 
     private fun updateQuickSettings() {
+        if (barDockLayout) {
+            // The top bar always shows the full tray; the dock's own tray is hidden.
+            listOf(notificationBtn, bluetoothBtn, batteryBtn, wifiBtn, volumeBtn, dateTv, statusArea)
+                .forEach { it.isVisible = true }
+            pinBtn.isVisible = false
+            return
+        }
         val notifEnabled = sharedPreferences.getBoolean("enable_qs_notif$orientationValue", true)
         notificationBtn.isVisible = notifEnabled
 
@@ -1644,6 +1684,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun toggleQuickSettingsPanel(selectedTab: Int = 0) {
+        // A tap on the top bar while the panel is open first closes it as an outside touch;
+        // without this guard the same tap would then reopen it.
+        if (SystemClock.uptimeMillis() - quickSettingsHiddenAt < QS_REOPEN_GUARD_MS)
+            return
         if (!quickSettingsPanelVisible)
             showQuickSettingsPanel(selectedTab)
         else
@@ -1651,6 +1695,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun hideQuickSettingsPanel() {
+        quickSettingsHiddenAt = SystemClock.uptimeMillis()
         windowManager.removeView(quickSettingsPanel)
         quickSettingsPanelVisible = false
         quickSettingsPanel = null
@@ -1668,15 +1713,20 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         )
         layoutParams.flags =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-        layoutParams.y = Utils.dpToPx(context, 2) + dockHeight
         layoutParams.x = Utils.dpToPx(context, 2)
-        layoutParams.gravity = Gravity.BOTTOM or Gravity.END
+        if (barDockLayout) {
+            layoutParams.y = Utils.dpToPx(context, 4) + topBarHeight
+            layoutParams.gravity = Gravity.TOP or Gravity.END
+        } else {
+            layoutParams.y = Utils.dpToPx(context, 2) + dockHeight
+            layoutParams.gravity = Gravity.BOTTOM or Gravity.END
+        }
         quickSettingsPanel =
             LayoutInflater.from(ContextThemeWrapper(context, R.style.AppTheme_Dock))
                 .inflate(R.layout.quick_settings_panel, null) as LinearLayout
         quickSettingsPanel!!.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_OUTSIDE
-                && (event.y < quickSettingsPanel!!.measuredHeight || event.x < quickSettingsPanel!!.x)
+                && (barDockLayout || event.y < quickSettingsPanel!!.measuredHeight || event.x < quickSettingsPanel!!.x)
             )
                 hideQuickSettingsPanel()
 
@@ -1954,7 +2004,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         ColorUtils.applySecondaryColor(context, sharedPreferences, assistBtn)
         ColorUtils.applySecondaryColor(context, sharedPreferences, pinBtn)
         ColorUtils.applySecondaryColor(context, sharedPreferences, powerBtn)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, statusArea)
+        // In the top bar the tray has no chip background to tint.
+        if (statusArea.background != null)
+            ColorUtils.applySecondaryColor(context, sharedPreferences, statusArea)
     }
 
     private fun updateCorners() {
@@ -1983,7 +2035,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun updateBatteryBtn() {
-        if (sharedPreferences.getBoolean("show_battery_level$orientationValue", false)) {
+        if (barDockLayout || sharedPreferences.getBoolean("show_battery_level$orientationValue", false)) {
             batteryReceiver.showLevel = true
             batteryBtn.text = "${batteryReceiver.level}%"
         } else {
@@ -2062,6 +2114,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         //TODO: Unregister all receivers
         sharedPreferences.unregisterOnSharedPreferenceChangeListener(this)
         if (::batteryReceiver.isInitialized)
+            lockStateReceiver?.let { unregisterReceiver(it) }
             unregisterReceiver(batteryReceiver)
         if (::soundEventsReceiver.isInitialized)
             unregisterReceiver(soundEventsReceiver)
@@ -2127,14 +2180,19 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         homeBtn = dock!!.findViewById(R.id.home_btn)
         recentBtn = dock!!.findViewById(R.id.recents_btn)
         assistBtn = dock!!.findViewById(R.id.assist_btn)
-        notificationBtn = dock!!.findViewById(R.id.notifications_btn)
         pinBtn = dock!!.findViewById(R.id.pin_btn)
-        statusArea = dock!!.findViewById(R.id.status_area)
-        bluetoothBtn = dock!!.findViewById(R.id.bluetooth_btn)
-        wifiBtn = dock!!.findViewById(R.id.wifi_btn)
-        volumeBtn = dock!!.findViewById(R.id.volume_btn)
-        batteryBtn = dock!!.findViewById(R.id.battery_btn)
-        dateTv = dock!!.findViewById(R.id.date_btn)
+        // In Bar + Dock the tray and clock live in the top bar; the ids are the same, so
+        // everything below that updates or listens to them works on either host.
+        topBar = if (barDockLayout) createTopBar() else null
+        val trayHost: View = topBar ?: dock!!
+        notificationBtn = trayHost.findViewById(R.id.notifications_btn)
+        statusArea = trayHost.findViewById(R.id.status_area)
+        bluetoothBtn = trayHost.findViewById(R.id.bluetooth_btn)
+        wifiBtn = trayHost.findViewById(R.id.wifi_btn)
+        volumeBtn = trayHost.findViewById(R.id.volume_btn)
+        batteryBtn = trayHost.findViewById(R.id.battery_btn)
+        dateTv = trayHost.findViewById(R.id.date_btn)
+        dock!!.findViewById<View>(R.id.system_tray).isGone = barDockLayout
         dock!!.setOnHoverListener { _, event ->
             if (event.action == MotionEvent.ACTION_HOVER_ENTER) {
                 if (dockLayout.isGone) showDock()
@@ -2210,6 +2268,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             true
         }
 
+        if (barDockLayout) {
+            // The centred clock opens notifications; the tray opens the control panel.
+            dateTv.setOnClickListener { toggleQuickSettingsPanel(0) }
+            statusArea.setOnLongClickListener {
+                performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
+                true
+            }
+        }
+
         dockHeight =
             Utils.dpToPx(context, sharedPreferences.getString("dock_height", "56")!!.toInt())
         dockLayoutParams =
@@ -2228,7 +2295,17 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         loadPinnedApps()
         placeRunningApps()
 
-        dockLayoutParams.gravity = Gravity.BOTTOM or Gravity.START
+        if (barDockLayout) {
+            // Floating pill: the window hugs its content and sits just above the screen edge.
+            dockLayoutParams.width = WindowManager.LayoutParams.WRAP_CONTENT
+            dockLayoutParams.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            dockLayoutParams.y = Utils.dpToPx(context, FLOATING_DOCK_MARGIN_DP)
+            dockLayout.layoutParams = dockLayout.layoutParams.apply {
+                width = ViewGroup.LayoutParams.WRAP_CONTENT
+            }
+        } else {
+            dockLayoutParams.gravity = Gravity.BOTTOM or Gravity.START
+        }
         windowManager.addView(dock, dockLayoutParams)
 
         //Dock handle
@@ -2238,6 +2315,86 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         )
         updateHandlePositionValues()
         windowManager.addView(dockHandle, handleLayoutParams)
+    }
+
+    /** An accessibility overlay is the only window type that may draw over the status bar. */
+    private fun topBarWindowManager() = getSystemService(WINDOW_SERVICE) as WindowManager
+
+    private fun createTopBar(): View {
+        val bar = LayoutInflater.from(ContextThemeWrapper(this, R.style.AppTheme_Dock))
+            .inflate(R.layout.top_bar, null)
+        topBarHeight = maxOf(
+            DeviceUtils.getStatusBarHeight(context),
+            Utils.dpToPx(context, TOP_BAR_MIN_HEIGHT_DP)
+        )
+        val params = Utils.makeWindowParams(
+            -1, topBarHeight, this, accessibilityWindow = true
+        )
+        params.gravity = Gravity.TOP
+        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        params.fitInsetsTypes = 0
+        params.layoutInDisplayCutoutMode =
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+
+        topBarTitle = bar.findViewById(R.id.top_app_title)
+        bar.findViewById<View>(R.id.top_menu_btn).apply {
+            setOnClickListener { showPowerMenu() }
+            setOnLongClickListener {
+                launchApp(null, packageName)
+                true
+            }
+        }
+        // The bar covers the system status bar, so a swipe down on it opens the system shade.
+        val swipe = GestureDetector(this, object : OnSwipeListener() {
+            override fun onSwipe(direction: Direction): Boolean {
+                if (direction == Direction.DOWN) performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
+                return direction == Direction.DOWN
+            }
+        })
+        bar.setOnTouchListener { _, event -> swipe.onTouchEvent(event) }
+
+        bar.isVisible = !keyguardManager.isKeyguardLocked
+        topBarWindowManager().addView(bar, params)
+        watchLockState()
+        return bar
+    }
+
+    /** Keep the bar off the lock screen: an accessibility overlay would otherwise cover it. */
+    private fun watchLockState() {
+        if (lockStateReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                topBar?.isVisible = intent.action == Intent.ACTION_USER_PRESENT
+            }
+        }
+        lockStateReceiver = receiver
+        ContextCompat.registerReceiver(
+            this, receiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_USER_PRESENT)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
+
+    private fun updateTopBarTitle(foregroundPackage: String?, windowClass: String?) {
+        val title = topBarTitle ?: return
+        if (foregroundPackage == null || foregroundPackage == "com.android.systemui") return
+        if (foregroundPackage == packageName) {
+            // MackDex's own panels and menus are not an app change; only its desktop is.
+            if (windowClass == LauncherActivity::class.java.name) title.text = ""
+            return
+        }
+        title.text = try {
+            packageManager.getApplicationLabel(
+                packageManager.getApplicationInfo(foregroundPackage, 0)
+            )
+        } catch (_: PackageManager.NameNotFoundException) {
+            ""
+        }
     }
 
     private fun createHotCorners() {
@@ -2431,6 +2588,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun removeAllViews() {
         try {
             dock?.let { windowManager.removeViewImmediate(it) }
+            topBar?.let { topBarWindowManager().removeViewImmediate(it) }
             dockHandle?.let { windowManager.removeViewImmediate(it) }
             appMenu?.let { windowManager.removeViewImmediate(it) }
             topRightCorner?.let { windowManager.removeViewImmediate(it) }
@@ -2440,6 +2598,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
 
         dock = null
+        topBar = null
+        topBarTitle = null
         dockHandle = null
         appMenu = null
         topRightCorner = null
