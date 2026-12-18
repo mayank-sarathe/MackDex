@@ -211,8 +211,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private val minimizedWindows = HashMap<Int, Rect>()
     private var windowControls: List<View> = emptyList()
 
-    /** Global menus that only make sense while an app is in front. */
-    private var appOnlyMenus: List<View> = emptyList()
     private var menuAnchor: View? = null
     private var floatingFrame: View? = null
     private var floatingFrameParams: WindowManager.LayoutParams? = null
@@ -1767,7 +1765,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             tasksGv.adapter = DockAppAdapter(
                 context, apps, this, iconPackUtils,
                 maxHeight = if (dockInReservedStrip) dockHeight - Utils.dpToPx(context, 4) else 0,
-                plainIcons = shellLayout == ShellLayout.CENTERED || shellLayout == ShellLayout.CLASSIC
+                plainIcons = shellLayout != ShellLayout.SHELF,
+                indicator = when (shellLayout) {
+                    ShellLayout.CENTERED, ShellLayout.CLASSIC -> DockAppAdapter.INDICATOR_LINE
+                    else -> DockAppAdapter.INDICATOR_DOT
+                }
             )
     }
 
@@ -2314,6 +2316,17 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         ColorUtils.applyMainColor(context, sharedPreferences, dockLayout)
         if (sharedPreferences.getBoolean("override_dock_background_alpha", false))
             applyDockAlpha()
+        // Each layout has its own bar surface; the theme colour only applies to panels.
+        dockLayout.setBackgroundResource(
+            when (shellLayout) {
+                ShellLayout.BAR_DOCK -> R.drawable.dock_glass
+                ShellLayout.CENTERED -> R.drawable.taskbar_win11
+                ShellLayout.CLASSIC -> R.drawable.taskbar_win10
+                ShellLayout.SHELF -> R.drawable.shelf_bg
+            }
+        )
+        dockLayout.backgroundTintList = null
+        dockLayout.background?.clearColorFilter()
     }
 
     private fun applyDockAlpha() {
@@ -2866,7 +2879,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // Like a desktop's menu bar, the top bar always names what is in front.
         topBarTitle?.text =
             if (front == null && barDockLayout) getString(R.string.desktop_title) else label
-        appOnlyMenus.forEach { it.isVisible = front != null }
         windowControls.forEach { it.isVisible = docked }
         titleBar?.isVisible = docked && !keyguardManager.isKeyguardLocked
         if (floating && !keyguardManager.isKeyguardLocked) showFloatingBar(front!!.second, label)
@@ -3202,6 +3214,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     /**
      * Fills the top bar with the menus a desktop's menu bar has. Android apps do not hand
      * their own menus to the system, so these hold the actions that work for any app.
+     * With no app in front the menus belong to the desktop itself, named Finder.
      */
     private fun buildGlobalMenus(bar: View) {
         val host = bar.findViewById<LinearLayout>(R.id.top_menus)
@@ -3213,13 +3226,20 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 if (ShizukuManager.exec("input $command").exitCode != 0) needsShizukuToast()
             }
         }
-        val newWindow: () -> Unit = { front()?.let { launchApp(null, it, newInstance = true) } }
         val allWindows: () -> Unit = { performGlobalAction(GLOBAL_ACTION_RECENTS) }
         val home: () -> Unit = { performGlobalAction(GLOBAL_ACTION_HOME) }
+        val settings: () -> Unit = { launchApp(null, packageName) }
 
         title.setOnClickListener { anchor ->
-            val target = front() ?: return@setOnClickListener
-            showBarMenu(anchor, listOf(
+            val target = front()
+            showBarMenu(anchor, if (target == null) listOf(
+                getString(R.string.gm_about_mackdex) to settings,
+                getString(R.string.menu_mackdex_settings) to settings,
+                getString(R.string.menu_system_settings) to {
+                    launchApp(null, null, Intent(Settings.ACTION_SETTINGS))
+                },
+                getString(R.string.menu_lock) to { lockScreen() }
+            ) else listOf(
                 getString(R.string.gm_about_app, frontName()) to {
                     launchApp(
                         null, null, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
@@ -3230,48 +3250,65 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 getString(R.string.gm_quit_app, frontName()) to { closeFrontApp() }
             ))
         }
-        val menus = listOf(
-            Triple(R.string.gm_file, true, listOf(
-                getString(R.string.gm_new_window) to newWindow,
-                getString(R.string.gm_close_window) to { closeFrontApp() }
-            )),
-            Triple(R.string.gm_edit, true, listOf(
-                getString(R.string.gm_undo) to key("keycombination 113 54"),
-                getString(R.string.gm_redo) to key("keycombination 113 59 54"),
-                getString(R.string.gm_cut) to key("keyevent KEYCODE_CUT"),
-                getString(R.string.gm_copy) to key("keyevent KEYCODE_COPY"),
-                getString(R.string.gm_paste) to key("keyevent KEYCODE_PASTE"),
-                getString(R.string.gm_select_all) to key("keycombination 113 29")
-            )),
-            Triple(R.string.gm_view, true, listOf(
-                getString(R.string.gm_toggle_full_screen) to { toggleMaximize() },
-                getString(R.string.gm_show_desktop) to home,
-                getString(R.string.gm_all_windows) to allWindows
-            )),
-            Triple(R.string.gm_go, false, listOf(
-                getString(R.string.win_back) to { performGlobalAction(GLOBAL_ACTION_BACK); Unit },
-                getString(R.string.win_forward) to { goForward() },
-                getString(R.string.gm_home) to home,
-                getString(R.string.win_recents) to allWindows
-            )),
-            Triple(R.string.gm_window, false, listOf(
-                getString(R.string.gm_minimize) to { minimizeFrontApp() },
-                getString(R.string.gm_zoom) to { toggleMaximize() },
-                getString(R.string.gm_close_window) to { closeFrontApp() },
-                getString(R.string.gm_all_windows) to allWindows
-            )),
-            Triple(R.string.gm_help, false, listOf(
-                getString(R.string.gm_help_online) to {
-                    launchApp(
-                        null, null,
-                        Intent(Intent.ACTION_VIEW, "https://github.com/mayank-sarathe/MackDex#setup".toUri())
-                    )
-                },
-                getString(R.string.gm_about_mackdex) to { launchApp(null, packageName) }
-            ))
+        val menus: List<Pair<Int, () -> List<Pair<String, () -> Unit>>>> = listOf(
+            R.string.gm_file to {
+                val target = front()
+                if (target == null) listOf(
+                    getString(R.string.gm_new_finder_window) to { openFiles() },
+                    getString(R.string.gm_all_apps) to { showAppMenu() }
+                ) else listOf(
+                    getString(R.string.gm_new_window) to { launchApp(null, target, newInstance = true) },
+                    getString(R.string.gm_close_window) to { closeFrontApp() }
+                )
+            },
+            R.string.gm_edit to {
+                listOf(
+                    getString(R.string.gm_undo) to key("keycombination 113 54"),
+                    getString(R.string.gm_redo) to key("keycombination 113 59 54"),
+                    getString(R.string.gm_cut) to key("keyevent KEYCODE_CUT"),
+                    getString(R.string.gm_copy) to key("keyevent KEYCODE_COPY"),
+                    getString(R.string.gm_paste) to key("keyevent KEYCODE_PASTE"),
+                    getString(R.string.gm_select_all) to key("keycombination 113 29")
+                )
+            },
+            R.string.gm_view to {
+                listOfNotNull(
+                    (getString(R.string.gm_toggle_full_screen) to { toggleMaximize() })
+                        .takeIf { front() != null },
+                    getString(R.string.gm_show_desktop) to home,
+                    getString(R.string.gm_all_windows) to allWindows
+                )
+            },
+            R.string.gm_go to {
+                listOf(
+                    getString(R.string.win_back) to { performGlobalAction(GLOBAL_ACTION_BACK); Unit },
+                    getString(R.string.win_forward) to { goForward() },
+                    getString(R.string.gm_home) to home,
+                    getString(R.string.win_recents) to allWindows
+                )
+            },
+            R.string.gm_window to {
+                listOf(
+                    getString(R.string.gm_minimize) to { minimizeFrontApp() },
+                    getString(R.string.gm_zoom) to { toggleMaximize() },
+                    getString(R.string.gm_close_window) to { closeFrontApp() },
+                    getString(R.string.gm_all_windows) to allWindows
+                )
+            },
+            R.string.gm_help to {
+                listOf(
+                    getString(R.string.gm_help_online) to {
+                        launchApp(
+                            null, null,
+                            Intent(Intent.ACTION_VIEW, "https://github.com/mayank-sarathe/MackDex#setup".toUri())
+                        )
+                    },
+                    getString(R.string.gm_about_mackdex) to settings
+                )
+            }
         )
         val side = Utils.dpToPx(context, 9)
-        appOnlyMenus = menus.mapNotNull { (name, needsApp, entries) ->
+        for ((name, entries) in menus) {
             val label = TextView(host.context).apply {
                 setText(name)
                 setTextColor(0xD9FFFFFF.toInt())
@@ -3279,14 +3316,24 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(side, 0, side, 0)
                 setBackgroundResource(R.drawable.win_btn_bg)
-                setOnClickListener { showBarMenu(it, entries) }
+                setOnClickListener { showBarMenu(it, entries()) }
             }
             host.addView(
                 label,
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT)
             )
-            label.takeIf { needsApp }
         }
+    }
+
+    /** Opens the file manager: the one chosen in Default apps, or the device's own. */
+    private fun openFiles() {
+        val chosen = sharedPreferences.getString("app_files", "").orEmpty()
+        val candidates = listOf(chosen, "com.mi.android.globalFileexplorer", "com.google.android.documentsui", "com.android.documentsui", "com.google.android.apps.nbu.files")
+        val target = candidates.firstOrNull {
+            it.isNotEmpty() && packageManager.getLaunchIntentForPackage(it) != null
+        }
+        if (target != null) launchApp(null, target)
+        else Toast.makeText(context, R.string.something_wrong, Toast.LENGTH_SHORT).show()
     }
 
     /** Drops a plain text menu from the top bar, under the item that was tapped. */

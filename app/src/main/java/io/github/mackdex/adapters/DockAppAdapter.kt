@@ -22,12 +22,22 @@ class DockAppAdapter(
     /** Height in pixels the entries must fit in, or 0 for the normal size. */
     private val maxHeight: Int = 0,
     /** Draw the icons as they are, without the round backing the dock gives them. */
-    private val plainIcons: Boolean = false
+    private val plainIcons: Boolean = false,
+    /** How a running app is marked under its icon. */
+    private val indicator: Int = INDICATOR_BAR
 ) : RecyclerView.Adapter<DockAppAdapter.ViewHolder>() {
     private var iconBackground = 0
     private val iconPadding: Int
     private val iconTheming: Boolean
     private val tintIndicators: Boolean
+
+    companion object {
+        const val INDICATOR_BAR = 0
+        const val INDICATOR_DOT = 1
+        const val INDICATOR_LINE = 2
+        private const val LINE_ACCENT = 0xFF4CC2FF.toInt()
+        private const val LINE_IDLE = 0xFF858585.toInt()
+    }
 
     interface OnDockAppClickListener {
         fun onDockAppClicked(app: DockApp, view: View)
@@ -78,8 +88,23 @@ class DockAppAdapter(
                 )
 
             viewHolder.runningIndicator.alpha = if (app.tasks[0].id != -1) 1f else 0f
-            viewHolder.runningIndicator.layoutParams.width =
-                Utils.dpToPx(context, if (app.packageName == AppUtils.currentApp) 16 else 8)
+            val current = app.packageName == AppUtils.currentApp
+            val mark = viewHolder.runningIndicator
+            when (indicator) {
+                // macOS and ChromeOS: a small dot under every running app.
+                INDICATOR_DOT -> {
+                    mark.layoutParams.width = Utils.dpToPx(context, 5)
+                    mark.layoutParams.height = Utils.dpToPx(context, 5)
+                }
+                // Windows: a short grey line, longer and in the accent colour for the app in front.
+                INDICATOR_LINE -> {
+                    mark.layoutParams.width = Utils.dpToPx(context, if (current) 14 else 6)
+                    mark.layoutParams.height = Utils.dpToPx(context, 3)
+                    mark.background.mutate().setTint(if (current) LINE_ACCENT else LINE_IDLE)
+                }
+
+                else -> mark.layoutParams.width = Utils.dpToPx(context, if (current) 16 else 8)
+            }
 
             if (size > 1) {
                 viewHolder.taskCounter.text = size.toString()

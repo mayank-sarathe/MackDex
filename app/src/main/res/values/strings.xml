@@ -421,7 +421,9 @@
     <string name="win_recents">Recent apps</string>
     <string name="taskbar_search_hint">Type here to search</string>
     <string name="taskbar_show_desktop">Show desktop</string>
-    <string name="desktop_title">Desktop</string>
+    <string name="desktop_title">Finder</string>
+    <string name="gm_new_finder_window">New Finder window</string>
+    <string name="gm_all_apps">All apps</string>
     <string name="gm_file">File</string>
     <string name="gm_edit">Edit</string>
     <string name="gm_view">View</string>

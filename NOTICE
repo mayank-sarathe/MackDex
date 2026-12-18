@@ -16,3 +16,7 @@ the terms of the GNU General Public License as published by the Free Software
 Foundation, either version 3 of the License, or (at your option) any later
 version. This program is distributed WITHOUT ANY WARRANTY. See the LICENSE
 file for the full text.
+
+The visual styling of the layouts takes cues (colours, sizes and indicator shapes) from
+YukiOS by Reeyuki, https://github.com/Reeyuki/YukiOS, licensed under the MIT License.
+No YukiOS code is included.
