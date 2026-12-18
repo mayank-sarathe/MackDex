@@ -6,6 +6,7 @@
 
 - **Dock strip:** in desktop mode the dock sits in the strip Android keeps free for navigation buttons, so apps end above it instead of running underneath. Can be turned off in Dock settings.
 - **Recent apps** button in the top bar.
+- **MackDex logo as the app icon**, dark on white in light mode and light on dark in dark mode.
 - **Minimise like macOS:** a floating window is tucked away on its own and comes back from its dock icon at the same size and place; other windows stay where they are.
 - **Window buttons in the taskbar layouts**, next to the tray, and the taskbar layouts use the dock strip too.
 

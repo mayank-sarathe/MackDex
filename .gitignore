@@ -24,3 +24,7 @@ local.properties
 /keystore.properties
 *.jks
 *.keystore
+
+# Icon source drop (copied to art/icon)
+/MackDex Icon/
+/MackDex Icon.zip
