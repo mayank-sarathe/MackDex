@@ -44,6 +44,6 @@ Every option a layout sets is also adjustable on its own.
 - [x] App drawer with search and folders
 - [x] Centred Taskbar, Classic Taskbar and Shelf layouts, first version
 - [x] Own app icon
-- [ ] First tagged release
+- [x] First tagged release (0.1.0)
 
 Tested so far on a Redmi Pad Pro 5G (Android 16, HyperOS 3).
