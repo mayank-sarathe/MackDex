@@ -1223,6 +1223,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             task.baseActivity?.packageName?.let { it in launcherPackages && it != packageName } == true
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        io.github.mackdex.utils.ServiceHealth.lastEventAt = SystemClock.uptimeMillis()
         watchDesktop(event)
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
             || event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
@@ -1462,7 +1463,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val topApp = try {
             activityManagerWrapper?.getRunningTasks(12).orEmpty().firstOrNull { !isDesktopTask(it) && it.baseActivity?.packageName?.contains("systemui") != true }
         } catch (e: Exception) { null }
-        val inFront = topApp?.taskId == task.taskId && !minimizedWindows.containsKey(task.taskId)
+        val inFront = frontAppPackage() == packageName && topApp?.taskId == task.taskId &&
+            !minimizedWindows.containsKey(task.taskId)
         if (inFront) { minimizeTask(task); return }
         restoreMinimized(packageName)
         try { activityManager.moveTaskToFront(task.taskId, 0) } catch (e: Exception) { openTerminal() }
@@ -4489,7 +4491,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         topBarTitle?.text =
             if (front == null && barDockLayout) getString(R.string.desktop_title) else label
         val state = "front=${front?.first} bounds=${front?.second?.toShortString()} " +
-                "floating=$floating docked=$docked"
+                "floating=$floating docked=$docked $windowListNote"
         if (state != lastFrontState) {
             lastFrontState = state
             Log.d("MackDex/Front", state)
@@ -4518,6 +4520,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun appLabel(target: String): CharSequence =
         if (barDockLayout && target == finderPackage) getString(R.string.desktop_title)
+        // MackDex's own apps go by their window's name (Terminal, Account), not the package's.
+        else if (target == packageName && frontWindowTitle.isNotBlank()) frontWindowTitle
         else realAppLabel(target)
 
     private fun realAppLabel(target: String): CharSequence = try {
@@ -4602,30 +4606,41 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         null
     }
 
+    /** The title of the window found in front, for MackDex's own apps (Terminal, Account, Settings). */
+    private var frontWindowTitle = ""
+    private var windowListNote = ""
+
     private fun windowListFront(): Pair<String, Rect>? = try {
         val screen = screenBounds()
-        val onScreen = windows
-            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        val appWindows = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        var unreadable = 0
+        val onScreen = appWindows
             .mapNotNull { window ->
                 val bounds = Rect().also { window.getBoundsInScreen(it) }
                 val owner = window.root?.packageName?.toString()
+                if (owner == null) unreadable++
                 // A minimised floating window is parked off screen; it is not in front.
-                if (owner == null || !Rect.intersects(bounds, screen)) null else owner to bounds
+                if (owner == null || !Rect.intersects(bounds, screen)) null
+                else Triple(owner, bounds, window.title?.toString().orEmpty())
             }
+        windowListNote = "windows=${appWindows.size} unreadable=$unreadable"
         // System UI also owns app-type windows (the navigation bar among them). Of
-        // MackDex's own windows only the full-screen desktop is not an app: its settings
-        // screen is one, whether it fills the screen or floats over the desktop.
-        fun isApp(entry: Pair<String, Rect>): Boolean = when {
-            entry.first == packageName ->
-                MainActivity.isShowing || isFloatingBounds(entry.second)
+        // MackDex's own windows only the desktop is not an app: Terminal, Account and
+        // Settings are, whether they fill the screen or float over the desktop. The desktop
+        // names its window, so it can be told apart at any size.
+        fun isApp(entry: Triple<String, Rect, String>): Boolean = when {
+            entry.first == packageName -> entry.third != LauncherActivity.DESKTOP_WINDOW_TITLE
             else -> !isLauncher(entry.first) && !entry.first.contains("systemui") &&
                     entry.first !in SYSTEM_DIALOG_PACKAGES
         }
-        val front = onScreen.firstOrNull { isApp(it) }?.first
+        val first = onScreen.firstOrNull { isApp(it) }
+        val front = first?.first
         // An app can have dialogs and popups on top of its main window; the main window
         // is the biggest one.
-        onScreen.filter { it.first == front && isApp(it) }
+        val main = onScreen.filter { it.first == front && isApp(it) }
             .maxByOrNull { it.second.width().toLong() * it.second.height() }
+        frontWindowTitle = if (front == packageName) main?.third.orEmpty() else ""
+        main?.let { it.first to it.second }
     } catch (e: Exception) {
         Log.w("MackDex/Window", "Could not read the windows on screen", e)
         null
@@ -4951,7 +4966,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (activityManagerWrapper == null) initWrappers()
         return try {
             activityManagerWrapper?.getRunningTasks(12).orEmpty().firstOrNull {
-                it.baseActivity?.packageName == front || it.topActivity?.packageName == front
+                (it.baseActivity?.packageName == front || it.topActivity?.packageName == front) && !isDesktopTask(it)
             }
         } catch (e: Exception) {
             Log.w("MackDex/Window", "Could not read running tasks", e)
@@ -5055,13 +5070,20 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun toggleMaximize() {
         val task = frontTask() ?: return needsShizukuToast()
         val target = task.baseActivity?.packageName ?: return
-        val launcher = packageManager.getLaunchIntentForPackage(target)?.component
+        // MackDex's own screens (Terminal, Account) are not what its launcher entry opens, so
+        // they are moved by their own activity; every other app by its launcher entry.
+        val launcher = if (target == packageName) task.baseActivity ?: task.topActivity
+        else packageManager.getLaunchIntentForPackage(target)?.component
         if (launcher == null) {
             Toast.makeText(context, R.string.win_cannot_float, Toast.LENGTH_LONG).show()
             return
         }
-        val mode = if (isFloating(task)) WINDOWING_MODE_FULLSCREEN else WINDOWING_MODE_FREEFORM
+        val wasFloating = isFloating(task)
+        val mode = if (wasFloating) WINDOWING_MODE_FULLSCREEN else WINDOWING_MODE_FREEFORM
         CoroutineScope(Dispatchers.Main).launch {
+            // Remember where the window floated, so restoring it puts it back there instead
+            // of at the system's default size.
+            if (wasFloating) taskBounds(task.taskId)?.let { floatingBounds[task.taskId] = it }
             // Starting the launcher entry of a running app brings its task forward as it
             // is, and the windowing mode option moves that task into the new mode.
             val result = ShizukuManager.exec(
@@ -5069,9 +5091,18 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                         "-c android.intent.category.LAUNCHER -n ${launcher.flattenToShortString()}"
             )
             if (result.exitCode != 0) needsShizukuToast()
+            if (!wasFloating) floatingBounds.remove(task.taskId)?.let { bounds ->
+                delay(350)
+                try { activityManagerWrapper?.resizeTask(task.taskId, bounds) } catch (e: Exception) {
+                    Log.w("MackDex/Window", "Could not restore the size of task ${task.taskId}", e)
+                }
+            }
             scheduleFrontAppRefresh()
         }
     }
+
+    /** Where each maximised window floated before, by task. */
+    private val floatingBounds = HashMap<Int, Rect>()
 
     private fun closeFrontApp() {
         val task = frontTask() ?: return needsShizukuToast()

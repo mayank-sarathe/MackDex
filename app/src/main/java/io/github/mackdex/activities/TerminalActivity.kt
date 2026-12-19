@@ -122,11 +122,36 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
         background = round(0x00000000, 6); isClickable = true; setOnClickListener { onTap() }
     }
 
+    /** Full screen, the header sits below MackDex's top bar; in a floating window it starts at the top. */
+    private fun headerTop() = if (isInMultiWindowMode) dp(2) else dp(32)
+
+    private fun fitHeader() {
+        if (::header.isInitialized) header.setPadding(header.paddingLeft, headerTop(), header.paddingRight, header.paddingBottom)
+    }
+
+    // The window keeps its shell when it is maximised, restored, resized or rotated (see the
+    // manifest), so the header has to follow the change itself.
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        fitHeader()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        fitHeader()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        fitHeader()
+        window.decorView.post { io.github.mackdex.utils.ServiceHealth.check(window.decorView) }
+    }
+
     /** The header of GNOME-style terminals: new window, the title, search and the menu. */
     private fun buildHeader(): View {
         val bar = FrameLayout(this).apply {
             setBackgroundColor(0xFF232B31.toInt())
-            setPadding(dp(10), if (isInMultiWindowMode) dp(2) else dp(32), dp(10), dp(2))
+            setPadding(dp(10), headerTop(), dp(10), dp(2))
         }
         bar.addView(headerButton("＋") { newWindow() }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
         titleTv = TextView(this).apply {
@@ -229,7 +254,9 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
         val bar = LinearLayout(this).apply { setBackgroundColor(0xFF1B1B1B.toInt()); setPadding(dp(6), dp(4), dp(6), dp(4)) }
         fun key(label: String, onTap: (TextView) -> Unit) = TextView(this).apply {
             text = label; gravity = Gravity.CENTER; setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            typeface = Typeface.MONOSPACE; setPadding(dp(12), dp(8), dp(12), dp(8)); isClickable = true
+            typeface = Typeface.MONOSPACE; setPadding(dp(6), dp(8), dp(6), dp(8)); isClickable = true
+            // A narrow window scrolls the row sideways instead of breaking a label over several lines.
+            maxLines = 1; minWidth = dp(48)
             setOnClickListener { onTap(this) }
         }.also { bar.addView(it, LinearLayout.LayoutParams(0, -2, 1f)) }
         fun send(code: Int) { view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)); view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code)) }
@@ -245,7 +272,10 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
         key("-") { text("-") }
         key("/") { text("/") }
         key("|") { text("|") }
-        return bar
+        return android.widget.HorizontalScrollView(this).apply {
+            isFillViewport = true; isHorizontalScrollBarEnabled = false; setBackgroundColor(0xFF1B1B1B.toInt())
+            addView(bar, FrameLayout.LayoutParams(-2, -2))
+        }
     }
 
     override fun onDestroy() { super.onDestroy(); session?.finishIfRunning() }

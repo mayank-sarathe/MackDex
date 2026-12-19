@@ -2,6 +2,10 @@
 
 ## 0.2.0 (2026-12-20)
 
+- Fixed: Terminal, Account and Settings had no window buttons (back, forward, minimise, maximise, close) when they filled the screen, in all four layouts. The desktop names its own window now, so MackDex's app windows are recognised at any size, and the top bar shows their own name (Terminal) instead of MackDex.
+- Fixed: maximising the Terminal opened Settings, and Terminal shared a window with Settings. It has its own window now and keeps its shell when maximised, restored, resized or rotated.
+- Fixed: the dock service could be switched on and still receive nothing after the app was killed, which left no window buttons and a dock that did not follow the app in front. MackDex checks this each time the desktop or Terminal comes to the front and restarts the service by itself.
+- A window maximised and restored goes back to the size and place it floated at. The terminal's key row scrolls sideways in a narrow window instead of breaking its labels.
 - Fixed: the device's own launcher (HyperOS home) could show through with the taskbar still on screen. While desktop mode is on, MackDex now brings its desktop back within about a second whenever the stock launcher stays in front, and the window close button never closes the desktop task.
 - The terminal icon behaves like every other app icon: click to open, click again to minimise, click once more to bring it back.
 - Fixed the desktop showing only the wallpaper with no bar or dock: Android switches the dock service off when MackDex is force-stopped (for example when apps are cleared from recents), so the desktop now turns it back on by itself when it is the home screen. Also stopped two internal receivers from leaking.

@@ -79,6 +79,8 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The dock service tells the desktop apart from MackDex's app windows by this window title.
+        title = DESKTOP_WINDOW_TITLE
         setContentView(R.layout.activity_launcher)
         val backgroundLayout = findViewById<LinearLayout>(R.id.ll_background)
         serviceBtn = findViewById(R.id.service_btn)
@@ -289,6 +291,8 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
         )
 
         restoreDockService()
+        // The service can be on and still hear nothing after the app was killed; check and restart it.
+        window.decorView.post { io.github.mackdex.utils.ServiceHealth.check(window.decorView) }
         serviceBtn.visibility =
             if (DeviceUtils.isAccessibilityServiceEnabled(this)) View.GONE else View.VISIBLE
         askForLayout(intent.getBooleanExtra("choose_layout", false))
@@ -527,6 +531,8 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
     }
 
     companion object {
+        /** Names the desktop's window so the dock service never mistakes it for an app window. */
+        const val DESKTOP_WINDOW_TITLE = "MackDex Desktop"
         /** Whether the desktop itself is on screen, as opposed to MackDex's settings. */
         @Volatile
         var isShowing = false
