@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Desktop widgets: right-click a widget (mouse) to open its menu with Remove, and the desktop menu has a new Remove all widgets entry. Long-press and release still opens the menu on touch.
+
 - Account, About and Contact pages redesigned in the look of each desktop: macOS System Settings (grouped lists, segmented tabs), Windows 11 Settings, flat Windows 10 Settings and rounded ChromeOS. They restyle themselves when you switch layout. The Discord invite is a permanent one.
 
 - About page: Join the Discord community button under Support the project.

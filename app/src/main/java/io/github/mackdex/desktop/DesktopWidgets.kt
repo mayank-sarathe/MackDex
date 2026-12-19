@@ -218,6 +218,13 @@ class DesktopWidgets(private val activity: Activity, private val layer: FrameLay
         return false
     }
 
+    fun hasWidgets() = entries.isNotEmpty()
+
+    fun removeAll() {
+        entries.toList().forEach { if (it.kind == "host") host.deleteAppWidgetId(it.id) else cards.forget(it.id) }
+        entries.clear(); render()
+    }
+
     private fun remove(e: Entry) {
         if (e.kind == "host") host.deleteAppWidgetId(e.id) else cards.forget(e.id)
         entries.remove(e); render()
@@ -244,6 +251,8 @@ class DesktopWidgets(private val activity: Activity, private val layer: FrameLay
         override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    // A right-click with the mouse opens the menu at once.
+                    if (e.buttonState and MotionEvent.BUTTON_SECONDARY != 0) { showMenu(this); return true }
                     downX = e.rawX; downY = e.rawY
                     val lp = layoutParams as LayoutParams
                     startLeft = lp.leftMargin; startTop = lp.topMargin
