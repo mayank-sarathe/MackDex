@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows 11: a small accent dot beside the clock while notifications are waiting; airplane mode now hides the SIM signal in the taskbar tray; pinned taskbar apps can be dragged to reorder (the scrolling bar no longer steals the touch).
+
 - Windows 11: arrow keys and Enter move through the Start menu's apps (highlighted with an accent outline); the taskbar app right-click menu uses the Windows dark panel.
 
 - Windows 11: the Start button is now the MackDex M instead of the four-pane logo; the tray has a hidden-icons chevron that opens a flyout of the eight system switches (tap to flip, lit when on).

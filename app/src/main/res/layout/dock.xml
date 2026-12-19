@@ -218,6 +218,16 @@
             </LinearLayout>
 
 
+            <View
+                android:id="@+id/notification_dot"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:layout_gravity="center_vertical"
+                android:layout_marginStart="2dp"
+                android:background="@drawable/notification_dot"
+                android:backgroundTint="#4CC2FF"
+                android:visibility="gone" />
+
             <TextClock
                 android:id="@+id/date_btn"
                 android:layout_width="wrap_content"

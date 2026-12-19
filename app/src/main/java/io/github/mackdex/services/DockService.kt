@@ -2771,7 +2771,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         show(R.id.tray_dark, dark)
         show(R.id.tray_saver, (getSystemService(POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode)
         show(R.id.tray_rotation, Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1) == 0)
-        if (extrasOnly) return
+        if (extrasOnly) {
+            // In airplane mode the SIM has no signal to show.
+            if (airplane) for (id in listOf(R.id.sim_signal, R.id.sim_type)) bar.findViewById<View>(id).visibility = View.GONE
+            return
+        }
         show(R.id.bluetooth_btn, global(Settings.Global.BLUETOOTH_ON) == 1).setImageResource(R.drawable.ic_bluetooth)
         show(R.id.wifi_btn, !airplane && wifiManager.isWifiEnabled)
         for (id in listOf(R.id.net_speed, R.id.sim_signal, R.id.sim_type)) {
@@ -5040,6 +5044,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (shellLayout == ShellLayout.CENTERED) {
             // Windows 11: no counter in the tray; the notification panel lists what is waiting.
             notificationBtn.visibility = View.GONE
+            dock?.findViewById<View>(R.id.notification_dot)?.isVisible = count > 0
             return
         }
         if (count > 0) {
