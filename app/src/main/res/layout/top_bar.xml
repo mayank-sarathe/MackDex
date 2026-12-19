@@ -17,39 +17,6 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <LinearLayout
-            android:id="@+id/top_traffic_lights"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:orientation="horizontal"
-            android:paddingStart="4dp"
-            android:visibility="gone">
-
-            <ImageView
-                android:id="@+id/top_tl_close"
-                android:layout_width="24dp"
-                android:layout_height="match_parent"
-                android:background="@drawable/tl_bar_red"
-                android:contentDescription="@string/win_close"
-                android:scaleType="center" />
-
-            <ImageView
-                android:id="@+id/top_tl_minimize"
-                android:layout_width="24dp"
-                android:layout_height="match_parent"
-                android:background="@drawable/tl_bar_yellow"
-                android:contentDescription="@string/win_minimize"
-                android:scaleType="center" />
-
-            <ImageView
-                android:id="@+id/top_tl_zoom"
-                android:layout_width="24dp"
-                android:layout_height="match_parent"
-                android:background="@drawable/tl_bar_green"
-                android:contentDescription="@string/win_maximize"
-                android:scaleType="center" />
-        </LinearLayout>
-
         <ImageView
             android:id="@+id/top_menu_btn"
             android:layout_width="wrap_content"
@@ -137,6 +104,39 @@
         android:layout_height="match_parent"
         android:layout_gravity="end"
         android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/top_traffic_lights"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:layout_marginEnd="10dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/top_tl_close"
+                android:layout_width="24dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/tl_bar_red"
+                android:contentDescription="@string/win_close"
+                android:scaleType="center" />
+
+            <ImageView
+                android:id="@+id/top_tl_minimize"
+                android:layout_width="24dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/tl_bar_yellow"
+                android:contentDescription="@string/win_minimize"
+                android:scaleType="center" />
+
+            <ImageView
+                android:id="@+id/top_tl_zoom"
+                android:layout_width="24dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/tl_bar_green"
+                android:contentDescription="@string/win_maximize"
+                android:scaleType="center" />
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/top_window_controls"
