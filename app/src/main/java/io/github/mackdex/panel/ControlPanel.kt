@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -64,6 +65,7 @@ class ControlPanel(
     private var scope: CoroutineScope? = null
     private var cards: List<Card> = emptyList()
     private var hiddenAt = 0L
+    private var win11 = false
 
     val isShowing: Boolean get() = panel != null
 
@@ -81,9 +83,13 @@ class ControlPanel(
     @SuppressLint("ClickableViewAccessibility", "InflateParams")
     fun show(edgeOffset: Int, fromBottom: Boolean = false) {
         if (isShowing) return
+        win11 = io.github.mackdex.desktop.ShellLayout.from(
+            androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+        ) == io.github.mackdex.desktop.ShellLayout.CENTERED
         val view = LayoutInflater.from(ContextThemeWrapper(context, R.style.AppTheme_Dock))
             .inflate(R.layout.control_panel, null)
-        val params = Utils.makeWindowParams(Utils.dpToPx(context, PANEL_WIDTH_DP), -2, context)
+        if (win11) styleWindows(view)
+        val params = Utils.makeWindowParams(Utils.dpToPx(context, if (win11) 380 else PANEL_WIDTH_DP), -2, context)
         params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         params.gravity = (if (fromBottom) Gravity.BOTTOM else Gravity.TOP) or Gravity.END
@@ -212,7 +218,8 @@ class ControlPanel(
 
     private fun paintSoundAndBrightness(view: View) {
         view.findViewById<View>(R.id.panel_auto_brightness).setBackgroundResource(
-            if (autoBrightness()) R.drawable.cc_icon_on else R.drawable.cc_icon_off
+            if (win11) (if (autoBrightness()) R.drawable.win_tile_on else R.drawable.win_tile_off)
+            else if (autoBrightness()) R.drawable.cc_icon_on else R.drawable.cc_icon_off
         )
         val ringer = context.getSystemService(AudioManager::class.java).ringerMode
         mapOf(
@@ -221,7 +228,7 @@ class ControlPanel(
             R.id.panel_ring_silent to AudioManager.RINGER_MODE_SILENT
         ).forEach { (id, mode) ->
             view.findViewById<View>(id).setBackgroundResource(
-                if (ringer == mode) R.drawable.cc_seg_on else R.drawable.cc_seg_off
+                if (ringer == mode) (if (win11) R.drawable.win_tile_on else R.drawable.cc_seg_on) else (if (win11) R.drawable.win_tile_off else R.drawable.cc_seg_off)
             )
         }
     }
@@ -253,13 +260,13 @@ class ControlPanel(
 
     private fun buildCards(container: LinearLayout, scope: CoroutineScope): List<Card> {
         val inflater = LayoutInflater.from(container.context)
-        return SystemToggle.values().toList().chunked(CARDS_PER_ROW).flatMap { rowToggles ->
+        return SystemToggle.values().toList().chunked(if (win11) 3 else CARDS_PER_ROW).flatMap { rowToggles ->
             val row = LinearLayout(container.context).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
             container.addView(row)
             rowToggles.map { toggle ->
-                val card = Card(toggle, inflater.inflate(R.layout.control_card, row, false))
+                val card = Card(toggle, inflater.inflate(if (win11) R.layout.control_card_win11 else R.layout.control_card, row, false))
                 row.addView(card.view)
                 card.icon.setImageResource(toggle.icon)
                 card.title.setText(toggle.title)
@@ -316,6 +323,17 @@ class ControlPanel(
     }
 
     private fun paint(card: Card, on: Boolean) {
+        if (win11) {
+            // Windows 11: the whole tile lights up in the accent colour, with dark text on it.
+            val text = if (on) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+            card.view.setBackgroundResource(if (on) R.drawable.win_tile_on else R.drawable.win_tile_off)
+            card.title.setTextColor(text)
+            card.subtitle.setTextColor(if (on) 0xCC000000.toInt() else 0xB3FFFFFF.toInt())
+            card.icon.setColorFilter(text)
+            card.icon.background = null
+            card.subtitle.text = context.getString(if (on) R.string.toggle_on else R.string.toggle_off)
+            return
+        }
         // The tile stays the same; the round icon lights up blue when the switch is on.
         val foreground = CARD_TEXT
         card.icon.setBackgroundResource(if (on) R.drawable.cc_icon_on else R.drawable.cc_icon_off)
@@ -331,6 +349,33 @@ class ControlPanel(
             else context.getString(if (on) R.string.toggle_on else R.string.toggle_off)
         card.icon.setColorFilter(foreground)
         card.more.setColorFilter(foreground)
+    }
+
+    /** Windows 11 look for the panel's frame, slider cards and buttons. */
+    private fun styleWindows(view: View) {
+        view.setBackgroundResource(R.drawable.win_panel_bg)
+        val accent = 0xFF4CC2FF.toInt()
+        for (id in listOf(R.id.panel_brightness, R.id.panel_volume)) {
+            view.findViewById<SeekBar>(id).apply {
+                progressTintList = android.content.res.ColorStateList.valueOf(accent)
+                thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+            }
+        }
+        fun restyle(group: ViewGroup) {
+            for (i in 0 until group.childCount) {
+                val child = group.getChildAt(i)
+                if (child is ViewGroup) restyle(child)
+            }
+        }
+        val frame = view as ViewGroup
+        for (i in 0 until frame.childCount) {
+            val child = frame.getChildAt(i)
+            if (child is LinearLayout && child.id != R.id.panel_cards) child.setBackgroundResource(R.drawable.win_card_bg)
+        }
+        view.findViewById<View>(R.id.panel_battery).setBackgroundResource(R.drawable.win_card_bg)
+        listOf(R.id.panel_screenshot, R.id.panel_settings, R.id.panel_lock, R.id.panel_power).forEach {
+            view.findViewById<View>(it).setBackgroundResource(R.drawable.win_card_bg)
+        }
     }
 
     private fun systemInt(name: String, fallback: Int): Int {

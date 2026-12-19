@@ -1695,7 +1695,46 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             showAppMenu()
     }
 
+    private var startMenu: io.github.mackdex.desktop.StartMenu? = null
+
+    /** Windows 11's Start menu, which has its own layout instead of the shared drawer. */
+    private fun showStartMenu() {
+        val menu = startMenu ?: io.github.mackdex.desktop.StartMenu(
+            context, windowManager, this,
+            object : io.github.mackdex.desktop.StartMenu.Callbacks {
+                override fun dismiss() = hideAppMenu()
+                override fun power() {
+                    hideAppMenu()
+                    showPowerMenu()
+                }
+            }
+        ).also { startMenu = it }
+        val displayId =
+            if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(context).displayId else Display.DEFAULT_DISPLAY
+        val bounds = DeviceUtils.getDisplayBounds(context, displayId)
+        if (AppUtils.isSystemApp(context, packageName)) {
+            menu.setUser(DeviceUtils.getUserName(context), DeviceUtils.getUserIcon(context))
+        } else {
+            val name = sharedPreferences.getString("user_name", "")
+            val iconUri = sharedPreferences.getString("user_icon_uri", "default")
+            val icon = if (iconUri != "default")
+                Utils.getCircularBitmap(Utils.getBitmapFromUri(context, Uri.parse(iconUri))) else null
+            menu.setUser(name, icon)
+        }
+        CoroutineScope(Dispatchers.Default).launch {
+            val hidden = sharedPreferences.getStringSet("hidden_apps_grid", setOf())!!
+            val apps = fetchInstalledApps().filterNot { hidden.contains(it.packageName) }
+            withContext(Dispatchers.Main) { menu.setApps(apps) }
+        }
+        menu.show(dockHeight, bounds.width(), bounds.height())
+        appMenuVisible = true
+    }
+
     fun showAppMenu() {
+        if (shellLayout == ShellLayout.CENTERED) {
+            showStartMenu()
+            return
+        }
         val layoutParams: WindowManager.LayoutParams?
         val displayId =
             if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(context).displayId else Display.DEFAULT_DISPLAY
@@ -1823,6 +1862,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     fun hideAppMenu() {
+        if (startMenu?.isShowing == true) {
+            startMenu?.hide()
+            appMenuVisible = false
+            return
+        }
         hideFolderPopup()
         openFolder = null
         searchEt.setText("")
@@ -2713,7 +2757,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             return
         }
         val notifEnabled = sharedPreferences.getBoolean("enable_qs_notif$orientationValue", true)
-        notificationBtn.isVisible = notifEnabled
+        if (shellLayout == ShellLayout.CENTERED) updateNotificationCount() else notificationBtn.isVisible = notifEnabled
 
         val bluetoothEnabled =
             sharedPreferences.getBoolean("enable_qs_bluetooth$orientationValue", true)
@@ -3398,9 +3442,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             })
             notificationCenter = center
             dateTv.setOnClickListener {
-                if (DeviceUtils.isServiceRunning(this, NotificationService::class.java))
+                if (DeviceUtils.isServiceRunning(this, NotificationService::class.java)) {
+                    if (appMenuVisible) hideAppMenu()
                     center.toggle(panelOffset(), fromBottom = !barDockLayout)
-                else
+                } else
                     NotificationPermissionDialog(this, true)
             }
             notificationBtn.setOnClickListener { dateTv.performClick() }
@@ -3413,6 +3458,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             })
             controlPanel = panel
             statusArea.setOnClickListener {
+                if (appMenuVisible) hideAppMenu()
                 panel.toggle(panelOffset(), fromBottom = !barDockLayout)
             }
             statusArea.setOnLongClickListener {
@@ -4926,6 +4972,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             // macOS style: no counter, just a red dot beside the clock while something is waiting.
             notificationBtn.visibility = View.GONE
             topBar?.findViewById<View>(R.id.notification_dot)?.isVisible = count > 0
+            return
+        }
+        if (shellLayout == ShellLayout.CENTERED) {
+            // Windows 11: nothing at rest, a small accent badge with the count while something waits.
+            notificationBtn.visibility = if (count > 0) View.VISIBLE else View.GONE
+            notificationBtn.setBackgroundResource(R.drawable.circle)
+            notificationBtn.backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF4CC2FF.toInt())
+            notificationBtn.text = count.toString()
             return
         }
         if (count > 0) {

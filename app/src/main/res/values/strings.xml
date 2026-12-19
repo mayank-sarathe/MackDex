@@ -514,4 +514,13 @@
     <string name="cc_sound_normal">Sound</string>
     <string name="cc_sound_vibrate">Vibrate</string>
     <string name="cc_sound_silent">Silent</string>
+    <string name="start_search_hint">Search for apps</string>
+    <string name="start_pinned">Pinned</string>
+    <string name="start_all_apps">All apps</string>
+    <string name="start_all_apps_button">All apps  ›</string>
+    <string name="start_back">‹  Back</string>
+    <string name="start_best_match">Best match</string>
+    <string name="start_recommended">Recommended</string>
+    <string name="start_recently_used">Recently used</string>
+    <string name="start_no_recent">Apps you use will show up here.</string>
 </resources>

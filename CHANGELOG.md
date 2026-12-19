@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows 11 layout (Centred Taskbar): a real Start menu (search, Pinned grid, All apps with letter headings, Recommended recent apps, user and power along the bottom, slide-up animation); quick settings with three-per-row tiles that light up in the accent colour; notification panel in one dark rounded panel; a small accent badge for waiting notifications instead of a permanent icon. Opening one flyout closes the Start menu.
+
 - Menu-bar tray follows the system (macOS layout): Bluetooth, Wi-Fi, Do Not Disturb, Night Light, Dark Style, Battery Saver and Rotation Lock icons appear only while on; the sound icon appears only on vibrate or silent; airplane mode replaces Wi-Fi, SIM signal and speed with an aeroplane. Updates within a second of a change from the control panel, the system shade or Settings.
 - Control panel: Battery Saver and Rotation Lock cards, an auto-brightness button beside the brightness slider, and Sound / Vibrate / Silent buttons under the volume slider.
 
