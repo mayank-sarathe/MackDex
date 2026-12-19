@@ -203,6 +203,7 @@ class MainActivity : AppCompatActivity() {
                 updatePermissionsStatus()
             if (report.allOk && report.freeformEnabled) {
                 Toast.makeText(this@MainActivity, R.string.shizuku_setup_done, Toast.LENGTH_LONG).show()
+                AccountActivity.showWelcomeOnce(this@MainActivity)
             } else {
                 val details = buildString {
                     report.failed.forEach { appendLine("• " + it.describeFailure()) }

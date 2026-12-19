@@ -259,6 +259,8 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
     override fun onResume() {
         isShowing = true
         super.onResume()
+        // First time the desktop is up after setup: show who made MackDex and a short guide, once.
+        if (io.github.mackdex.privileged.ShizukuManager.hasPermission) AccountActivity.showWelcomeOnce(this)
         sendBroadcast(
             Intent(LAUNCHER_ACTION)
                 .setPackage(packageName)

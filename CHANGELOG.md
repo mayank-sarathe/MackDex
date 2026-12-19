@@ -2,6 +2,8 @@
 
 ## 0.2.0 (2026-12-20)
 
+- A welcome screen opens once after setup: who made MackDex, links to star it on GitHub, join Discord and follow on Instagram and LinkedIn (and Donate once a link is set), then a short quick guide. It can be skipped, and the guide stays under Settings, Help and about.
+- Settings, Help and about now opens the same About page as the Account window (About, Guide, Contact, Account tabs) instead of the old list.
 - Works on standard Android, not only Xiaomi: the Xiaomi-only handling (the full-screen-gesture switch, the 89% window size correction, the setup hint about "USB debugging (Security settings)") now runs on Xiaomi, Redmi and POCO only. On Pixel, Motorola, Nothing, OnePlus, Samsung and custom ROMs MackDex uses standard Android: it switches the navigation style through the system's navbar overlay so the dock keeps its strip and restores it afterwards, lets apps be resized for freeform windows, uses the window size the system reports, and finds each maker's file manager for Finder. The Xiaomi code is unchanged for the Redmi Pad Pro.
 - A fresh install starts with the profile "Mayank Sarathe" and his photo; email and social handles start empty. Everything can be changed or removed on the Account page. Updates never touch an existing profile.
 

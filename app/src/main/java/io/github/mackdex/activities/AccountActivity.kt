@@ -63,6 +63,8 @@ class AccountActivity : AppCompatActivity() {
     private lateinit var tabs: LinearLayout
     private var tab = 0
     private var contactType = 0
+    private val welcome by lazy { intent.getBooleanExtra(EXTRA_WELCOME, false) }
+    private var welcomePage = 0
 
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null && saveAvatar(uri)) showTab(0)
@@ -71,7 +73,7 @@ class AccountActivity : AppCompatActivity() {
     private fun dp(v: Int) = Utils.dpToPx(this, v)
 
     /** The tab comes as a number from the shell and as text from the Settings entry. */
-    private fun tabOf(i: Intent) = (i.extras?.get(EXTRA_TAB)?.toString()?.toIntOrNull() ?: 0).coerceIn(0, 2)
+    private fun tabOf(i: Intent) = (i.extras?.get(EXTRA_TAB)?.toString()?.toIntOrNull() ?: 0).coerceIn(0, 3)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -93,8 +95,51 @@ class AccountActivity : AppCompatActivity() {
             isFillViewport = true; isVerticalScrollBarEnabled = false
             addView(column, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
         }, LinearLayout.LayoutParams(-1, 0, 1f))
+        if (welcome) {
+            prefs.edit { putBoolean(WELCOME_SHOWN, true) }
+            tabs.visibility = View.GONE
+            root.addView(buildWelcomeFooter(), LinearLayout.LayoutParams(-1, -2))
+            welcomeSteps()
+        } else showTab(tab)
         setContentView(root)
-        showTab(tab)
+    }
+
+    // ---------------------------------------------------------------- welcome
+
+    private lateinit var footerNext: TextView
+    private lateinit var footerDots: LinearLayout
+
+    private fun buildWelcomeFooter(): View {
+        val bar = FrameLayout(this).apply { setBackgroundColor(look.bg); setPadding(dp(20), dp(12), dp(20), dp(84)) }
+        val inner = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        inner.addView(button(getString(R.string.welcome_skip), false) { finish() })
+        footerDots = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        inner.addView(footerDots, LinearLayout.LayoutParams(0, -2, 1f))
+        footerNext = button(getString(R.string.welcome_next), true) {
+            if (welcomePage == 0) { welcomePage = 1; welcomeSteps() } else finish()
+        }
+        inner.addView(footerNext)
+        bar.addView(inner, FrameLayout.LayoutParams(minOf(resources.displayMetrics.widthPixels - dp(40), dp(600)), -2, Gravity.CENTER_HORIZONTAL))
+        return bar
+    }
+
+    private fun welcomeSteps() {
+        content.removeAllViews()
+        if (welcomePage == 0) {
+            content.addView(text(getString(R.string.welcome_title), 24f, bold = true).apply { setPadding(dp(6), dp(30), 0, 0) })
+            content.addView(text(getString(R.string.welcome_intro), 14f, 0xFFC4C4C8.toInt()).apply { setPadding(dp(6), dp(6), dp(6), 0) })
+            buildAbout()
+        } else {
+            content.addView(text(getString(R.string.welcome_guide_title), 24f, bold = true).apply { setPadding(dp(6), dp(30), 0, 0) })
+            buildGuide()
+        }
+        footerNext.text = getString(if (welcomePage == 0) R.string.welcome_next else R.string.welcome_done)
+        footerDots.removeAllViews()
+        repeat(2) { i ->
+            footerDots.addView(View(this).apply {
+                background = shape(if (i == welcomePage) accent else 0xFF55555A.toInt(), 100)
+            }, LinearLayout.LayoutParams(dp(if (i == welcomePage) 18 else 8), dp(8)).apply { marginStart = dp(3); marginEnd = dp(3) })
+        }
     }
 
     // The page is dressed for the layout in use; rebuild it when the layout is switched while it is open.
@@ -224,7 +269,7 @@ class AccountActivity : AppCompatActivity() {
     private fun showTab(index: Int) {
         tab = index
         tabs.removeAllViews()
-        val labels = listOf(R.string.acct_tab_account, R.string.acct_tab_about, R.string.acct_tab_contact)
+        val labels = listOf(R.string.acct_tab_account, R.string.acct_tab_about, R.string.acct_tab_contact, R.string.acct_tab_guide)
         val host: LinearLayout = if (look.tabs == Tabs.SEGMENT) LinearLayout(this).apply {
             background = shape(0xFF3A3A3C.toInt(), 9); setPadding(dp(2), dp(2), dp(2), dp(2))
         }.also { tabs.addView(it) } else tabs
@@ -257,7 +302,9 @@ class AccountActivity : AppCompatActivity() {
             host.addView(item, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = if (look.tabs == Tabs.SEGMENT) 0 else dp(4) })
         }
         content.removeAllViews()
-        when (index) { 0 -> buildAccount(); 1 -> buildAbout(); else -> buildContact() }
+        when (index) {
+            0 -> buildAccount(); 1 -> buildAbout(); 2 -> buildContact(); else -> buildGuide()
+        }
     }
 
     // ---------------------------------------------------------------- Account
@@ -365,7 +412,33 @@ class AccountActivity : AppCompatActivity() {
         community += row(R.drawable.ic_star_small, 0xFFE0A100.toInt(), getString(R.string.about_star), "github.com/mayank-sarathe/MackDex", true) { open("https://github.com/mayank-sarathe/MackDex") }
         if (DONATE_URL.isNotEmpty()) community += row(R.drawable.ic_heart_small, 0xFFE5484D.toInt(), getString(R.string.about_donate), null, true) { open(DONATE_URL) }
         addGroup(group(*community.toTypedArray()), getString(R.string.about_support))
+        if (!welcome) addGroup(group(
+            row(R.drawable.ic_info, 0xFF3A3A3E.toInt(), getString(R.string.acct_tab_guide), getString(R.string.about_guide_sub), true) { showTab(3) },
+            row(R.drawable.ic_shortcuts, 0xFF3A3A3E.toInt(), getString(R.string.based_on_title), getString(R.string.about_inspired_sub), true) { open("https://github.com/axel358/smartdock") },
+            row(R.drawable.ic_user, 0xFF3A3A3E.toInt(), getString(R.string.contributors), null, true) { open("https://github.com/mayank-sarathe/MackDex/blob/main/Contributors.md") },
+            row(R.drawable.ic_lock, 0xFF3A3A3E.toInt(), getString(R.string.license), getString(R.string.gnu_general_public_licence_v3), true) { open("https://www.gnu.org/licenses/gpl-3.0.html") }
+        ), getString(R.string.about_project))
         content.addView(text(getString(R.string.about_credit), 11.5f, 0xFF77777C.toInt()).apply { setPadding(dp(8), dp(22), dp(8), 0) })
+    }
+
+    // ---------------------------------------------------------------- Guide
+
+    private fun buildGuide() {
+        val g = 0xFF3A3A3E.toInt()
+        addGroup(group(
+            row(R.drawable.ic_desktop, g, getString(R.string.guide_rightclick), getString(R.string.guide_rightclick_sub)),
+            row(R.drawable.ic_apps_menu, g, getString(R.string.guide_menu), getString(R.string.guide_menu_sub)),
+            row(R.drawable.ic_layouts, g, getString(R.string.guide_layout), getString(R.string.guide_layout_sub)),
+            row(R.drawable.ic_widgets, g, getString(R.string.guide_widgets), getString(R.string.guide_widgets_sub))
+        ), getString(R.string.guide_start))
+        addGroup(group(
+            row(R.drawable.ic_search, g, "Ctrl / Cmd + Space", getString(R.string.guide_k_search)),
+            row(R.drawable.ic_task_view, g, "Win + Tab  or  F3", getString(R.string.guide_k_taskview)),
+            row(R.drawable.ic_recents, g, "Alt + Tab", getString(R.string.guide_k_switch)),
+            row(R.drawable.ic_control_centre, g, "Win + A  ·  Win + N", getString(R.string.guide_k_quick)),
+            row(R.drawable.ic_maximized, g, getString(R.string.guide_hold), getString(R.string.guide_k_snap))
+        ), getString(R.string.guide_shortcuts))
+        content.addView(text(getString(R.string.guide_more), 12f, 0xFF77777C.toInt()).apply { setPadding(dp(8), dp(18), dp(8), 0) })
     }
 
     private fun centerKids(group: LinearLayout) {
@@ -432,6 +505,16 @@ class AccountActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_TAB = "tab"
+        const val EXTRA_WELCOME = "welcome"
+        const val WELCOME_SHOWN = "welcome_shown"
+
+        /** Opens the first-run welcome (creator, support links, short guide) once, unless already seen. */
+        fun showWelcomeOnce(context: Context) {
+            val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+            if (prefs.getBoolean(WELCOME_SHOWN, false)) return
+            context.startActivity(Intent(context, AccountActivity::class.java)
+                .putExtra(EXTRA_WELCOME, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
         /** Set to a donation page (GitHub Sponsors, Buy Me a Coffee, Ko-fi, a UPI link) to show the Donate button. */
         const val DONATE_URL = ""
         /** The Discord community invite. This invite never expires. */
