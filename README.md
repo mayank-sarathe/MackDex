@@ -53,6 +53,12 @@ Needs JDK 17 and the Android SDK (platform 36).
 
 The APK is written to `app/build/outputs/apk/debug/`.
 
+## Community and contact
+
+- **Discord:** [join the community](https://discord.gg/jEbw6UYEkN) to chat with other users and the developer.
+- **Bugs and ideas:** [open an issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose), or use Contact inside MackDex (Start menu, your name, Contact), which opens the same form.
+- **Developer:** Mayank Sarathe (Dynamic_Mack) on [GitHub](https://github.com/mayank-sarathe), [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe).
+
 ## Credits and licence
 
 MackDex is a modified version of [Smart Dock](https://github.com/axel358/smartdock) by axel358 and contributors. Smart Dock is licensed under the [GNU GPL v3](LICENSE), and so is MackDex. See [NOTICE](NOTICE) and [Contributors.md](Contributors.md).
