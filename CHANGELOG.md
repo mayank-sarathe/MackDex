@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Logo menu follows macOS order: About, System Settings, App Store, Force Quit, Sleep, Restart, Shut Down, Lock Screen. Force Quit stops the front app (needs Shizuku).
+- The menu bar is now see-through.
+
 - Spotlight now searches contacts and files, and lists recent apps when the field is empty. Each is a switch under Appearance > Spotlight; turning one on grants its permission through Shizuku.
 - Meta+Space and Ctrl+Space now fire when Space goes down, so they work with any keyboard.
 

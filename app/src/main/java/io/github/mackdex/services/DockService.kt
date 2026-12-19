@@ -3812,8 +3812,19 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         item(R.string.gm_about_mackdex) { launchApp(null, packageName) },
         separator(),
         item(R.string.gm_system_settings) { launchApp(null, null, Intent(Settings.ACTION_SETTINGS)) },
-        item(R.string.gm_mackdex_settings) { launchApp(null, packageName) },
+        item(R.string.gm_app_store) {
+            launchApp(null, "com.android.vending")
+        },
         separator(),
+        item(R.string.gm_force_quit) { forceQuitFrontApp() },
+        separator(),
+        item(R.string.gm_sleep) { lockScreen() },
+        item(R.string.gm_restart) { showPowerMenu() },
+        item(R.string.gm_shut_down) { showPowerMenu() },
+        separator(),
+        item(R.string.menu_lock) { lockScreen() },
+        separator(),
+        item(R.string.gm_mackdex_settings) { launchApp(null, packageName) },
         MenuEntry(getString(R.string.shell_layout_title), enabled = false)
     ) + listOf(
         ShellLayout.BAR_DOCK to R.string.layout_name_bar_dock,
@@ -3829,11 +3840,17 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         item(R.string.menu_screenshot) {
             // Wait for the menu to leave the screen so it is not in the picture.
             dockHandler.postDelayed({ takeScreenshot() }, 350)
-        },
-        separator(),
-        item(R.string.gm_restart_shut_down) { showPowerMenu() },
-        item(R.string.menu_lock) { lockScreen() }
+        }
     )
+
+    /** Force Quit: stops the app in front. Needs Shizuku; Home and MackDex are left alone. */
+    private fun forceQuitFrontApp() {
+        val target = frontAppPackage()
+        if (target == null || target == packageName) return
+        CoroutineScope(Dispatchers.Main).launch {
+            if (ShizukuManager.exec("am force-stop $target").exitCode != 0) needsShizukuToast()
+        }
+    }
 
     /**
      * Fills the top bar with the menus a desktop's menu bar has. Android apps do not hand

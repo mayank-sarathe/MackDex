@@ -66,5 +66,6 @@
     <color name="blue"> #1E88E5 </color>
     <color name="action">#DCE2FC</color>
 
+    <color name="top_bar_glass">#B814191E</color>
     <color name="top_bar_background">#FF14191E</color>
 </resources>

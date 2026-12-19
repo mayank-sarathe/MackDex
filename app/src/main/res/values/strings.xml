@@ -485,4 +485,9 @@
     <string name="spotlight_kind_file">File</string>
     <string name="spotlight_kind_recent">Recent</string>
     <string name="spotlight_grant_failed">Could not grant it. Allow it for MackDex in system settings.</string>
+    <string name="gm_app_store">App Store…</string>
+    <string name="gm_force_quit">Force Quit</string>
+    <string name="gm_sleep">Sleep</string>
+    <string name="gm_restart">Restart…</string>
+    <string name="gm_shut_down">Shut Down…</string>
 </resources>

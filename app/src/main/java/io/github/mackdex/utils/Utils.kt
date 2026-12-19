@@ -31,6 +31,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 
 object Utils {
+
     var shouldPlayChargeComplete = false
     var startupTime: Long = 0
 
