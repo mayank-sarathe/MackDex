@@ -558,4 +558,12 @@
     <string name="choose_layout_title">Choose your desktop</string>
     <string name="choose_layout_message">Pick the style you like. You can change it later in MackDex settings under Appearance.</string>
     <string name="ask_gemini">Ask Gemini</string>
+    <string name="clipboard_title">Clipboard</string>
+    <string name="clipboard_clear">Clear all</string>
+    <string name="clipboard_empty">Nothing copied yet. Text you copy shows up here.</string>
+    <string name="clipboard_copied">Copied. Tap a text field and paste.</string>
+    <string name="emoji_none_yet">Emoji you use will show up here.</string>
+    <string name="snip_hint">Drag to select an area</string>
+    <string name="snip_saved">Saved to Pictures/MackDex</string>
+    <string name="snip_failed">Could not take the screenshot</string>
 </resources>

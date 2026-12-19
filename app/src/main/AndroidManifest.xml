@@ -78,6 +78,13 @@
             </intent-filter>
         </activity>
         <activity android:name=".activities.DebugActivity" />
+        <activity
+            android:name=".activities.ClipboardReadActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <service
             android:name=".services.DockService"

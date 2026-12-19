@@ -5,6 +5,7 @@
 	android:accessibilityFeedbackType="feedbackAllMask"
 	android:canRetrieveWindowContent="true"
     android:canRequestFilterKeyEvents="true"
+    android:canTakeScreenshot="true"
 	android:accessibilityFlags="flagRequestFilterKeyEvents|flagRetrieveInteractiveWindows"
     />
 

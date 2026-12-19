@@ -78,6 +78,7 @@ import android.widget.SeekBar
 import android.widget.SeekBar.OnSeekBarChangeListener
 import android.widget.TextClock
 import android.widget.TextView
+import android.os.Bundle
 import android.widget.Toast
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
@@ -847,6 +848,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         serviceStopped = false
         super.onServiceConnected()
         Utils.startupTime = System.currentTimeMillis()
+        Handler(Looper.getMainLooper()).post { if (!serviceStopped) { clipboardStarted = true; clipboardHistory.start() } }
         systemApp = AppUtils.isSystemApp(this, packageName)
         maxApps = sharedPreferences.getString("max_running_apps", "10")!!.toInt()
         maxAppsLandscape = sharedPreferences.getString("max_running_apps_landscape", "10")!!.toInt()
@@ -1257,6 +1259,79 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private val taskView by lazy { io.github.mackdex.desktop.TaskView(context, windowManager, taskHost) }
+    private var clipboardStarted = false
+    private val clipboardHistory by lazy {
+        io.github.mackdex.desktop.ClipboardHistory(context, windowManager, { shellLayout }) { pasteIntoFocus(it) }
+    }
+    private val emojiPicker by lazy {
+        io.github.mackdex.desktop.EmojiPicker(context, windowManager, { shellLayout }) { insertIntoFocus(it) }
+    }
+    private val screenSnip by lazy {
+        io.github.mackdex.desktop.ScreenSnip(this, windowManager) { io.github.mackdex.desktop.WinStyle(shellLayout).accent }
+    }
+
+    private fun hideFlyouts() {
+        if (clipboardHistory.isShowing) clipboardHistory.hide()
+        if (emojiPicker.isShowing) emojiPicker.hide()
+    }
+
+    private fun flyoutBottom() = if (shellLayout.hasTopBar) 0 else dockHeight
+    private fun flyoutTop() = if (shellLayout.hasTopBar) topBarHeight else 0
+
+    private fun toggleClipboard() {
+        val wasShowing = clipboardHistory.isShowing
+        hideFlyouts(); controlPanel?.hide(); notificationCenter?.hide(); if (spotlight.isShowing) spotlight.hide()
+        if (appMenuVisible) hideAppMenu()
+        val b = screenBounds()
+        if (!wasShowing) clipboardHistory.show(flyoutBottom(), flyoutTop(), b.width(), b.height())
+    }
+
+    private fun toggleEmoji() {
+        val wasShowing = emojiPicker.isShowing
+        hideFlyouts(); controlPanel?.hide(); notificationCenter?.hide(); if (spotlight.isShowing) spotlight.hide()
+        if (appMenuVisible) hideAppMenu()
+        val b = screenBounds()
+        if (!wasShowing) emojiPicker.show(flyoutBottom(), flyoutTop(), b.width(), b.height())
+    }
+
+    private fun startSnip() {
+        hideFlyouts(); controlPanel?.hide(); notificationCenter?.hide()
+        if (appMenuVisible) hideAppMenu()
+        dockHandler.postDelayed({ screenSnip.start() }, 250)
+    }
+
+    private fun focusedField() = rootInActiveWindow?.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT)
+
+    private fun pasteIntoFocus(text: String) {
+        clipboardHistory.setClip(text)
+        val node = focusedField()
+        if (node?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_PASTE) != true)
+            Toast.makeText(context, R.string.clipboard_copied, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun insertIntoFocus(text: String) {
+        val node = focusedField()
+        if (node == null) {
+            clipboardHistory.setClip(text)
+            Toast.makeText(context, R.string.clipboard_copied, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val current = node.text?.toString().orEmpty()
+        val shown = if (node.isShowingHintText) "" else current
+        val start = node.textSelectionStart.coerceIn(0, shown.length)
+        val end = node.textSelectionEnd.coerceIn(start, shown.length)
+        val args = Bundle().apply {
+            putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                shown.substring(0, start) + text + shown.substring(end))
+        }
+        node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        val caret = Bundle().apply {
+            putInt(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start + text.length)
+            putInt(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, start + text.length)
+        }
+        node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_SELECTION, caret)
+    }
+
     private val appSwitcher by lazy { io.github.mackdex.desktop.AppSwitcher(context, windowManager, taskHost) }
 
     private fun showAppSwitcher(backwards: Boolean = false) {
@@ -1346,6 +1421,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             event.isShiftPressed && key == KeyEvent.KEYCODE_ESCAPE -> toggleMissionControl()
             key == KeyEvent.KEYCODE_F5 && !event.isCtrlPressed -> toggleMissionControl()
             event.isCtrlPressed && event.isShiftPressed && key == KeyEvent.KEYCODE_L -> lockScreen()
+            event.isCtrlPressed && event.isShiftPressed && key == KeyEvent.KEYCODE_F5 -> startSnip()
+            event.isMetaPressed && key == KeyEvent.KEYCODE_V -> toggleClipboard()
+            event.isMetaPressed && key == KeyEvent.KEYCODE_PERIOD -> toggleEmoji()
             else -> return false
         }
         return true
@@ -1371,12 +1449,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (event.repeatCount != 0) return false
         if (event.isAltPressed && key == KeyEvent.KEYCODE_F4) { closeFrontApp(); return true }
         if (!event.isMetaPressed || event.isCtrlPressed) return false
+        if (event.isShiftPressed && key != KeyEvent.KEYCODE_S) return false
         when (key) {
             KeyEvent.KEYCODE_D -> performGlobalAction(GLOBAL_ACTION_HOME)
             KeyEvent.KEYCODE_E -> openFiles()
             KeyEvent.KEYCODE_L -> lockScreen()
             KeyEvent.KEYCODE_TAB -> toggleMissionControl()
-            KeyEvent.KEYCODE_S -> toggleAppMenu()
+            KeyEvent.KEYCODE_S -> if (event.isShiftPressed) startSnip() else toggleAppMenu()
+            KeyEvent.KEYCODE_V -> toggleClipboard()
+            KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_SEMICOLON -> toggleEmoji()
             KeyEvent.KEYCODE_I -> launchApp(null, packageName)
             KeyEvent.KEYCODE_A -> {
                 if (shellLayout == ShellLayout.SHELF) launchAssistant() else {
@@ -1443,13 +1524,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             KeyEvent.KEYCODE_DPAD_RIGHT -> { tileFrontApp("tiled-right"); return true }
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_F -> { tileFrontApp("maximized"); return true }
         }
+        if (event.isCtrlPressed && key == KeyEvent.KEYCODE_SPACE) { toggleEmoji(); return true }
         if (event.isCtrlPressed || event.isAltPressed) return false
         when (key) {
             KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_M -> minimizeFrontApp()
             KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_W -> closeFrontApp()
             KeyEvent.KEYCODE_COMMA -> launchApp(null, packageName)
-            KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4 ->
-                if (event.isShiftPressed) takeScreenshot() else return false
+            KeyEvent.KEYCODE_3 -> if (event.isShiftPressed) takeScreenshot() else return false
+            KeyEvent.KEYCODE_4 -> if (event.isShiftPressed) startSnip() else return false
+            KeyEvent.KEYCODE_V -> if (event.isShiftPressed) toggleClipboard() else return false
             else -> return false
         }
         return true
@@ -3545,6 +3628,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // Switching desktop mode off restores the navigation mode right as the service stops:
         // a rebuild queued by that change would add windows with a token that is already gone.
         serviceStopped = true
+        if (clipboardStarted) clipboardHistory.stop()
         navModeObserver?.let { contentResolver.unregisterContentObserver(it) }
         navModeObserver = null
         dockHandler.removeCallbacksAndMessages(null)
@@ -3747,6 +3831,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             notificationBtn.setOnClickListener { dateTv.performClick() }
             val panel = ControlPanel(context, windowManager, object : ControlPanel.Actions {
                 override fun takeScreenshot() = this@DockService.takeScreenshot()
+                override fun snip() = this@DockService.startSnip()
+                override fun clipboard() = this@DockService.toggleClipboard()
+                override fun emoji() = this@DockService.toggleEmoji()
                 override fun lockScreen() = this@DockService.lockScreen()
                 override fun showPowerMenu() = this@DockService.showPowerMenu()
                 override fun openShellSettings() = launchApp(null, packageName)

@@ -43,6 +43,9 @@ class ControlPanel(
 ) {
     interface Actions {
         fun takeScreenshot()
+        fun snip()
+        fun clipboard()
+        fun emoji()
         fun lockScreen()
         fun showPowerMenu()
         fun openShellSettings()
@@ -149,6 +152,12 @@ class ControlPanel(
             hide()
             view.postDelayed({ actions.takeScreenshot() }, SCREENSHOT_DELAY_MS)
         }
+        view.findViewById<View>(R.id.panel_snip).setOnClickListener {
+            hide()
+            view.postDelayed({ actions.snip() }, SCREENSHOT_DELAY_MS)
+        }
+        view.findViewById<View>(R.id.panel_clipboard).setOnClickListener { hide(); actions.clipboard() }
+        view.findViewById<View>(R.id.panel_emoji).setOnClickListener { hide(); actions.emoji() }
         view.findViewById<View>(R.id.panel_settings).setOnClickListener {
             hide()
             actions.openShellSettings()
@@ -376,7 +385,7 @@ class ControlPanel(
             if (child is LinearLayout && child.id != R.id.panel_cards) child.setBackgroundResource(style.card)
         }
         view.findViewById<View>(R.id.panel_battery).setBackgroundResource(style.card)
-        listOf(R.id.panel_screenshot, R.id.panel_settings, R.id.panel_lock, R.id.panel_power).forEach {
+        listOf(R.id.panel_clipboard, R.id.panel_emoji, R.id.panel_snip, R.id.panel_screenshot, R.id.panel_settings, R.id.panel_lock, R.id.panel_power).forEach {
             view.findViewById<View>(it).setBackgroundResource(style.card)
         }
     }
