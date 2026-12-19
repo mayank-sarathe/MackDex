@@ -39,11 +39,12 @@ object Engine {
         Thread {
             try {
                 var attempt = 0
-                while (!ensureStarted(context)) {
-                    // Only keep trying on a device that has worked before; otherwise pairing is still to be done.
+                while (true) {
+                    val ok = ensureStarted(context)
+                    // Only keep watching on a device that has worked before; otherwise pairing is still to be done.
                     if (prefs()?.getBoolean("everWorked", false) != true) break
-                    attempt++
-                    Thread.sleep(if (attempt < 20) 15_000L else 120_000L)
+                    if (ok) { attempt = 0; Thread.sleep(30_000) }
+                    else { attempt++; Thread.sleep(if (attempt < 20) 15_000L else 120_000L) }
                 }
             } finally { retrying = false }
         }.start()
@@ -57,6 +58,16 @@ object Engine {
         Thread {
             try { Thread.sleep(1_000); ensureStarted(ctx) } finally { restarting = false }
         }.start()
+    }
+
+    @Volatile private var lastLoss = 0L
+    /** Notes a failed call (one log line per outage, not one per call) and brings the helper back. */
+    private fun lostHelper(what: String, e: Exception) {
+        val now = System.currentTimeMillis()
+        if (now - lastLoss > 30_000) Log.w(TAG, "Helper call failed ($what): ${e.javaClass.simpleName} ${e.message}; restarting it")
+        lastLoss = now
+        lastPing = 0
+        if (appContext != null) scheduleRestart()
     }
 
     /** True when the helper answers. Cached for a couple of seconds. */
@@ -97,7 +108,23 @@ object Engine {
     @Synchronized fun ensureStarted(context: Context): Boolean {
         appContext = context.applicationContext
         if (isRunning()) return true
-        if (!AdbShell.connectNow(context)) return false
+        if (!AdbShell.connectNow(context)) {
+            // Wireless debugging is switched off again by every restart. With the secure-settings permission
+            // MackDex can switch it back on itself; the pairing stays valid.
+            val cr = context.contentResolver
+            if (context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+            // Writing the value again (off, then on) also wakes it when the system missed the first write, as can happen early after boot.
+            val wifi = context.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+            if (!wifi.isWifiEnabled) return false
+            Log.i(TAG, "Switching Wireless debugging on")
+            if (android.provider.Settings.Global.getInt(cr, "adb_wifi_enabled", 0) == 1) {
+                android.provider.Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+                Thread.sleep(1_000)
+            }
+            android.provider.Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+            Thread.sleep(4_000)
+            if (!AdbShell.connectNow(context)) return false
+        }
         // Wireless debugging disappears when Wi-Fi is switched off or changes network, taking the helper's
         // starter with it. Move the daemon to plain TCP once, before starting the helper (which a restart would end).
         if (AdbShell.viaWirelessDebugging) {
@@ -159,7 +186,7 @@ object Engine {
             }
             result
         }
-    } } catch (e: Exception) { Log.w(TAG, "tasks failed", e); null }
+    } } catch (e: Exception) { lostHelper("tasks", e); null }
 
     private fun set(target: Any, field: String, value: Any?) {
         try { target.javaClass.getField(field).set(target, value) } catch (e: Throwable) { Log.w(TAG, "cannot set $field", e) }
@@ -179,7 +206,7 @@ object Engine {
             val out = DataOutputStream(s.outputStream); out.writeInt(EngineMain.OP_BLUETOOTH); out.writeBoolean(enable); out.flush()
             DataInputStream(s.inputStream).readInt() == 1
         }
-    } } catch (e: Exception) { Log.w(TAG, "bluetooth failed", e); false }
+    } } catch (e: Exception) { lostHelper("bluetooth", e); false }
 
     /** A JPEG of the task's last picture, or null. */
     fun snapshot(taskId: Int): ByteArray? = try { loopback {
@@ -188,7 +215,7 @@ object Engine {
             val n = DataInputStream(s.inputStream).let { i -> val len = i.readInt(); if (len > 0) ByteArray(len).also { b -> i.readFully(b) } else null }
             n
         }
-    } } catch (e: Exception) { Log.w(TAG, "snapshot failed", e); null }
+    } } catch (e: Exception) { lostHelper("snapshot", e); null }
 
     /** A binder for [service] that sends every call through the helper, which makes it as the shell user. */
     fun binderFor(service: String): IBinder = RemoteBinder(service)

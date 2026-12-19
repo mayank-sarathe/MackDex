@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Shizuku removed.** MackDex no longer uses or needs Shizuku: its own built-in adb connection and helper do everything. After a restart it switches Wireless debugging back on, reconnects and restarts the helper by itself (no new pairing), and a watchdog restarts the helper within 30 seconds if it ever stops. Verified on the Redmi Pad Pro after two full reboots with the Shizuku app uninstalled.
+
 - The helper now survives Wi-Fi changes: once connected, MackDex moves the debug daemon from Wireless debugging to plain TCP (until the next restart), restarts the helper by itself if it stops, and keeps retrying in the background after a reboot.
 - Bluetooth switching and window lists go through dedicated helper calls (the framework objects carry binders that cannot be copied across processes).
 - Fixed: dock menu Snap > Left and Snap > Right moved the icon instead of snapping the window (inherited from Smart Dock).

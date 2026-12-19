@@ -70,8 +70,6 @@ dependencies {
     implementation 'com.google.android.material:material:1.12.0'
     implementation 'androidx.preference:preference-ktx:1.2.1'
     implementation 'com.github.ChickenHook:RestrictionBypass:2.2'
-    implementation 'dev.rikka.shizuku:api:13.1.5'
-    implementation 'dev.rikka.shizuku:provider:13.1.5'
     implementation 'io.github.vvb2060.ndk:boringssl:20250114'
     implementation 'org.lsposed.libcxx:libcxx:27.0.12077973'
     implementation 'org.conscrypt:conscrypt-android:2.5.3'

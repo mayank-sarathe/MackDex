@@ -7,8 +7,6 @@ import android.net.wifi.WifiInfo
 import android.os.IBinder
 import android.util.Log
 import io.github.mackdex.utils.Utils
-import rikka.shizuku.ShizukuBinderWrapper
-import rikka.shizuku.SystemServiceHelper
 import java.lang.reflect.Method
 
 class WifiManagerWrapper {
@@ -34,8 +32,8 @@ class WifiManagerWrapper {
         synchronized(this) {
             if (wifiManager != null)
                 return
-            binder = if (io.github.mackdex.engine.Engine.isRunning()) io.github.mackdex.engine.Engine.binderFor("wifi")
-            else ShizukuBinderWrapper(SystemServiceHelper.getSystemService("wifi"))
+            check(io.github.mackdex.engine.Engine.isRunning()) { "helper not running" }
+            binder = io.github.mackdex.engine.Engine.binderFor("wifi")
             binder?.linkToDeath(deathRecipient, 0)
             wifiManager = IWifiManager.Stub.asInterface(binder)
             getScanResultsMethod = wifiManager!!.javaClass.getDeclaredMethod(

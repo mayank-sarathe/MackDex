@@ -14,21 +14,17 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import rikka.shizuku.Shizuku
-import rikka.shizuku.ShizukuRemoteProcess
 import java.lang.reflect.Method
 
 /**
- * Runs shell commands through Shizuku and performs the one-shot permission setup.
+ * Runs shell commands through MackDex's own adb connection and performs the one-shot permission setup.
  *
  * reports its exit code and stderr instead of failing silently, the grant list is cut
  * down to what MackDex uses, and the notification listener is added with
  * `cmd notification allow_listener` so other apps' listeners are left in place.
  */
 object ShizukuManager {
-    const val REQUEST_CODE = 0x5317
-    private const val TAG = "MackDex/Shizuku"
-    private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+    private const val TAG = "MackDex/Setup"
     private const val COMMAND_TIMEOUT_MS = 8_000L
 
     data class CommandResult(
@@ -53,41 +49,8 @@ object ShizukuManager {
     /** True when MackDex's own adb connection works, so no other app is needed. */
     val builtInAvailable: Boolean get() = try { AdbShell.isAvailable() } catch (_: Exception) { false }
 
-    val isRunning: Boolean
-        get() = builtInAvailable || try {
-            Shizuku.pingBinder()
-        } catch (e: Exception) {
-            Log.w(TAG, "pingBinder failed", e)
-            false
-        }
-
-    val hasPermission: Boolean
-        get() = builtInAvailable || try {
-            Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-        } catch (e: Exception) {
-            Log.w(TAG, "checkSelfPermission failed", e)
-            false
-        }
-
-    fun isInstalled(context: Context): Boolean = try {
-        context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0)
-        true
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
-    }
-
-    /** Opens the Shizuku app so the user can start it. Returns false if it could not be opened. */
-    fun openShizukuApp(context: Context): Boolean {
-        val intent = context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE)
-            ?: return false
-        return try {
-            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not open Shizuku", e)
-            false
-        }
-    }
+    val isRunning: Boolean get() = builtInAvailable
+    val hasPermission: Boolean get() = builtInAvailable
 
     /** The commands run by [grantAll], in order. Accessibility is left for the user to enable. */
     fun grantCommands(pkg: String): List<String> = buildList {
@@ -131,7 +94,7 @@ object ShizukuManager {
     fun isFreeformEnabled(context: Context): Boolean =
         Settings.Global.getInt(context.contentResolver, "enable_freeform_support", 0) == 1
 
-    /** Runs one shell command as the Shizuku user (shell or root). Never throws. */
+    /** Runs one shell command as the shell user. Never throws. */
     suspend fun exec(command: String, timeoutMs: Long = COMMAND_TIMEOUT_MS): CommandResult {
         if (builtInAvailable) return withContext(Dispatchers.IO) {
             try {
@@ -142,43 +105,6 @@ object ShizukuManager {
                 CommandResult(command, -1, "", "", "${e.javaClass.simpleName}: ${e.message}")
             }
         }
-        if (!hasPermission)
-            return CommandResult(command, -1, "", "", "Shizuku permission not granted")
-        return withContext(Dispatchers.IO) {
-            var process: ShizukuRemoteProcess? = null
-            try {
-                process = newProcess(command)
-                val p = process
-                withTimeout(timeoutMs) {
-                    coroutineScope {
-                        val out = async { runInterruptible { p.inputStream.bufferedReader().readText() } }
-                        val err = async { runInterruptible { p.errorStream.bufferedReader().readText() } }
-                        val code = runInterruptible { p.waitFor() }
-                        CommandResult(command, code, out.await().trim(), err.await().trim())
-                    }
-                }
-            } catch (_: TimeoutCancellationException) {
-                CommandResult(command, -1, "", "", "timed out after ${timeoutMs / 1000}s")
-            } catch (e: Exception) {
-                Log.w(TAG, "Command failed to run: $command", e)
-                CommandResult(command, -1, "", "", "${e.javaClass.simpleName}: ${e.message}")
-            } finally {
-                try {
-                    process?.destroy()
-                } catch (e: Exception) {
-                    Log.w(TAG, "Could not destroy process for: $command", e)
-                }
-            }
-        }
-    }
-
-    private var newProcessMethod: Method? = null
-
-    // Shizuku.newProcess is private in API 13; UserService is the long-term replacement.
-    private fun newProcess(command: String): ShizukuRemoteProcess {
-        val method = newProcessMethod ?: Shizuku::class.java.getDeclaredMethod(
-            "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java
-        ).also { it.isAccessible = true; newProcessMethod = it }
-        return method.invoke(null, arrayOf("sh", "-c", command), null, null) as ShizukuRemoteProcess
+        return CommandResult(command, -1, "", "", "No shell access yet: pair MackDex with Wireless debugging first")
     }
 }

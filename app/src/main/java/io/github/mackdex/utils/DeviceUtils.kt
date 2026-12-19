@@ -29,7 +29,6 @@ import androidx.core.net.toUri
 import androidx.preference.PreferenceManager
 import io.github.mackdex.services.DockService
 import io.github.mackdex.utils.DeviceUtils
-import rikka.shizuku.Shizuku
 import java.io.BufferedReader
 import java.io.DataOutputStream
 import java.io.File
@@ -355,8 +354,7 @@ object DeviceUtils {
         checkAppOpsPermission(context, AppOpsManager.OPSTR_WRITE_SETTINGS)
 
     fun hasShizukuPermission() =
-        io.github.mackdex.engine.Engine.isRunning() ||
-                (Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED)
+        io.github.mackdex.engine.Engine.isRunning()
 
     //Service control
     fun enableService(context: Context) {

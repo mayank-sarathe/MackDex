@@ -151,7 +151,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import rikka.shizuku.Shizuku
 import java.io.UnsupportedEncodingException
 import java.net.URLEncoder
 
@@ -816,14 +815,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (sharedPreferences.getString("icon_pack", "")!!.isNotEmpty()) {
             iconPackUtils = IconPackUtils(this)
         }
-        //Shizuku stuff
+        // Window, Wi-Fi and Bluetooth control go through MackDex's own helper
         initWrappers()
-        Shizuku.addBinderReceivedListener {
-            initWrappers()
-        }
-        Shizuku.addBinderDeadListener {
-            destroyWrappers()
-        }
         // MackDex's own helper: start it in the background when the built-in adb connection is available.
         io.github.mackdex.engine.Engine.addReadyListener { dockHandler.post { initWrappers() } }
         io.github.mackdex.engine.Engine.startWithRetry(applicationContext)

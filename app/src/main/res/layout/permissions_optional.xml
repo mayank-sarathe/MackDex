@@ -108,7 +108,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="5dp"
             android:layout_weight="1.0"
-            android:text="Shizuku"
+            android:text="Advanced access"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
         <Button

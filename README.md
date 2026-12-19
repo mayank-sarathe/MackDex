@@ -25,14 +25,14 @@ A desktop shell for Android tablets and phones. Use a keyboard and mouse (or tou
 
 - Android 11 or newer
 - Accessibility and notification access
-- Recommended: [Shizuku](https://shizuku.rikka.app) for system toggles and freeform windows. Root is optional.
+- Recommended: pair MackDex once with Wireless debugging (built in; no other app, no computer) for window control, Wi-Fi and Bluetooth switches and freeform windows.
 
 ## Setup
 
 1. Install the APK and open MackDex.
 2. Grant the two required permissions it asks for: display over other apps, and the MackDex accessibility service.
-3. Recommended: install [Shizuku](https://shizuku.rikka.app), start it, then tap the Shizuku button in MackDex's permissions dialog. This grants the remaining permissions in one step and tells you if any failed.
-4. Without Shizuku, grant them from a computer instead:
+3. Recommended: turn on Developer options and Wireless debugging, then tap the advanced access button in MackDex's permissions dialog and follow the steps. MackDex pairs itself, grants its remaining permissions, and starts its own helper.
+4. Without pairing, grant the basics from a computer instead:
 
    ```
    adb shell pm grant io.github.mackdex android.permission.WRITE_SECURE_SETTINGS
@@ -41,7 +41,7 @@ A desktop shell for Android tablets and phones. Use a keyboard and mouse (or tou
 
 5. Add the "MackDex desktop" tile to Quick Settings to switch between desktop and tablet mode.
 
-Shizuku has to be started again after every restart of the device. With the device on USB, `scripts/start-shizuku.sh` does it.
+After a restart MackDex switches Wireless debugging back on and restarts its helper by itself; no new pairing is needed.
 
 ## Build
 

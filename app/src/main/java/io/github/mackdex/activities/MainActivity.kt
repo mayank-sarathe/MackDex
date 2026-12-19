@@ -32,7 +32,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import rikka.shizuku.Shizuku
 import kotlin.reflect.KFunction0
 
 
@@ -52,12 +51,6 @@ class MainActivity : AppCompatActivity() {
     private var settingsOverlaysAllowed = false
     private var hasShizukuPermission = false
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val shizukuPermissionListener =
-        Shizuku.OnRequestPermissionResultListener { requestCode, result ->
-            if (requestCode != ShizukuManager.REQUEST_CODE) return@OnRequestPermissionResultListener
-            if (result == android.content.pm.PackageManager.PERMISSION_GRANTED) runShizukuSetup()
-            else Toast.makeText(this, R.string.shizuku_permission_denied, Toast.LENGTH_LONG).show()
-        }
     override fun onCreate(savedInstanceState: Bundle?) {
         // MackDex's own screens are dark only, and take the look of the active desktop layout.
         delegate.localNightMode = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
@@ -80,9 +73,6 @@ class MainActivity : AppCompatActivity() {
         if (sharedPreferences.getInt("dock_layout", -1) == -1)
             DockLayoutDialog(this)
 
-
-
-        Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
     }
 
     private val layoutListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -91,7 +81,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         sharedPreferences.unregisterOnSharedPreferenceChangeListener(layoutListener)
-        Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
         uiScope.cancel()
         super.onDestroy()
     }
@@ -202,7 +191,6 @@ class MainActivity : AppCompatActivity() {
     private fun requestShizukuPermission() {
         when {
             ShizukuManager.hasPermission -> runShizukuSetup()
-            ShizukuManager.isRunning -> Shizuku.requestPermission(ShizukuManager.REQUEST_CODE)
             else -> startActivity(Intent(this, PairingActivity::class.java))
         }
     }

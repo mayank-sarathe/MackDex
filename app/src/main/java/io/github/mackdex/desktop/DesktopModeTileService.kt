@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import rikka.shizuku.Shizuku
 
 /** Quick Settings tile: on = MackDex desktop, off = the device's own launcher. */
 class DesktopModeTileService : TileService() {
@@ -42,17 +41,8 @@ class DesktopModeTileService : TileService() {
         super.onDestroy()
     }
 
-    /** Shizuku running but not yet allowed: show its prompt. Otherwise say what is missing. */
+    /** Says what is missing: MackDex has not been paired yet. */
     private fun askForShizuku() {
-        if (ShizukuManager.isRunning) {
-            try {
-                Shizuku.requestPermission(ShizukuManager.REQUEST_CODE)
-                toast(getString(R.string.desktop_mode_allow_shizuku))
-                return
-            } catch (e: Exception) {
-                Log.w("MackDex/DesktopMode", "Could not show the Shizuku prompt", e)
-            }
-        }
         toast(getString(R.string.desktop_mode_needs_shizuku))
     }
 
