@@ -58,18 +58,74 @@ class DockMagnifier(
         return Rect(spot[0], spot[1], spot[0] + view.width, spot[1] + view.height)
     }
 
+    private var shown: List<ImageView> = emptyList()
+    private var rects: List<Rect> = emptyList()
+    private var copies: List<ImageView> = emptyList()
+    private var current: FloatArray = FloatArray(0)
+    private var target: FloatArray = FloatArray(0)
+    private var closing = false
+    private var ticking = false
+
+    private val frame = object : android.view.Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            ticking = false
+            var moving = false
+            for (i in current.indices) {
+                val delta = target[i] - current[i]
+                if (kotlin.math.abs(delta) > 0.004f) {
+                    current[i] += delta * 0.32f
+                    moving = true
+                } else current[i] = target[i]
+            }
+            place()
+            if (moving) schedule()
+            else if (closing) finish()
+        }
+    }
+
+    private fun schedule() {
+        if (ticking) return
+        ticking = true
+        android.view.Choreographer.getInstance().postFrameCallback(frame)
+    }
+
     /** Swells [icons] around [pointerX]; the row stays centred where it was. */
     fun hover(pointerX: Int, icons: List<ImageView>) {
-        val shown = icons.filter { it.isShown && it.drawable != null && it.width > 0 }.sortedBy { screenRect(it).left }
-        if (shown.isEmpty()) return clear()
+        val now = icons.filter { it.isShown && it.drawable != null && it.width > 0 }
+            .sortedBy { screenRect(it).left }
+        if (now.isEmpty()) return clear()
+        closing = false
         val layer = ensureOverlay()
-        val rects = shown.map { screenRect(it) }
-        val sigma = dp(46).toFloat()
-        val peak = 0.62f
-        val scales = rects.map { r ->
-            val d = (pointerX - r.centerX()).toFloat()
-            1f + peak * exp(-(d * d) / (2 * sigma * sigma))
+        if (now != shown || copies.isEmpty()) {
+            hidden.forEach { it.alpha = 1f }
+            hidden.clear()
+            layer.removeAllViews()
+            shown = now
+            rects = now.map { screenRect(it) }
+            current = FloatArray(now.size) { 1f }
+            copies = now.map { icon ->
+                ImageView(context).apply {
+                    setImageDrawable(icon.drawable.constantState?.newDrawable()?.mutate() ?: icon.drawable)
+                    scaleType = icon.scaleType
+                    setPadding(icon.paddingLeft, icon.paddingTop, icon.paddingRight, icon.paddingBottom)
+                }.also {
+                    layer.addView(it, FrameLayout.LayoutParams(1, 1))
+                    icon.alpha = 0f
+                    hidden += icon
+                }
+            }
         }
+        val sigma = dp(46).toFloat()
+        target = FloatArray(shown.size) { i ->
+            val d = (pointerX - rects[i].centerX()).toFloat()
+            1f + 0.62f * exp(-(d * d) / (2 * sigma * sigma))
+        }
+        schedule()
+    }
+
+    /** Lays the copies out for the scales they have reached so far. */
+    private fun place() {
+        if (copies.isEmpty()) return
         // Each icon owns the space up to the next one, so growing pushes neighbours aside.
         val pitches = rects.indices.map { i ->
             if (i < rects.size - 1) rects[i + 1].left - rects[i].left
@@ -77,36 +133,39 @@ class DockMagnifier(
             else rects[i].width()
         }
         val gaps = rects.indices.map { i -> max(0, pitches[i] - rects[i].width()) }
-        val widths = rects.indices.map { i -> rects[i].width() * scales[i] + gaps[i] }
+        val widths = rects.indices.map { i -> rects[i].width() * current[i] + gaps[i] }
         val extra = widths.sum() - pitches.sum()
         var x = rects.first().left - extra / 2f
-
-        layer.removeAllViews()
-        hidden.forEach { it.alpha = 1f }
-        hidden.clear()
-        shown.forEachIndexed { i, icon ->
-            val size = rects[i].width() * scales[i]
-            val copy = ImageView(context).apply {
-                setImageDrawable(icon.drawable.constantState?.newDrawable()?.mutate() ?: icon.drawable)
-                scaleType = icon.scaleType
-                setPadding(icon.paddingLeft, icon.paddingTop, icon.paddingRight, icon.paddingBottom)
-            }
-            val height = rects[i].height() * scales[i]
-            layer.addView(copy, FrameLayout.LayoutParams(size.toInt(), height.toInt()).apply {
+        copies.forEachIndexed { i, copy ->
+            val size = (rects[i].width() * current[i]).toInt()
+            val height = (rects[i].height() * current[i]).toInt()
+            copy.layoutParams = (copy.layoutParams as FrameLayout.LayoutParams).apply {
+                width = size; this.height = height
                 leftMargin = x.toInt()
                 // Grow upwards from the dock: the bottom edge stays put.
-                topMargin = (rects[i].bottom - height).toInt()
-            })
+                topMargin = rects[i].bottom - height
+            }
             x += widths[i]
-            icon.alpha = 0f
-            hidden += icon
         }
     }
 
-    /** Puts the real icons back and removes the overlay. */
-    fun clear() {
+    /** Lets the icons settle back to size, then puts the real ones back. */
+    fun clear(immediate: Boolean = false) {
+        if (overlay == null) return
+        if (immediate || copies.isEmpty()) return finish()
+        closing = true
+        target = FloatArray(current.size) { 1f }
+        schedule()
+    }
+
+    private fun finish() {
+        closing = false
+        android.view.Choreographer.getInstance().removeFrameCallback(frame)
+        ticking = false
         hidden.forEach { it.alpha = 1f }
         hidden.clear()
+        shown = emptyList(); rects = emptyList(); copies = emptyList()
+        current = FloatArray(0); target = FloatArray(0)
         val layer = overlay ?: return
         overlay = null
         try {
@@ -118,7 +177,7 @@ class DockMagnifier(
     /** The launch bounce: [icon] hops three times, as an app does in the dock while it opens. */
     fun bounce(icon: ImageView) {
         if (!icon.isShown || icon.drawable == null) return
-        clear()
+        finish()
         val layer = ensureOverlay()
         val rect = screenRect(icon)
         val copy = ImageView(context).apply {
@@ -138,7 +197,7 @@ class DockMagnifier(
         hop.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(animation: android.animation.Animator) {
                 icon.alpha = 1f
-                if (overlay === layer) clear()
+                if (overlay === layer) finish()
             }
         })
         hop.start()

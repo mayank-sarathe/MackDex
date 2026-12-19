@@ -24,7 +24,9 @@ class DockAppAdapter(
     /** Draw the icons as they are, without the round backing the dock gives them. */
     private val plainIcons: Boolean = false,
     /** How a running app is marked under its icon. */
-    private val indicator: Int = INDICATOR_BAR
+    private val indicator: Int = INDICATOR_BAR,
+    /** Lets a pinned icon be dragged along the dock; null where dragging is not offered. */
+    private val dragStarter: DragStarter? = null
 ) : RecyclerView.Adapter<DockAppAdapter.ViewHolder>() {
     private var iconBackground = 0
     private val iconPadding: Int
@@ -37,6 +39,11 @@ class DockAppAdapter(
         const val INDICATOR_LINE = 2
         private const val LINE_ACCENT = 0xFF4CC2FF.toInt()
         private const val LINE_IDLE = 0xFF858585.toInt()
+    }
+
+    interface DragStarter {
+        fun canDrag(position: Int): Boolean
+        fun startDrag(holder: RecyclerView.ViewHolder)
     }
 
     interface OnDockAppClickListener {
@@ -128,7 +135,35 @@ class DockAppAdapter(
             )
         }
         viewHolder.bind(app, listener)
+        if (dragStarter != null) {
+            val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop * 2
+            var downX = 0f
+            var started = false
+            viewHolder.itemView.setOnTouchListener { _, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { downX = event.rawX; started = false
+                    }
+                    android.view.MotionEvent.ACTION_MOVE ->
+                        if (!started && kotlin.math.abs(event.rawX - downX) > slop &&
+                            dragStarter.canDrag(viewHolder.adapterPosition)
+                        ) {
+                            started = true
+                            dragStarter.startDrag(viewHolder)
+                        }
+                }
+                false
+            }
+        }
     }
+
+    /** Swaps two entries on screen while an icon is dragged. */
+    fun move(from: Int, to: Int) {
+        if (from !in apps.indices || to !in apps.indices) return
+        apps.add(to, apps.removeAt(from))
+        notifyItemMoved(from, to)
+    }
+
+    fun packageNames(count: Int): List<String> = apps.take(count).map { it.packageName }
 
     override fun getItemCount(): Int {
         return apps.size

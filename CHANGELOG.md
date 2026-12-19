@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dock: magnification now eases in and out, and pinned apps can be dragged sideways to reorder them. The order is saved.
+
 - Dock: icons swell under a mouse pointer (switch under Appearance > Dock), and an app that is not running bounces three times as it opens.
 
 - Menu bar shows live download/upload speed and, with a SIM, mobile signal bars and network type (5G/4G). The bar is opaque again so the system status bar no longer shows through it.

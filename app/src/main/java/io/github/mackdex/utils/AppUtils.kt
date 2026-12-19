@@ -127,6 +127,16 @@ object AppUtils {
         }
     }
 
+    /** Rewrites the pinned list in the order of [packages]; lines not named keep their place after. */
+    fun reorderPinned(context: Context, type: String, packages: List<String>) {
+        val file = File(context.filesDir, type)
+        if (!file.exists()) return
+        val lines = file.readLines().filter { it.isNotBlank() }
+        val ordered = packages.mapNotNull { pkg -> lines.firstOrNull { it.split(" ")[0] == pkg } }
+        val rest = lines - ordered.toSet()
+        file.writeText((ordered + rest).joinToString("\n") + "\n")
+    }
+
     fun moveApp(context: Context, app: App, type: String, direction: Int) {
         val file = File(context.filesDir, type)
         val lines = file.readLines().toMutableList()

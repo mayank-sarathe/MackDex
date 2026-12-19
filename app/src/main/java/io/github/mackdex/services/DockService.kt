@@ -90,6 +90,7 @@ import androidx.core.widget.addTextChangedListener
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayout
 import io.github.mackdex.INotificationCallback
@@ -225,6 +226,49 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private var menuAnchor: View? = null
     private var dockLabel: TextView? = null
+    private var draggingDockIcon = false
+
+    private val dockDragHelper by lazy {
+        ItemTouchHelper(object : ItemTouchHelper.Callback() {
+            override fun isLongPressDragEnabled() = false
+            override fun isItemViewSwipeEnabled() = false
+            override fun getMovementFlags(rv: RecyclerView, vh: RecyclerView.ViewHolder) =
+                makeMovementFlags(
+                    if (vh.adapterPosition in 0 until pinnedApps.size)
+                        ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else 0, 0
+                )
+
+            override fun onMove(
+                rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder
+            ): Boolean {
+                if (target.adapterPosition !in 0 until pinnedApps.size) return false
+                (rv.adapter as? DockAppAdapter)?.move(vh.adapterPosition, target.adapterPosition)
+                return true
+            }
+
+            override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {}
+
+            override fun onSelectedChanged(vh: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(vh, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
+                    draggingDockIcon = true
+                    hideDockLabel()
+                    magnifier.clear(immediate = true)
+                }
+            }
+
+            override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
+                super.clearView(rv, vh)
+                if (!draggingDockIcon) return
+                draggingDockIcon = false
+                val order = (rv.adapter as? DockAppAdapter)?.packageNames(pinnedApps.size) ?: return
+                AppUtils.reorderPinned(context, AppUtils.DOCK_PINNED_LIST, order)
+                loadPinnedApps()
+                updateRunningTasks(true)
+            }
+        })
+    }
+
     private val magnifier by lazy {
         DockMagnifier(context, { dockWindowManager() }, { dockInReservedStrip }, { preferSecondaryDisplay })
     }
@@ -728,7 +772,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     override fun onDockAppClicked(app: DockApp, anchor: View) {
         if (minimizeIfInFront(app.packageName)) return
         if (barDockLayout && app.tasks.isEmpty()) {
-            magnifier.clear()
+            magnifier.clear(immediate = true)
             anchor.findViewById<ImageView>(R.id.icon_iv)?.let { magnifier.bounce(it) }
         }
         restoreMinimized(app.packageName)
@@ -1983,6 +2027,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun updateRunningTasks(recreateAdapter: Boolean = false) {
+        if (draggingDockIcon) return
         val now = System.currentTimeMillis()
         if (now - lastUpdate < 500 && !recreateAdapter)
             return
@@ -2044,6 +2089,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 indicator = when (shellLayout) {
                     ShellLayout.CENTERED, ShellLayout.CLASSIC -> DockAppAdapter.INDICATOR_LINE
                     else -> DockAppAdapter.INDICATOR_DOT
+                },
+                dragStarter = if (!barDockLayout) null else object : DockAppAdapter.DragStarter {
+                    override fun canDrag(position: Int) = position in 0 until pinnedApps.size
+                    override fun startDrag(holder: RecyclerView.ViewHolder) = dockDragHelper.startDrag(holder)
                 }
             )
     }
@@ -2733,8 +2782,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         dockHandle = LayoutInflater.from(context).inflate(R.layout.dock_handle, null) as Button
         appsBtn = dock!!.findViewById(R.id.apps_btn)
         tasksGv = dock!!.findViewById(R.id.apps_lv)
-        val layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+        // The macOS dock never scrolls; leaving scrolling on would steal an icon drag.
+        val keepStill = barDockLayout
+        val layoutManager = object : LinearLayoutManager(context, HORIZONTAL, false) {
+            override fun canScrollHorizontally() = !keepStill && super.canScrollHorizontally()
+        }
         tasksGv.layoutManager = layoutManager
+        if (barDockLayout) dockDragHelper.attachToRecyclerView(tasksGv)
         backBtn = dock!!.findViewById(R.id.back_btn)
         homeBtn = dock!!.findViewById(R.id.home_btn)
         recentBtn = dock!!.findViewById(R.id.recents_btn)
