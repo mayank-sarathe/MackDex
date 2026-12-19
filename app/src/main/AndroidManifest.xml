@@ -4,6 +4,8 @@
     tools:ignore="ProtectedPermissions,QueryAllPackagesPermission">
 
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Mobile signal and network type in the menu bar. -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Spotlight can search contacts and files; each is a switch in Appearance. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />

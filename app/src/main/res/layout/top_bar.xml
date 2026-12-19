@@ -225,6 +225,35 @@
             android:layout_marginEnd="6dp"
             android:src="@drawable/ic_bluetooth_off" />
 
+        <TextView
+            android:id="@+id/net_speed"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="2dp"
+            android:gravity="center_vertical|end"
+            android:lineSpacingMultiplier="0.85"
+            android:minWidth="46dp"
+            android:textColor="#D9FFFFFF"
+            android:textSize="9sp" />
+
+        <ImageView
+            android:id="@+id/sim_signal"
+            android:layout_width="18dp"
+            android:layout_height="14dp"
+            android:layout_marginStart="6dp"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/sim_type"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
+            android:textColor="@android:color/white"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <ImageView
             android:id="@+id/wifi_btn"
             android:layout_width="17dp"

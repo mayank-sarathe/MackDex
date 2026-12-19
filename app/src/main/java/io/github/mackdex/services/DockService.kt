@@ -2089,6 +2089,61 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
+    /** Live download/upload speed and mobile signal for the menu bar, refreshed every second. */
+    private fun startNetworkIndicators(bar: View) {
+        val speed = bar.findViewById<TextView>(R.id.net_speed)
+        val signal = bar.findViewById<ImageView>(R.id.sim_signal)
+        val type = bar.findViewById<TextView>(R.id.sim_type)
+        val drawable = io.github.mackdex.utils.SignalDrawable(0)
+        signal.setImageDrawable(drawable)
+        val telephony = getSystemService(TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+        var lastRx = android.net.TrafficStats.getTotalRxBytes()
+        var lastTx = android.net.TrafficStats.getTotalTxBytes()
+        var lastAt = SystemClock.elapsedRealtime()
+
+        fun format(bytesPerSecond: Double): String = when {
+            bytesPerSecond >= 1_000_000 -> String.format(java.util.Locale.US, "%.1f MB/s", bytesPerSecond / 1_000_000)
+            bytesPerSecond >= 1_000 -> String.format(java.util.Locale.US, "%.0f KB/s", bytesPerSecond / 1_000)
+            else -> String.format(java.util.Locale.US, "%.0f B/s", bytesPerSecond)
+        }
+
+        fun networkType(): String = try {
+            when (telephony?.dataNetworkType) {
+                android.telephony.TelephonyManager.NETWORK_TYPE_NR -> "5G"
+                android.telephony.TelephonyManager.NETWORK_TYPE_LTE -> "4G"
+                android.telephony.TelephonyManager.NETWORK_TYPE_UNKNOWN, null -> ""
+                android.telephony.TelephonyManager.NETWORK_TYPE_GPRS,
+                android.telephony.TelephonyManager.NETWORK_TYPE_EDGE -> "2G"
+                else -> "3G"
+            }
+        } catch (_: SecurityException) { "" }
+
+        val tick = object : Runnable {
+            override fun run() {
+                if (!bar.isAttachedToWindow) return
+                val now = SystemClock.elapsedRealtime()
+                val rx = android.net.TrafficStats.getTotalRxBytes()
+                val tx = android.net.TrafficStats.getTotalTxBytes()
+                val seconds = ((now - lastAt) / 1000.0).coerceAtLeast(0.2)
+                if (rx >= 0 && tx >= 0) speed.text = "↓ ${format((rx - lastRx) / seconds)}\n↑ ${format((tx - lastTx) / seconds)}"
+                lastRx = rx; lastTx = tx; lastAt = now
+
+                val hasSim = telephony?.simState == android.telephony.TelephonyManager.SIM_STATE_READY
+                signal.isVisible = hasSim
+                if (hasSim) {
+                    val level = try { telephony?.signalStrength?.level ?: 0 } catch (_: SecurityException) { 0 }
+                    drawable.bars = level.coerceIn(0, 4)
+                    drawable.invalidateSelf()
+                    val label = networkType()
+                    type.text = label
+                    type.isVisible = label.isNotEmpty()
+                } else type.isVisible = false
+                bar.postDelayed(this, 1000)
+            }
+        }
+        bar.post(tick)
+    }
+
     private fun updateQuickSettings() {
         if (barDockLayout) {
             // The top bar always shows the full tray; the dock's own tray is hidden.
@@ -2959,6 +3014,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             listOf(R.id.top_menu_btn, R.id.top_menus, R.id.date_btn, R.id.status_area)
                 .forEach { bar.findViewById<View>(it).isVisible = false }
         }
+        if (!titleOnly) startNetworkIndicators(bar)
         bar.isVisible = !titleOnly && !keyguardManager.isKeyguardLocked
         topBarWindowManager().addView(bar, params)
         watchLockState()

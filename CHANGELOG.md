@@ -2,8 +2,9 @@
 
 ## Unreleased
 
+- Menu bar shows live download/upload speed and, with a SIM, mobile signal bars and network type (5G/4G). The bar is opaque again so the system status bar no longer shows through it.
+
 - Logo menu follows macOS order: About, System Settings, App Store, Force Quit, Sleep, Restart, Shut Down, Lock Screen. Force Quit stops the front app (needs Shizuku).
-- The menu bar is now see-through.
 
 - Spotlight now searches contacts and files, and lists recent apps when the field is empty. Each is a switch under Appearance > Spotlight; turning one on grants its permission through Shizuku.
 - Meta+Space and Ctrl+Space now fire when Space goes down, so they work with any keyboard.
