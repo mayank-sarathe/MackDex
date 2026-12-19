@@ -1252,7 +1252,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (appMenuVisible) hideAppMenu()
         if (taskView.isShowing) taskView.hide()
         val bounds = screenBounds()
-        appSwitcher.show(bounds.width(), bounds.height(), backwards)
+        val look = when (shellLayout) {
+            ShellLayout.CENTERED -> io.github.mackdex.desktop.AppSwitcher.Style.WIN11
+            ShellLayout.CLASSIC -> io.github.mackdex.desktop.AppSwitcher.Style.WIN10
+            else -> io.github.mackdex.desktop.AppSwitcher.Style.MAC
+        }
+        appSwitcher.show(bounds.width(), bounds.height(), backwards, look)
     }
 
     /** Task View of the layout: Windows cards, Mac Mission Control, or HyperOS's overview on the Shelf. */
@@ -1306,6 +1311,20 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     /** Windows keys: Win+D/E/L/A/N/S/I/Tab, Win+arrows to snap, Alt+F4 to close. */
     private fun handleWindowsKeys(event: KeyEvent): Boolean {
         val key = event.keyCode
+        // Alt+Tab switcher: Tab cycles while Alt is held, letting go of Alt switches.
+        val down = event.action == KeyEvent.ACTION_DOWN
+        if (!down && (key == KeyEvent.KEYCODE_ALT_LEFT || key == KeyEvent.KEYCODE_ALT_RIGHT) && appSwitcher.isShowing) {
+            appSwitcher.commit(); return false
+        }
+        if (down && appSwitcher.isShowing) when (key) {
+            KeyEvent.KEYCODE_TAB -> { if (event.isShiftPressed) appSwitcher.previous() else appSwitcher.next(); return true }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { appSwitcher.next(); return true }
+            KeyEvent.KEYCODE_DPAD_LEFT -> { appSwitcher.previous(); return true }
+            KeyEvent.KEYCODE_ESCAPE -> { appSwitcher.hide(); return true }
+        }
+        if (down && key == KeyEvent.KEYCODE_TAB && event.isAltPressed && !event.isMetaPressed) {
+            showAppSwitcher(event.isShiftPressed); return true
+        }
         if (event.repeatCount != 0) return false
         if (event.isAltPressed && key == KeyEvent.KEYCODE_F4) { closeFrontApp(); return true }
         if (!event.isMetaPressed || event.isCtrlPressed) return false
@@ -3557,7 +3576,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         recentBtn.setOnClickListener { toggleMissionControl() }
         recentBtn.setOnLongClickListener {
-            performNavAction("enable_nav_recents")
+            if (shellLayout.isWindows) showAppSwitcher() else performNavAction("enable_nav_recents")
             true
         }
 
