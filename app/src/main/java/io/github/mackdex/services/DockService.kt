@@ -5037,11 +5037,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             return
         }
         if (shellLayout == ShellLayout.CENTERED) {
-            // Windows 11: nothing at rest, a small accent badge with the count while something waits.
-            notificationBtn.visibility = if (count > 0) View.VISIBLE else View.GONE
-            notificationBtn.setBackgroundResource(R.drawable.circle)
-            notificationBtn.backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF4CC2FF.toInt())
-            notificationBtn.text = count.toString()
+            // Windows 11: no counter in the tray; the notification panel lists what is waiting.
+            notificationBtn.visibility = View.GONE
             return
         }
         if (count > 0) {
