@@ -591,6 +591,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var topBarHeight = 0
     private var quickSettingsHiddenAt = 0L
     private var lockStateReceiver: BroadcastReceiver? = null
+    private var navModeObserver: ContentObserver? = null
+    @Volatile private var serviceStopped = false
 
     /** Bar + Dock: system items live in a top bar and the bottom dock holds apps only. */
     private val barDockLayout: Boolean
@@ -834,6 +836,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     override fun onServiceConnected() {
+        serviceStopped = false
         super.onServiceConnected()
         Utils.startupTime = System.currentTimeMillis()
         systemApp = AppUtils.isSystemApp(this, packageName)
@@ -3499,7 +3502,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     override fun onDestroy() {
-        //TODO: Unregister all receivers
+        // Switching desktop mode off restores the navigation mode right as the service stops:
+        // a rebuild queued by that change would add windows with a token that is already gone.
+        serviceStopped = true
+        navModeObserver?.let { contentResolver.unregisterContentObserver(it) }
+        navModeObserver = null
+        dockHandler.removeCallbacksAndMessages(null)
         sharedPreferences.unregisterOnSharedPreferenceChangeListener(this)
         lockStateReceiver?.let { unregisterReceiver(it) }
         if (::batteryReceiver.isInitialized)
@@ -3909,14 +3917,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun watchLockState() {
         if (lockStateReceiver != null) return
         // The dock's place depends on the navigation mode, so rebuild when that changes.
-        contentResolver.registerContentObserver(
-            Settings.Secure.getUriFor("navigation_mode"), false,
-            object : ContentObserver(Handler(Looper.getMainLooper())) {
-                override fun onChange(selfChange: Boolean) {
-                    dockHandler.postDelayed({ restartUI() }, WINDOW_ANIMATION_MS)
-                }
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                if (serviceStopped) return
+                dockHandler.postDelayed({ if (!serviceStopped) restartUI() }, WINDOW_ANIMATION_MS)
             }
-        )
+        }
+        navModeObserver = observer
+        contentResolver.registerContentObserver(Settings.Secure.getUriFor("navigation_mode"), false, observer)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 val unlocked = intent.action == Intent.ACTION_USER_PRESENT

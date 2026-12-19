@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed a crash dialog ("Something went wrong ... BadTokenException") when switching MackDex desktop off from the Quick Settings tile: the desktop rebuilt itself after the system restored the navigation mode, just as the service was stopping.
+
 - ChromeOS (Shelf): the launcher button is now the MackDex M instead of the plain circle.
 
 - ChromeOS (Shelf), second pass: shelf icons light up under the pointer; the maximise button's snap menu (long-press or hover) uses ChromeOS wording and shortcuts (Snap window left/right, Maximise, Float on top); the overview shows its windows centred on the screen like ChromeOS.
