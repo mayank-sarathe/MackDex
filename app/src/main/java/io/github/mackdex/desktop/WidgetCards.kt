@@ -229,7 +229,7 @@ class WidgetCards(private val context: Context, private val accent: Int) {
             context.contentResolver.query(uri, arrayOf(CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.END),
                 null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
                 val out = ArrayList<Event>()
-                while (c.moveToNext() && out.size < 4) {
+                while (c.moveToNext() && out.size < 3) {
                     if (c.getLong(3) < now) continue
                     out.add(Event(c.getString(0).orEmpty().ifBlank { context.getString(R.string.widget_untitled) }, c.getLong(1), c.getInt(2) == 1))
                 }
@@ -282,11 +282,12 @@ class WidgetCards(private val context: Context, private val accent: Int) {
                 Weather.State.Unavailable -> body.addView(text(context.getString(R.string.nc_weather_failed), 13f, 0xFFA0A0A0.toInt()))
                 is Weather.State.Ready -> {
                     heading.text = state.forecast.place.uppercase()
-                    val now = state.forecast.hours.firstOrNull()
+                    val now = state.forecast.current ?: state.forecast.hours.firstOrNull()
                     if (now != null) {
                         val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
                         top.addView(text("${now.temperature}°", 34f, Color.WHITE))
                         top.addView(ImageView(context).apply { setImageResource(now.icon); setColorFilter(Color.WHITE) }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginStart = dp(10) })
+                        top.addView(text(now.condition, 14f, 0xFFD0D0D0.toInt()), LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) })
                         body.addView(top)
                     }
                     val row = LinearLayout(context).apply { setPadding(0, dp(6), 0, 0) }

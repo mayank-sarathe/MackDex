@@ -748,10 +748,27 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 appsBtn.scaleType = ImageView.ScaleType.FIT_CENTER
             } else appsBtn.clearColorFilter()
         }
-        searchBtn.isVisible = layout == ShellLayout.CENTERED
-        searchBox.isVisible = layout == ShellLayout.CLASSIC
+        // Windows 11 shows a rounded search pill, Windows 10 a wide box; the shelf and macOS have neither.
+        searchBtn.isVisible = false
+        searchBox.isVisible = windows
+        (searchBox as TextView).apply {
+            val pill = layout == ShellLayout.CENTERED
+            setBackgroundResource(if (pill) R.drawable.search_pill_win11 else R.drawable.search_box_bg)
+            text = getString(if (pill) R.string.search else R.string.taskbar_search_hint)
+            layoutParams = layoutParams.apply { width = Utils.dpToPx(context, if (pill) 176 else 230); height = Utils.dpToPx(context, if (pill) 36 else 32) }
+            val icon = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_search)?.mutate()
+            icon?.setTint(0xFFFFFFFF.toInt())
+            val size = Utils.dpToPx(context, 16)
+            icon?.setBounds(0, 0, size, size)
+            setCompoundDrawablesRelative(if (pill) icon else null, null, null, null)
+            compoundDrawablePadding = Utils.dpToPx(context, 10)
+        }
         searchBtn.setOnClickListener { toggleAppMenu() }
         searchBox.setOnClickListener { toggleAppMenu() }
+        val weatherBtn = bar.findViewById<View>(R.id.dock_weather)
+        weatherBtn.isVisible = layout == ShellLayout.CENTERED
+        weatherBtn.setOnClickListener { toggleWidgetBoard() }
+        if (layout == ShellLayout.CENTERED) updateWeatherButton()
         showDesktop.isVisible = windows
         showDesktop.setOnClickListener { performGlobalAction(GLOBAL_ACTION_HOME) }
 
@@ -1273,6 +1290,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun hideFlyouts() {
+        if (widgetBoard.isShowing) widgetBoard.hide()
         if (clipboardHistory.isShowing) clipboardHistory.hide()
         if (emojiPicker.isShowing) emojiPicker.hide()
     }
@@ -1301,6 +1319,45 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         latch.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
         return result
     }
+
+    private val widgetBoard by lazy { io.github.mackdex.desktop.WidgetBoard(context, windowManager) { shellLayout } }
+
+    private fun toggleWidgetBoard() {
+        val wasShowing = widgetBoard.isShowing
+        hideFlyouts(); controlPanel?.hide(); notificationCenter?.hide(); if (spotlight.isShowing) spotlight.hide()
+        if (appMenuVisible) hideAppMenu()
+        if (!wasShowing) widgetBoard.show(dockHeight, screenBounds().height())
+    }
+
+    /** The weather at the left end of the Windows 11 taskbar; it falls back to a plain Widgets button. */
+    private fun updateWeatherButton() {
+        val bar = dock ?: return
+        if (shellLayout != ShellLayout.CENTERED) return
+        val icon = bar.findViewById<ImageView>(R.id.dock_weather_icon)
+        val temp = bar.findViewById<TextView>(R.id.dock_weather_temp)
+        val text = bar.findViewById<TextView>(R.id.dock_weather_text)
+        CoroutineScope(Dispatchers.Main).launch {
+            val state = io.github.mackdex.notif.Weather.load(context)
+            val now = (state as? io.github.mackdex.notif.Weather.State.Ready)?.forecast?.let { it.current ?: it.hours.firstOrNull() }
+            if (now == null) {
+                icon.setImageResource(R.drawable.ic_widgets); icon.setColorFilter(0xFFFFFFFF.toInt())
+                temp.text = getString(R.string.widgets_title); text.isVisible = false
+            } else {
+                icon.setImageResource(now.icon)
+                icon.setColorFilter(when (now.icon) {
+                    R.drawable.ic_weather_clear -> 0xFFFFC83D.toInt()
+                    R.drawable.ic_weather_rain -> 0xFF6CB6FF.toInt()
+                    R.drawable.ic_night_light -> 0xFFB8B5FF.toInt()
+                    else -> 0xFFD0D8E8.toInt()
+                })
+                temp.text = "${now.temperature}°C"; text.text = now.condition; text.isVisible = true
+            }
+        }
+        dockHandler.removeCallbacks(weatherTick)
+        dockHandler.postDelayed(weatherTick, 15 * 60_000L)
+    }
+
+    private val weatherTick = Runnable { updateWeatherButton() }
 
     private fun toggleClipboard() {
         val wasShowing = clipboardHistory.isShowing

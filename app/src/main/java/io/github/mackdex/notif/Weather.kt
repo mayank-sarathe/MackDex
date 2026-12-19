@@ -28,8 +28,8 @@ object Weather {
     private const val HOURS_SHOWN = 5
     private const val TIMEOUT_MS = 8_000
 
-    data class Hour(val label: String, val temperature: Int, val icon: Int)
-    data class Forecast(val place: String, val hours: List<Hour>)
+    data class Hour(val label: String, val temperature: Int, val icon: Int, val condition: String = "")
+    data class Forecast(val place: String, val hours: List<Hour>, val current: Hour? = null)
 
     sealed class State {
         object Off : State()
@@ -104,21 +104,33 @@ object Weather {
         val codes = hourly.getJSONArray("weather_code")
         val isDay = hourly.getJSONArray("is_day")
         val now = LocalDateTime.now().withMinute(0).withSecond(0).withNano(0)
-        val hours = (0 until times.length())
-            .map { it to LocalDateTime.parse(times.getString(it)) }
-            .filter { (_, time) -> time.isAfter(now) }
-            .take(HOURS_SHOWN)
-            .map { (index, time) ->
-                Hour(
-                    "%d:00".format(time.hour),
-                    Math.round(temperatures.getDouble(index)).toInt(),
-                    icon(codes.getInt(index), isDay.getInt(index) == 1)
-                )
-            }
-        if (hours.isEmpty()) null else Forecast(root.getString("place"), hours)
+        fun hourAt(index: Int, time: LocalDateTime) = Hour(
+            "%d:00".format(time.hour),
+            Math.round(temperatures.getDouble(index)).toInt(),
+            icon(codes.getInt(index), isDay.getInt(index) == 1),
+            condition(codes.getInt(index), isDay.getInt(index) == 1)
+        )
+        val all = (0 until times.length()).map { it to LocalDateTime.parse(times.getString(it)) }
+        val hours = all.filter { (_, time) -> time.isAfter(now) }.take(HOURS_SHOWN).map { (i, t) -> hourAt(i, t) }
+        val current = all.firstOrNull { (_, time) -> time == now }?.let { (i, t) -> hourAt(i, t) }
+        if (hours.isEmpty()) null else Forecast(root.getString("place"), hours, current)
     } catch (e: Exception) {
         Log.w(TAG, "Unexpected weather response", e)
         null
+    }
+
+    /** A few words for a WMO weather code, as the Windows taskbar shows them. */
+    private fun condition(code: Int, day: Boolean): String = when (code) {
+        0 -> if (day) "Sunny" else "Clear"
+        1 -> if (day) "Mostly sunny" else "Mostly clear"
+        2 -> "Partly cloudy"
+        3 -> "Cloudy"
+        45, 48 -> "Fog"
+        in 51..57 -> "Drizzle"
+        in 61..67, in 80..82 -> "Rain"
+        in 71..77, 85, 86 -> "Snow"
+        95, 96, 99 -> "Thunderstorms"
+        else -> "Cloudy"
     }
 
     /** WMO weather codes, grouped into the four pictures MackDex has. */

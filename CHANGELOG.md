@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows 11 taskbar now follows the real one: a weather button at the left end (temperature and condition, or a plain Widgets button while weather is off), the MackDex M, a rounded search pill, Task View and the apps. The weather button opens a widgets board with weather, up next, the month, reminders, battery and storage.
+
 - Three more desktop widgets for work: a focus timer (25 minutes of focus, 5 of break, keeps counting while the desktop is redrawn), a clipboard widget (tap an entry to copy it again) and a calculator.
 - Long-pressing a widget now opens its menu even over a button or list row (before, the press clicked it).
 
