@@ -215,7 +215,7 @@ You never install a second app. Nothing leaves your device.
 You need **Android 11 or newer** and the APK from the [Releases page](https://github.com/mayank-sarathe/MackDex/releases).
 
 **1. Install**
-- Download `MackDex-0.1.0.apk` and open it. If Android asks, allow installs from your browser or files app.
+- Download `MackDex-0.2.0.apk` and open it. If Android asks, allow installs from your browser or files app.
 
 **2. Give the two basic permissions**
 - Open MackDex. It asks for **Display over other apps** and for the **MackDex accessibility service**. Turn both on.

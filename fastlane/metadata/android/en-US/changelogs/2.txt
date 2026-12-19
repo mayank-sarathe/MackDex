@@ -1,0 +1,1 @@
+Windows 11 taskbar with weather and widgets board, Account/About/Contact pages with profile, more desktop widgets (focus timer, clipboard, calculator), Mission Control, App Switcher, Task View and Alt+Tab in each layout's style, own built-in helper (no Shizuku needed), easier widget removal.

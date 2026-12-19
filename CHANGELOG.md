@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-20)
 
 - Desktop widgets: right-click a widget (mouse) to open its menu with Remove, and the desktop menu has a new Remove all widgets entry. Long-press and release still opens the menu on touch.
 
