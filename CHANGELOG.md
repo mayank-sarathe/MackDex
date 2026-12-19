@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- macOS Mission Control redone to look like the real one: the wallpaper (slightly darkened) instead of the front app, a Spaces strip with the Desktop 1 thumbnail, and every window shown large and spread over the screen with its icon and name beneath and a close dot. New App Switcher (Window menu, Cmd+Tab or Alt+Tab with a keyboard): a translucent bar of app icons, most recent first, chosen app highlighted and named; Tab/arrows move, Q quits the chosen app, Esc cancels, letting go of Cmd switches, tapping an icon switches. Whether the system lets Cmd/Alt+Tab reach MackDex depends on the device (HyperOS may take it first).
+
 - macOS: Mission Control of MackDex's own (Window ▸ Show All Windows, F3, Ctrl+Up): the dimmed desktop with every open window as a rounded picture with a close dot and its app name below, and a "Desktop 1" pill at the top; click a window to switch to it. Replaces HyperOS's overview on the Bar + Dock layout. Spaces are not included.
 
 - Windows 10 and 11: a Task View of MackDex's own (Task View button, Win+Tab): every open window as a card with its live picture (through Shizuku), app icon and name, a close button and a hover outline; tap a card to switch, tap the empty area or press Esc to leave. Rounded cards on Windows 11, square on Windows 10. Virtual desktops are not included.

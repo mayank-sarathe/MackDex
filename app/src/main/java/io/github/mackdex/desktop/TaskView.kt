@@ -65,9 +65,11 @@ class TaskView(
         params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         params.fitInsetsTypes = 0
 
-        val frame = FrameLayout(context).apply { setBackgroundColor(if (style == Style.MAC) 0xB8000000.toInt() else 0xE6101010.toInt()); alpha = 0f }
+        val frame = FrameLayout(context).apply { setBackgroundColor(0xE6101010.toInt()); alpha = 0f }
         val windows = host.windows()
-        if (windows.isEmpty()) {
+        if (style == Style.MAC) {
+            buildMission(frame, windows, screenWidth, screenHeight - top - bottom)
+        } else if (windows.isEmpty()) {
             frame.addView(TextView(context).apply {
                 text = context.getString(R.string.task_view_empty)
                 setTextColor(0xFFBBBBBB.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f); gravity = Gravity.CENTER
@@ -79,7 +81,7 @@ class TaskView(
             val cardHeight = cardWidth * 10 / 16
             val grid = GridLayout(context).apply { columnCount = columns }
             windows.forEach { window ->
-                val card = if (style == Style.MAC) macCard(window, cardWidth, cardHeight) else card(window, cardWidth, cardHeight, rounded, accent)
+                val card = card(window, cardWidth, cardHeight, rounded, accent)
                 grid.addView(card, GridLayout.LayoutParams().apply { width = cardWidth; height = ViewGroup.LayoutParams.WRAP_CONTENT; setMargins(gap / 2, gap / 2, gap / 2, gap / 2) })
             }
             val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; setOnClickListener { hide() } }
@@ -90,12 +92,6 @@ class TaskView(
             // A tap on the dim area between cards closes Task View.
             holder.setOnClickListener { hide() }
         }
-        if (style == Style.MAC) frame.addView(TextView(context).apply {
-            text = context.getString(R.string.mission_desktop)
-            setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setPadding(dp(18), dp(7), dp(18), dp(7))
-            background = GradientDrawable().apply { setColor(0x40FFFFFF); cornerRadius = dp(14).toFloat() }
-        }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(22) })
         frame.isFocusableInTouchMode = true
         frame.setOnKeyListener { _, code, e ->
             if (code == KeyEvent.KEYCODE_ESCAPE && e.action == KeyEvent.ACTION_UP) { hide(); true } else false
@@ -169,13 +165,91 @@ class TaskView(
         return column
     }
 
-    /** Mission Control: the window picture in a rounded frame, a close dot on its corner, and the name below. */
-    private fun macCard(window: Window, width: Int, height: Int): View {
-        val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        val frame = FrameLayout(context).apply {
-            background = GradientDrawable().apply { setColor(0xFF1E1E1E.toInt()); cornerRadius = dp(12).toFloat(); setStroke(dp(1), 0x44FFFFFF) }
+    private fun wallpaper(): Drawable? = try {
+        android.app.WallpaperManager.getInstance(context).drawable
+    } catch (_: Throwable) {
+        null
+    }
+
+    /**
+     * Mission Control: the wallpaper a little darker, a Spaces strip along the top with the one
+     * desktop, and every window shown large with its name beneath, spread over the screen.
+     */
+    private fun buildMission(frame: FrameLayout, windows: List<Window>, width: Int, height: Int) {
+        val paper = wallpaper()
+        frame.setBackgroundColor(0xFF1C1C1E.toInt())
+        frame.addView(ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setImageDrawable(paper)
+        }, FrameLayout.LayoutParams(-1, -1))
+        frame.addView(View(context).apply { setBackgroundColor(0x66000000) }, FrameLayout.LayoutParams(-1, -1))
+        frame.setOnClickListener { hide() }
+
+        // Spaces strip.
+        val strip = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setBackgroundColor(0x33000000)
+            setPadding(0, dp(10), 0, dp(8))
+            isClickable = true
+        }
+        val thumb = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setImageDrawable(paper)
             clipToOutline = true
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            background = GradientDrawable().apply { setColor(0xFF2C2C2E.toInt()); cornerRadius = dp(6).toFloat() }
+            foreground = GradientDrawable().apply { setColor(0); cornerRadius = dp(6).toFloat(); setStroke(dp(2), Color.WHITE) }
+        }
+        strip.addView(thumb, LinearLayout.LayoutParams(dp(150), dp(90)))
+        strip.addView(TextView(context).apply {
+            text = context.getString(R.string.mission_desktop)
+            setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f); setPadding(0, dp(5), 0, 0); gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(-1, -2))
+        frame.addView(strip, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+
+        val stripHeight = dp(10 + 90 + 5 + 18 + 8)
+        val reserveBottom = dp(96) // the dock floats over the bottom of the screen
+        val availableW = width - dp(80)
+        val availableH = height - stripHeight - reserveBottom - dp(24)
+        if (windows.isEmpty()) {
+            frame.addView(TextView(context).apply {
+                text = context.getString(R.string.task_view_empty)
+                setTextColor(0xFFDDDDDD.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f); gravity = Gravity.CENTER
+            }, FrameLayout.LayoutParams(-1, -1))
+            return
+        }
+        val labelH = dp(34)
+        val gap = dp(26)
+        var best = Triple(1, dp(120), dp(75))
+        for (columns in 1..windows.size.coerceAtMost(6)) {
+            val rows = (windows.size + columns - 1) / columns
+            var w = ((availableW - gap * (columns - 1)) / columns).coerceAtMost(dp(560))
+            val maxH = (availableH - (rows - 1) * gap) / rows - labelH
+            w = w.coerceAtMost(maxH * 16 / 10)
+            if (w > best.second) best = Triple(columns, w, w * 10 / 16)
+        }
+        val (columns, cardW, cardH) = best
+        val area = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; isClickable = false }
+        windows.chunked(columns).forEachIndexed { index, row ->
+            val line = LinearLayout(context).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+            row.forEachIndexed { i, window ->
+                line.addView(missionCard(window, cardW, cardH), LinearLayout.LayoutParams(cardW, -2).apply {
+                    setMargins(if (i == 0) 0 else gap, if (index == 0) 0 else gap, 0, 0)
+                })
+            }
+            area.addView(line, LinearLayout.LayoutParams(-2, -2))
+        }
+        frame.addView(area, FrameLayout.LayoutParams(-1, height - stripHeight - reserveBottom, Gravity.TOP).apply { topMargin = stripHeight })
+    }
+
+    private fun missionCard(window: Window, width: Int, height: Int): View {
+        val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val frame = FrameLayout(context).apply {
+            background = GradientDrawable().apply { setColor(0xFF1E1E1E.toInt()); cornerRadius = dp(8).toFloat() }
+            clipToOutline = true
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            elevation = dp(10).toFloat()
             isClickable = true
             setOnClickListener { hide(); host.switchTo(window) }
         }
@@ -185,12 +259,28 @@ class TaskView(
             setPadding(width / 3, height / 4, width / 3, height / 4)
         }
         frame.addView(picture, FrameLayout.LayoutParams(-1, -1))
+        // The outline that appears under the pointer.
+        val outline = View(context).apply {
+            background = GradientDrawable().apply { setColor(0); cornerRadius = dp(8).toFloat(); setStroke(dp(3), Color.WHITE) }
+            visibility = View.GONE
+        }
+        frame.addView(outline, FrameLayout.LayoutParams(-1, -1))
+        frame.setOnHoverListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_HOVER_ENTER -> outline.visibility = View.VISIBLE
+                MotionEvent.ACTION_HOVER_EXIT -> outline.visibility = View.GONE
+            }
+            false
+        }
         val close = ImageView(context).apply {
             setImageResource(R.drawable.ic_win_close)
             setColorFilter(Color.WHITE)
             setPadding(dp(5), dp(5), dp(5), dp(5))
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF6E6E73.toInt()) }
-            setOnClickListener { host.close(window); (column.parent as? GridLayout)?.removeView(column) }
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xCC48484A.toInt()) }
+            setOnClickListener {
+                host.close(window)
+                (column.parent as? LinearLayout)?.removeView(column)
+            }
         }
         frame.addView(close, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.TOP or Gravity.START).apply { setMargins(dp(8), dp(8), 0, 0) })
         column.addView(frame, LinearLayout.LayoutParams(width, height))
@@ -198,7 +288,8 @@ class TaskView(
         label.addView(ImageView(context).apply { setImageDrawable(window.icon) }, LinearLayout.LayoutParams(dp(18), dp(18)))
         label.addView(TextView(context).apply {
             text = window.title
-            setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setShadowLayer(4f, 0f, 1f, 0xAA000000.toInt())
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(6), 0, 0, 0)
         })
         column.addView(label, LinearLayout.LayoutParams(-2, -2))

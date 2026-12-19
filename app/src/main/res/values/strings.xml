@@ -445,6 +445,7 @@
     <string name="gm_toggle_full_screen">Enter or Exit Full Screen</string>
     <string name="gm_show_desktop">Show Desktop</string>
     <string name="gm_all_windows">Show All Windows</string>
+    <string name="gm_app_switcher">App Switcher</string>
     <string name="gm_home">Home</string>
     <string name="gm_minimize">Minimise</string>
     <string name="gm_zoom">Zoom</string>

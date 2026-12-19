@@ -1220,8 +1220,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     override fun onInterrupt() {}
 
-    private val taskView by lazy {
-        io.github.mackdex.desktop.TaskView(context, windowManager, object : io.github.mackdex.desktop.TaskView.Host {
+    private val taskHost = object : io.github.mackdex.desktop.TaskView.Host {
             override fun windows(): List<io.github.mackdex.desktop.TaskView.Window> {
                 if (activityManagerWrapper == null) initWrappers()
                 val tasks = try { activityManagerWrapper?.getRunningTasks(30).orEmpty() } catch (_: Exception) { emptyList() }
@@ -1244,7 +1243,16 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             override fun close(window: io.github.mackdex.desktop.TaskView.Window) {
                 try { activityManagerWrapper?.removeTask(window.taskId) } catch (_: Exception) { needsShizukuToast() }
             }
-        })
+    }
+
+    private val taskView by lazy { io.github.mackdex.desktop.TaskView(context, windowManager, taskHost) }
+    private val appSwitcher by lazy { io.github.mackdex.desktop.AppSwitcher(context, windowManager, taskHost) }
+
+    private fun showAppSwitcher(backwards: Boolean = false) {
+        if (appMenuVisible) hideAppMenu()
+        if (taskView.isShowing) taskView.hide()
+        val bounds = screenBounds()
+        appSwitcher.show(bounds.width(), bounds.height(), backwards)
     }
 
     /** Task View of the layout: Windows cards, Mac Mission Control, or HyperOS's overview on the Shelf. */
@@ -1322,6 +1330,27 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun handleMacKeys(event: KeyEvent): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
         val key = event.keyCode
+        // App switcher: Cmd+Tab (or Alt+Tab) opens it, Tab cycles, letting go of Cmd switches.
+        if (barDockLayout) {
+            if (!down && (key == KeyEvent.KEYCODE_META_LEFT || key == KeyEvent.KEYCODE_META_RIGHT ||
+                        key == KeyEvent.KEYCODE_ALT_LEFT || key == KeyEvent.KEYCODE_ALT_RIGHT) && appSwitcher.isShowing) {
+                appSwitcher.commit()
+                return false
+            }
+            if (down && appSwitcher.isShowing) {
+                when (key) {
+                    KeyEvent.KEYCODE_TAB -> { if (event.isShiftPressed) appSwitcher.previous() else appSwitcher.next(); return true }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> { appSwitcher.next(); return true }
+                    KeyEvent.KEYCODE_DPAD_LEFT -> { appSwitcher.previous(); return true }
+                    KeyEvent.KEYCODE_Q -> { appSwitcher.quitSelected(); return true }
+                    KeyEvent.KEYCODE_ESCAPE -> { appSwitcher.hide(); return true }
+                }
+            }
+            if (down && key == KeyEvent.KEYCODE_TAB && (event.isMetaPressed || event.isAltPressed) && !event.isCtrlPressed) {
+                showAppSwitcher(event.isShiftPressed)
+                return true
+            }
+        }
         if (!down) return false
         // Cmd+Tab and Alt+Tab are handled by HyperOS itself, with live pictures of the windows.
         // Ctrl+Up and F3: Mission Control.
@@ -4780,6 +4809,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     item(R.string.gm_zoom) { toggleMaximize() },
                     separator(),
                     item(R.string.gm_all_windows, action = allWindows),
+                    item(R.string.gm_app_switcher, "Cmd+Tab") { showAppSwitcher() },
                     separator(),
                     item(R.string.gm_close_window, "Ctrl+W") { closeFrontApp() }
                 )
