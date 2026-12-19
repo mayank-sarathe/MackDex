@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ChromeOS (Shelf): own launcher bubble rising from the shelf corner (search pill, "Continue where you left off" with recent apps, app grid, typing filters, arrows and Enter work); status area now also shows state icons, SIM signal and the internet speed; own overview (window pictures, close X) opened with Shift+Esc, F5 or a long-press on the launcher button; Alt+Tab switcher; shortcuts: Search key alone opens the launcher, Alt+[ and Alt+] snap left/right, Alt+= maximises, Ctrl+Shift+L locks.
+
 - Windows 10/11: Alt+Tab app switcher in each layout's own style. Windows 11: a rounded dark panel with window pictures and a white outline on the chosen one. Windows 10: dimmed screen with flat window pictures. Alt+Tab (Shift reverses, arrows move, Esc cancels, letting go of Alt switches), or long-press the taskbar Task View button.
 
 - macOS Mission Control redone to look like the real one: the wallpaper (slightly darkened) instead of the front app, a Spaces strip with the Desktop 1 thumbnail, and every window shown large and spread over the screen with its icon and name beneath and a close dot. New App Switcher (Window menu, Cmd+Tab or Alt+Tab with a keyboard): a translucent bar of app icons, most recent first, chosen app highlighted and named; Tab/arrows move, Q quits the chosen app, Esc cancels, letting go of Cmd switches, tapping an icon switches. Whether the system lets Cmd/Alt+Tab reach MackDex depends on the device (HyperOS may take it first).

@@ -546,4 +546,8 @@
     <string name="win10_weather_failed">Unavailable</string>
     <string name="task_view_empty">No open windows</string>
     <string name="mission_desktop">Desktop 1</string>
+    <string name="chrome_search_hint">Search your device, apps, and more</string>
+    <string name="chrome_continue">Continue where you left off</string>
+    <string name="chrome_all_apps">Apps</string>
+    <string name="chrome_apps_found">Apps</string>
 </resources>

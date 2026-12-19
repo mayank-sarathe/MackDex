@@ -1255,6 +1255,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val look = when (shellLayout) {
             ShellLayout.CENTERED -> io.github.mackdex.desktop.AppSwitcher.Style.WIN11
             ShellLayout.CLASSIC -> io.github.mackdex.desktop.AppSwitcher.Style.WIN10
+            ShellLayout.SHELF -> io.github.mackdex.desktop.AppSwitcher.Style.WIN11
             else -> io.github.mackdex.desktop.AppSwitcher.Style.MAC
         }
         appSwitcher.show(bounds.width(), bounds.height(), backwards, look)
@@ -1278,7 +1279,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 taskView.toggle(topBarHeight, 0, bounds.width(), bounds.height(),
                     io.github.mackdex.desktop.TaskView.Style.MAC, true, 0xFFFFFFFF.toInt())
             }
-            else -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+            else -> {
+                controlPanel?.hide()
+                notificationCenter?.hide()
+                taskView.toggle(0, dockHeight, bounds.width(), bounds.height(),
+                    io.github.mackdex.desktop.TaskView.Style.WINDOWS, true, 0xFF8AB4F8.toInt())
+            }
         }
     }
 
@@ -1309,6 +1315,31 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     /** The shortcuts of a Mac keyboard, with Meta (the Windows key) as Command. True when used. */
     /** Windows keys: Win+D/E/L/A/N/S/I/Tab, Win+arrows to snap, Alt+F4 to close. */
+    private var searchKeyAlone = false
+
+    /** ChromeOS shortcuts: Search key opens the launcher; Alt+[ / ] snap; Shift+Esc and F5 show overview; Ctrl+Shift+L locks. */
+    private fun handleChromeKeys(event: KeyEvent, down: Boolean): Boolean {
+        val key = event.keyCode
+        val isMeta = key == KeyEvent.KEYCODE_META_LEFT || key == KeyEvent.KEYCODE_META_RIGHT
+        if (isMeta) {
+            if (down && event.repeatCount == 0) searchKeyAlone = true
+            if (!down && searchKeyAlone) { searchKeyAlone = false; toggleAppMenu() }
+            return false
+        }
+        if (down) searchKeyAlone = false
+        if (!down || event.repeatCount != 0) return false
+        when {
+            event.isAltPressed && key == KeyEvent.KEYCODE_LEFT_BRACKET -> tileFrontApp("tiled-left")
+            event.isAltPressed && key == KeyEvent.KEYCODE_RIGHT_BRACKET -> tileFrontApp("tiled-right")
+            event.isAltPressed && key == KeyEvent.KEYCODE_EQUALS -> tileFrontApp("maximized")
+            event.isShiftPressed && key == KeyEvent.KEYCODE_ESCAPE -> toggleMissionControl()
+            key == KeyEvent.KEYCODE_F5 && !event.isCtrlPressed -> toggleMissionControl()
+            event.isCtrlPressed && event.isShiftPressed && key == KeyEvent.KEYCODE_L -> lockScreen()
+            else -> return false
+        }
+        return true
+    }
+
     private fun handleWindowsKeys(event: KeyEvent): Boolean {
         val key = event.keyCode
         // Alt+Tab switcher: Tab cycles while Alt is held, letting go of Alt switches.
@@ -1325,6 +1356,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (down && key == KeyEvent.KEYCODE_TAB && event.isAltPressed && !event.isMetaPressed) {
             showAppSwitcher(event.isShiftPressed); return true
         }
+        if (shellLayout == ShellLayout.SHELF && handleChromeKeys(event, down)) return true
         if (event.repeatCount != 0) return false
         if (event.isAltPressed && key == KeyEvent.KEYCODE_F4) { closeFrontApp(); return true }
         if (!event.isMetaPressed || event.isCtrlPressed) return false
@@ -1858,6 +1890,31 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         appMenuVisible = true
     }
 
+    private var chromeLauncher: io.github.mackdex.desktop.ChromeLauncher? = null
+
+    private fun showChromeLauncher() {
+        taskView.hide()
+        controlPanel?.hide()
+        notificationCenter?.hide()
+        val menu = chromeLauncher ?: io.github.mackdex.desktop.ChromeLauncher(
+            context, windowManager, this,
+            object : io.github.mackdex.desktop.StartMenu.Callbacks {
+                override fun dismiss() = hideAppMenu()
+                override fun power() { hideAppMenu(); showPowerMenu() }
+            }
+        ).also { chromeLauncher = it }
+        val displayId =
+            if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(context).displayId else Display.DEFAULT_DISPLAY
+        val bounds = DeviceUtils.getDisplayBounds(context, displayId)
+        CoroutineScope(Dispatchers.Default).launch {
+            val hidden = sharedPreferences.getStringSet("hidden_apps_grid", setOf())!!
+            val apps = fetchInstalledApps().filterNot { hidden.contains(it.packageName) }
+            withContext(Dispatchers.Main) { menu.setApps(apps) }
+        }
+        menu.show(dockHeight, bounds.width(), bounds.height())
+        appMenuVisible = true
+    }
+
     private var win10Menu: io.github.mackdex.desktop.Win10StartMenu? = null
 
     private fun showWin10Menu() {
@@ -1900,6 +1957,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         if (shellLayout == ShellLayout.CLASSIC) {
             showWin10Menu()
+            return
+        }
+        if (shellLayout == ShellLayout.SHELF) {
+            showChromeLauncher()
             return
         }
         val layoutParams: WindowManager.LayoutParams?
@@ -2031,6 +2092,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     fun hideAppMenu() {
         if (startMenu?.isShowing == true) {
             startMenu?.hide()
+            appMenuVisible = false
+            return
+        }
+        if (chromeLauncher?.isShowing == true) {
+            chromeLauncher?.hide()
             appMenuVisible = false
             return
         }
@@ -2926,7 +2992,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun updateQuickSettings() {
-        if (shellLayout.isWindows) dock?.let { updateTray(it, extrasOnly = true) }
+        if (shellLayout.isWindows || shellLayout == ShellLayout.SHELF) dock?.let { updateTray(it, extrasOnly = true) }
         if (barDockLayout) {
             // The top bar always shows the full tray; the dock's own tray is hidden.
             listOf(batteryBtn, dateTv, statusArea)
@@ -3556,6 +3622,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         dockHandle!!.setOnClickListener { pinDock() }
         appsBtn.setOnClickListener { toggleAppMenu() }
         appsBtn.setOnLongClickListener {
+            if (shellLayout == ShellLayout.SHELF) { toggleMissionControl(); return@setOnLongClickListener true }
             launchApp(
                 null, null,
                 Intent(Settings.ACTION_APPLICATION_SETTINGS)
@@ -3576,7 +3643,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         recentBtn.setOnClickListener { toggleMissionControl() }
         recentBtn.setOnLongClickListener {
-            if (shellLayout.isWindows) showAppSwitcher() else performNavAction("enable_nav_recents")
+            if (shellLayout.isWindows || shellLayout == ShellLayout.SHELF) showAppSwitcher() else performNavAction("enable_nav_recents")
             true
         }
 
@@ -3725,6 +3792,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
             startNetworkIndicators(dock!!, windowsTray = true)
             listOf(appsBtn, statusArea, dateTv).forEach { it.setBackgroundResource(if (shellLayout == ShellLayout.CLASSIC) R.drawable.win10_hover_bg else R.drawable.win_hover_bg) }
+        }
+
+        if (shellLayout == ShellLayout.SHELF) {
+            // The Shelf's status area also shows state icons, SIM signal and the speed readout.
+            startNetworkIndicators(dock!!, windowsTray = true)
+            listOf(appsBtn, statusArea, dateTv).forEach { it.setBackgroundResource(R.drawable.win_hover_bg) }
         }
 
         //Dock handle
