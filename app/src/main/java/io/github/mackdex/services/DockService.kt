@@ -2068,6 +2068,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val layoutParams = Utils.makeWindowParams(-2, -2, context, preferSecondaryDisplay)
         view.setBackgroundResource(R.drawable.round_rect)
         ColorUtils.applyMainColor(context, sharedPreferences, view)
+        if (shellLayout == ShellLayout.CENTERED) view.setBackgroundResource(R.drawable.win_panel_bg)
         layoutParams.gravity = Gravity.BOTTOM or Gravity.START
         layoutParams.flags =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH

@@ -56,6 +56,11 @@ class StartMenu(
     private var page = Page.HOME
     private lateinit var body: FrameLayout
     private lateinit var search: EditText
+    private var navList: List<App> = emptyList()
+    private var navColumns = 1
+    private var selected = -1
+    private val adapters = mutableListOf<RecyclerView.Adapter<*>>()
+    private var listView: RecyclerView? = null
     private var userName = ""
     private var userIcon: android.graphics.Bitmap? = null
 
@@ -117,13 +122,19 @@ class StartMenu(
                 override fun afterTextChanged(s: Editable?) = render()
             })
             setOnEditorActionListener { _, _, _ ->
-                visibleResults().firstOrNull()?.let { listener.onAppClicked(it, this) }
+                (navList.getOrNull(selected) ?: visibleResults().firstOrNull())?.let { listener.onAppClicked(it, this) }
                 true
             }
             setOnKeyListener { _, code, event ->
-                if (code == KeyEvent.KEYCODE_ESCAPE && event.action == KeyEvent.ACTION_UP) {
-                    callbacks.dismiss(); true
-                } else false
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener code == KeyEvent.KEYCODE_ESCAPE
+                when (code) {
+                    KeyEvent.KEYCODE_ESCAPE -> { callbacks.dismiss(); true }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { moveSelection(navColumns); true }
+                    KeyEvent.KEYCODE_DPAD_UP -> { moveSelection(-navColumns); true }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> if (navColumns > 1 && selected >= 0) { moveSelection(1); true } else false
+                    KeyEvent.KEYCODE_DPAD_LEFT -> if (navColumns > 1 && selected >= 0) { moveSelection(-1); true } else false
+                    else -> false
+                }
             }
         }
         val searchBox = FrameLayout(context).apply {
@@ -177,6 +188,9 @@ class StartMenu(
     private fun render() {
         if (root == null) return
         body.removeAllViews()
+        adapters.clear()
+        listView = null
+        selected = -1
         val query = search.text.toString().trim()
         when {
             query.isNotEmpty() -> body.addView(allApps(visibleResults(), context.getString(R.string.start_best_match), false))
@@ -184,6 +198,16 @@ class StartMenu(
             else -> body.addView(home())
         }
     }
+
+    private fun moveSelection(delta: Int) {
+        if (navList.isEmpty()) return
+        selected = if (selected < 0) 0 else (selected + delta).coerceIn(0, navList.size - 1)
+        adapters.forEach { it.notifyDataSetChanged() }
+        val app = navList[selected]
+        (adapters.firstOrNull { it is ListAdapter } as? ListAdapter)?.positionOf(app)?.let { listView?.scrollToPosition(it) }
+    }
+
+    private fun isSelected(app: App) = navList.getOrNull(selected) === app
 
     // ---------------------------------------------------------------- pieces
 
@@ -221,7 +245,10 @@ class StartMenu(
         })
         column.addView(RecyclerView(context).apply {
             layoutManager = GridLayoutManager(context, 6)
-            adapter = TileAdapter(pinned())
+            val tiles = pinned()
+            navList = tiles
+            navColumns = 6
+            adapter = TileAdapter(tiles).also { adapters.add(it) }
             setPadding(dp(24), 0, dp(24), 0)
             clipToPadding = false
             isNestedScrollingEnabled = false
@@ -258,7 +285,10 @@ class StartMenu(
         })
         column.addView(RecyclerView(context).apply {
             layoutManager = LinearLayoutManager(context)
-            adapter = ListAdapter(list, withBack)
+            navList = list
+            navColumns = 1
+            listView = this
+            adapter = ListAdapter(list, withBack).also { adapters.add(it) }
             setPadding(dp(24), 0, dp(24), dp(8))
             clipToPadding = false
         }, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -346,6 +376,7 @@ class StartMenu(
                 isClickable = true
                 isFocusable = true
                 foreground = rippleDrawable()
+                background = selectedBackground()
                 layoutParams = ViewGroup.LayoutParams(-1, -2)
                 addView(ImageView(context).apply { id = ICON }, LinearLayout.LayoutParams(dp(38), dp(38)))
                 addView(TextView(context).apply {
@@ -366,6 +397,7 @@ class StartMenu(
             holder.itemView.findViewById<ImageView>(ICON).setImageDrawable(app.icon)
             holder.itemView.findViewById<TextView>(LABEL).text = app.name
             bindClicks(holder.itemView, app)
+            holder.itemView.isSelected = isSelected(app)
         }
     }
 
@@ -379,6 +411,7 @@ class StartMenu(
                 isClickable = true
                 isFocusable = true
                 foreground = rippleDrawable()
+                background = selectedBackground()
                 layoutParams = ViewGroup.LayoutParams(-1, -2)
                 addView(ImageView(context).apply { id = ICON }, LinearLayout.LayoutParams(dp(32), dp(32)))
                 addView(LinearLayout(context).apply {
@@ -424,6 +457,7 @@ class StartMenu(
             }
         }
 
+        fun positionOf(app: App) = rows.indexOf(app).takeIf { it >= 0 }
         override fun getItemCount() = rows.size
         override fun getItemViewType(position: Int) = if (rows[position] is String) 0 else 1
         override fun onCreateViewHolder(parent: ViewGroup, type: Int): Holder {
@@ -439,6 +473,7 @@ class StartMenu(
                 isClickable = true
                 isFocusable = true
                 foreground = rippleDrawable()
+                background = selectedBackground()
                 layoutParams = ViewGroup.LayoutParams(-1, -2)
                 addView(ImageView(context).apply { id = ICON }, LinearLayout.LayoutParams(dp(28), dp(28)))
                 addView(TextView(context).apply {
@@ -458,8 +493,16 @@ class StartMenu(
                 label.text = row.name
                 holder.itemView.findViewById<ImageView>(ICON).setImageDrawable(row.icon)
                 bindClicks(holder.itemView, row)
+                holder.itemView.isSelected = isSelected(row)
             } else label.text = row.toString()
         }
+    }
+
+    private fun selectedBackground() = android.graphics.drawable.StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_selected), GradientDrawable().apply {
+            setColor(0x33FFFFFF); cornerRadius = dp(4).toFloat(); setStroke(dp(1).coerceAtLeast(1), 0xFF4CC2FF.toInt())
+        })
+        addState(intArrayOf(), GradientDrawable().apply { setColor(0x00FFFFFF) })
     }
 
     private fun rippleDrawable() = android.graphics.drawable.RippleDrawable(

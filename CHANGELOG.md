@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows 11: arrow keys and Enter move through the Start menu's apps (highlighted with an accent outline); the taskbar app right-click menu uses the Windows dark panel.
+
 - Windows 11: the Start button is now the MackDex M instead of the four-pane logo; the tray has a hidden-icons chevron that opens a flyout of the eight system switches (tap to flip, lit when on).
 
 - Windows layouts: Windows keyboard shortcuts (Win+D desktop, Win+E files, Win+L lock, Win+Tab Task View, Win+S search, Win+I settings, Win+A quick settings, Win+N notifications, Win+arrows snap/minimise, Alt+F4 close); the Mac shortcuts now apply only to the macOS layout. Notification banners now appear in every layout (bottom-right toast above the taskbar outside macOS). Taskbar apps can be dragged to reorder in every layout and bounce on launch. Windows desktop menu wording (Personalise, Display settings). Wider title-bar buttons with a red close on hover.
