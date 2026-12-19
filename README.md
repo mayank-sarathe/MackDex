@@ -1,49 +1,241 @@
-# MackDex
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/logo-for-dark.png">
+    <img src="docs/screenshots/logo-for-light.png" alt="MackDex" width="120">
+  </picture>
+</p>
 
-A desktop shell for Android tablets and phones. Use a keyboard and mouse (or touch) with a top system bar, an app dock, floating windows and a layout that matches the desktop you already know.
+<h1 align="center">MackDex</h1>
 
-**Status:** first release, 0.1.0. Tested on one device so far (Redmi Pad Pro 5G, Android 16, HyperOS 3). See [CHANGELOG.md](CHANGELOG.md) and [ROADMAP.md](ROADMAP.md).
+<p align="center">
+  <b>Turn an Android phone or tablet into a desktop computer.</b><br>
+  Four familiar desktops in one app: macOS, Windows 11, Windows 10 and ChromeOS.<br>
+  Add a keyboard, a mouse and a screen. No Shizuku, no root, no PC needed.
+</p>
 
-## Features
+<p align="center">
+  <a href="https://github.com/mayank-sarathe/MackDex/releases">Download</a> ·
+  <a href="#install-in-five-minutes">Install guide</a> ·
+  <a href="#the-four-desktops">Screenshots</a> ·
+  <a href="https://discord.gg/jEbw6UYEkN">Discord</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-- **Four layouts**, switched in one tap:
+<p align="center">
+  <img src="docs/screenshots/hero-layouts.jpg" alt="MackDex in its four layouts: macOS, Windows 11, Windows 10 and ChromeOS" width="100%">
+</p>
 
-  | Layout | Familiar to |
-  |---|---|
-  | Bar + Dock | macOS, Zorin OS |
-  | Centred taskbar | Windows 11 |
-  | Classic taskbar | Windows 10 |
-  | Shelf | ChromeOS |
+---
 
-- **Control panel** with volume and brightness sliders and cards for Wi-Fi, Bluetooth, Night Light, Dark Style, Airplane Mode and Do Not Disturb.
-- **Notification centre** with a calendar, today's events, world clocks and optional weather.
-- **App drawer** with search and folders.
-- **Floating windows**, keyboard shortcuts and mouse support.
-- **Desktop and tablet mode** switch as a Quick Settings tile.
+## Why MackDex
 
-## Requirements
+A laptop is a lot of money. A phone is something almost everyone already has.
 
-- Android 11 or newer
-- Accessibility and notification access
-- Recommended: pair MackDex once with Wireless debugging (built in; no other app, no computer) for window control, Wi-Fi and Bluetooth switches and freeform windows.
+If you have a working Android phone or tablet, a Bluetooth keyboard, a Bluetooth mouse and any TV or monitor, you already own most of a computer. MackDex supplies the missing part: a real desktop to put on that screen.
 
-## Setup
+1. Install MackDex on the phone.
+2. Pair the keyboard and mouse over Bluetooth.
+3. Send the phone's screen to the TV or monitor (Miracast, Cast, or a USB-C to HDMI cable, whatever your phone supports).
+4. Work on a desktop: a menu bar or taskbar, a dock, a start menu, a launcher, floating windows you can move and resize, keyboard shortcuts and a right-click menu.
 
-1. Install the APK and open MackDex.
-2. Grant the two required permissions it asks for: display over other apps, and the MackDex accessibility service.
-3. Recommended: turn on Developer options and Wireless debugging, then tap the advanced access button in MackDex's permissions dialog and follow the steps. MackDex pairs itself, grants its remaining permissions, and starts its own helper.
-4. Without pairing, grant the basics from a computer instead:
+Your apps are the ones you already have: Chrome, Docs, Sheets, Gmail, WhatsApp, YouTube, banking apps, your files. They open in windows instead of one full-screen page at a time.
 
-   ```
-   adb shell pm grant io.github.mackdex android.permission.WRITE_SECURE_SETTINGS
-   adb shell settings put global enable_freeform_support 1
-   ```
+It also suits people who already own a tablet and want it to behave like a laptop, students sharing one device, and anyone who likes a desktop they can carry in a pocket.
 
-5. Add the "MackDex desktop" tile to Quick Settings to switch between desktop and tablet mode.
+> **Honest note.** MackDex runs the Android apps on your device; it is not Windows or macOS and cannot run `.exe` or `.dmg` programs. Casting to a TV or monitor depends on your phone's own screen sharing, which MackDex does not control. So far the developer has tested MackDex on one device (Redmi Pad Pro 5G, Android 16, HyperOS 3). See [Tested on](#tested-on).
 
-After a restart MackDex switches Wireless debugging back on and restarts its helper by itself; no new pairing is needed.
+---
 
-## Build
+## The four desktops
+
+Choose the look you already know. Switch any time in one tap from **Settings, Appearance**, or from the MackDex menu. Open windows stay open when you switch.
+
+| Layout | Looks like | Best for |
+|---|---|---|
+| **Bar + Dock** | macOS | A clean top menu bar, a floating dock and Launchpad |
+| **Centred taskbar** | Windows 11 | A centred Start button, search, widgets and quick settings |
+| **Classic taskbar** | Windows 10 | A left Start button, live tiles and the Action Center |
+| **Shelf** | ChromeOS | A rounded shelf, a launcher bubble and a status area |
+
+Each layout is more than a theme. Menus, shortcuts, window buttons, panels and even MackDex's own settings pages follow the desktop you pick.
+
+### macOS: Bar + Dock
+
+A global menu bar with the app name and File, Edit, View, Go, Window and Help, a glass dock that swells under the pointer, Launchpad, Spotlight, Control Centre and Mission Control.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/macos-desktop.jpg" alt="macOS layout: menu bar, glass dock and desktop widgets"><br><sub><b>Desktop.</b> Menu bar with the MackDex M, app menus, live network speed and the system tray. Glass dock with a bounce when an app opens. Widgets sit on the wallpaper.</sub></td>
+<td width="50%"><img src="docs/screenshots/macos-launchpad.jpg" alt="Launchpad with app folders"><br><sub><b>Launchpad.</b> A full-screen grid with a search field, pages, and folders you create by dropping one icon on another.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/macos-spotlight.jpg" alt="Spotlight search"><br><sub><b>Spotlight.</b> Ctrl or Cmd + Space finds apps, settings, contacts and files, does quick sums such as 12*(3+4), and searches the web.</sub></td>
+<td width="50%"><img src="docs/screenshots/macos-control-centre.jpg" alt="Control Centre"><br><sub><b>Control Centre.</b> Round toggles that turn blue when on, pill sliders for display and sound, and the notification column with calendar and clocks.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/macos-windows.jpg" alt="Floating windows with traffic lights"><br><sub><b>Floating windows.</b> Red, yellow and green traffic lights, back and forward, snap left or right, and Mission Control (F3 or Ctrl + Up) to see every window at once.</sub></td>
+</tr>
+</table>
+
+### Windows 11: Centred taskbar
+
+The taskbar from Windows 11: weather at the left, the Start button and search pill in the middle, Task View, your apps, then the tray and a two-line clock.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/win11-desktop.jpg" alt="Windows 11 layout"><br><sub><b>Desktop.</b> Weather button, the MackDex M as the Start button, a rounded search pill, Task View and a tray with a hidden-icons chevron.</sub></td>
+<td width="50%"><img src="docs/screenshots/win11-start.jpg" alt="Windows 11 Start menu"><br><sub><b>Start menu.</b> Search, Pinned apps, All apps with letter headings, Recommended, and your name and power button at the bottom. Arrow keys and Enter work.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/win11-quick-settings.jpg" alt="Windows 11 quick settings"><br><sub><b>Quick settings.</b> Three tiles per row that light up in the accent colour, with volume and brightness sliders. Win + A opens it, Win + N the notifications. Tap the weather button at the left of the taskbar for the widgets board: weather, up next, calendar, reminders, battery and storage.</sub></td>
+</tr>
+</table>
+
+### Windows 10: Classic taskbar
+
+A flat, square taskbar with the Start button at the left, Cortana-style search, the Start menu with live tiles and the Action Center.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/win10-desktop.jpg" alt="Windows 10 layout"><br><sub><b>Desktop.</b> Flat taskbar in Windows 10 blue, with square hover highlights, running-app underlines and the Action Center bubble in the tray.</sub></td>
+<td width="50%"><img src="docs/screenshots/win10-start.jpg" alt="Windows 10 Start menu with live tiles"><br><sub><b>Start menu.</b> Left rail with user, files, settings and power. Alphabetical app list. Live tiles on the right (date, clock, weather) that you can resize, move or unpin. The Action Center bubble in the tray shows how many notifications wait.</sub></td>
+</tr>
+</table>
+
+### ChromeOS: Shelf
+
+A rounded shelf with a launcher bubble that rises from the corner, the way a Chromebook does it.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/chromeos-desktop.jpg" alt="ChromeOS layout"><br><sub><b>Desktop.</b> Rounded shelf, status area with network speed and signal, and icons that light up under the pointer.</sub></td>
+<td width="50%"><img src="docs/screenshots/chromeos-launcher.jpg" alt="ChromeOS launcher"><br><sub><b>Launcher.</b> Search pill, "Continue where you left off" with recent apps, and the app grid. Typing filters, arrows and Enter work.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/chromeos-quick-settings.jpg" alt="ChromeOS quick settings"><br><sub><b>Quick settings.</b> Rounded dark panels with a light-blue accent for the toggles, sliders and notifications. Shift + Esc or F5 opens the overview.</sub></td>
+</tr>
+</table>
+
+---
+
+## What you get
+
+**Desktop shell**
+- Top bar or taskbar with the focused app, clock, battery, Wi-Fi, Bluetooth, signal (5G, 4G, LTE) and live download and upload speed.
+- Dock or taskbar with pinned and running apps, reordering by drag, and an app menu on right-click.
+- Start menu, Launchpad or launcher with search, folders and pages.
+- Task View, Mission Control and an Alt + Tab switcher, with live pictures of each window.
+- Notification centre with a calendar, today's events, world clocks and weather, plus toast banners.
+- Control panel with Wi-Fi and Bluetooth pages (scan, join, pair), sliders, Night Light, Dark Style, Do Not Disturb, Airplane Mode, Battery Saver and Rotation Lock.
+
+**Windows**
+- Floating, resizable windows with a title bar, back, forward, minimise, maximise and close.
+- Snap left, right or full screen. Long-press the maximise button for the snap menu.
+- Keyboard shortcuts for each desktop: Win + D, E, L, S, I, A, N and Tab and arrows on Windows; Cmd + H, M, Q, W, comma, Space and Tab on macOS; Shift + Esc and F5 on ChromeOS.
+
+**Desktop widgets**
+- Analog clock, world clock, calendar, up next, weather, battery, storage and memory, notes, reminders, now playing, focus timer, clipboard and calculator, plus any widget from your apps.
+- Move them by pressing and holding, resize them, and remove one with right-click (or a long press) and **Remove widget**. **Remove all widgets** is in the desktop menu.
+
+**Tools**
+- Clipboard history (Win + V), emoji picker (Win + .) and a screenshot snipping tool (Win + Shift + S), with Mac equivalents.
+- Gemini button in the bar, where Siri, Copilot or Cortana would sit.
+- Desktop and tablet mode switch as a Quick Settings tile.
+
+**Make it yours**
+- **Account page:** a profile picture, name, email and your GitHub, Instagram and LinkedIn handles, shown in the Start menu or launcher. Everything stays on the device.
+- A wallpaper picker, dock size and magnification, taskbar options, signal label and more under Appearance.
+- MackDex's own screens (Account, About, Contact, Settings) restyle themselves for the layout you choose.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/profile.jpg" alt="Account page with profile picture and social handles"><br><sub><b>Account.</b> A profile picture, name and social handles that stay on the device.</sub></td>
+<td width="50%" valign="top"><br><b>Your name, everywhere.</b><br><sub>Set a photo and name once. They show up in the Windows 11 Start menu, the Windows 10 user rail, the ChromeOS launcher and the macOS M menu (Account...). Tap Contact to report a bug on GitHub without leaving the app.</sub></td>
+</tr>
+</table>
+
+---
+
+## Independent by design
+
+MackDex does **not** need Shizuku, root or a computer.
+
+Some desktop features, such as window control, freeform windows, Wi-Fi and Bluetooth switches and window previews, need more access than a normal app gets. MackDex ships its own helper for that:
+
+- It pairs with your phone's **Wireless debugging** from inside MackDex. You type a six-digit code once.
+- It then starts its own small helper process, grants its own permissions and keeps itself connected.
+- After a restart it switches Wireless debugging back on and reconnects by itself. No new pairing.
+
+You never install a second app. Nothing leaves your device.
+
+---
+
+## Install in five minutes
+
+You need **Android 11 or newer** and the APK from the [Releases page](https://github.com/mayank-sarathe/MackDex/releases).
+
+**1. Install**
+- Download `MackDex-0.1.0.apk` and open it. If Android asks, allow installs from your browser or files app.
+
+**2. Give the two basic permissions**
+- Open MackDex. It asks for **Display over other apps** and for the **MackDex accessibility service**. Turn both on.
+
+**3. Choose your desktop**
+- The first time the desktop starts it asks: macOS, Windows 11, Windows 10 or ChromeOS. You can change it later in Appearance.
+
+**4. Switch to desktop mode**
+- Add the **MackDex desktop** tile to Quick Settings. Tap it to make MackDex your home screen. Tap it again to return to your phone's normal launcher.
+
+**5. Recommended: pair once for the full experience**
+- Open **Settings, Developer options** and turn on **Wireless debugging**. (To show Developer options, tap Build number seven times.)
+- In MackDex, open the permissions dialog and tap the **advanced access** button. Follow the steps: choose *Pair device with pairing code* and type the six-digit code into the MackDex notification.
+- MackDex pairs, grants its remaining permissions and starts its helper. Done.
+
+Prefer a computer? Run these once instead of step 5:
+
+```
+adb shell pm grant io.github.mackdex android.permission.WRITE_SECURE_SETTINGS
+adb shell settings put global enable_freeform_support 1
+```
+
+### Using it with a TV or monitor
+
+1. Connect a Bluetooth keyboard and mouse (Settings, Bluetooth).
+2. Send your screen to the display: use your phone's **Cast**, **Smart View** or **Screen mirroring** option, or a USB-C to HDMI cable if your phone supports video output.
+3. Start MackDex desktop. Use the mouse to click, right-click and drag, and the keyboard to type and use shortcuts.
+
+If your phone supports a separate desktop display, you can also use that. MackDex draws on whichever screen it is shown on.
+
+### First steps
+
+| Do this | To get this |
+|---|---|
+| Right-click the desktop | Wallpaper, display settings, **Add widget**, **Remove all widgets**, MackDex Settings |
+| Open the M menu (macOS) or the Start button | Apps, settings, layout switch, account, power |
+| Ctrl or Cmd + Space | Spotlight search (macOS layout) |
+| Win + Tab or F3 | Task View or Mission Control |
+| Alt + Tab | Switch window |
+| Win + A, Win + N | Quick settings, notifications (Windows layouts) |
+| Hold the maximise button | Snap left, right or full screen |
+
+---
+
+## Tested on
+
+- Redmi Pad Pro 5G, Android 16, HyperOS 3, 2560 x 1600 screen.
+
+Other devices should work on Android 11 and newer, but they have not been tried yet. If you try one, please tell us on [Discord](https://discord.gg/jEbw6UYEkN) or in an [issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose).
+
+Known limits:
+- Android apps do not expose menus, so the macOS global menus offer the actions that work for any app.
+- Window title bars are drawn by MackDex; some manufacturers draw their own as well.
+- Full-screen video and games may draw over the bar.
+
+See [CHANGELOG.md](CHANGELOG.md) and [ROADMAP.md](ROADMAP.md) for what is done and what is planned.
+
+---
+
+## Build from source
 
 Needs JDK 17 and the Android SDK (platform 36).
 
@@ -56,9 +248,12 @@ The APK is written to `app/build/outputs/apk/debug/`.
 ## Community and contact
 
 - **Discord:** [join the community](https://discord.gg/jEbw6UYEkN) to chat with other users and the developer.
-- **Bugs and ideas:** [open an issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose), or use Contact inside MackDex (Start menu, your name, Contact), which opens the same form.
+- **Bugs and ideas:** [open an issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose), or use Contact inside MackDex, which opens the same form.
+- **Contributing:** read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 - **Developer:** Mayank Sarathe (Dynamic_Mack) on [GitHub](https://github.com/mayank-sarathe), [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe).
 
 ## Credits and licence
 
 MackDex is inspired by [Smart Dock](https://github.com/axel358/smartdock) by axel358 and contributors. Smart Dock is licensed under the [GNU GPL v3](LICENSE), and so is MackDex. See [NOTICE](NOTICE) and [Contributors.md](Contributors.md).
+
+macOS, Windows, ChromeOS and Chromebook are trademarks of their owners. MackDex is not affiliated with or endorsed by Apple, Microsoft or Google; it only borrows the layouts people already know.
