@@ -54,6 +54,7 @@ import java.io.IOException
 
 const val LAUNCHER_ACTION = "launcher_action"
 const val LAUNCHER_RESUMED = "launcher_resumed"
+const val LAUNCHER_HOME = "launcher_home"
 
 open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
     OnSharedPreferenceChangeListener {
@@ -188,6 +189,10 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // The Home key brings the desktop forward again even when it is already in front.
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) sendBroadcast(
+            Intent(LAUNCHER_ACTION).setPackage(packageName).putExtra("action", LAUNCHER_HOME)
+        )
         if (intent.getBooleanExtra("choose_layout", false)) askForLayout(true)
     }
 

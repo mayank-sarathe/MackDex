@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Desktop widgets in the style of the macOS gallery, for all four layouts: analog clock, world clock, calendar, up next (your calendar events), weather, battery, storage and memory, notes, reminders and now playing, next to the existing clock. The Add widget gallery shows a live preview of each. Accent colours follow the layout.
+- The Home key closes the snip overlay.
+
 - Control panel footer: the action buttons now fill the row where the clipboard button used to be.
 - The desktop right-click menu closes when a panel or another menu opens. Snip also closes with Back. Task View and Mission Control show live pictures of freeform windows.
 

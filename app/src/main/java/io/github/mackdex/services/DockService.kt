@@ -856,7 +856,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         ContextCompat.registerReceiver(this, object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.getStringExtra("action")) {
-                    LAUNCHER_RESUMED -> pinDock()
+                    LAUNCHER_RESUMED -> { pinDock(); screenSnip.hide() }
+                    io.github.mackdex.activities.LAUNCHER_HOME -> screenSnip.hide()
                     ACTION_LAUNCH_APP -> launchApp(
                         intent.getStringExtra("mode"),
                         intent.getStringExtra("app")!!

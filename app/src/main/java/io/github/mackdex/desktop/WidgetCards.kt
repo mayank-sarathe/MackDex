@@ -1,0 +1,513 @@
+package io.github.mackdex.desktop
+
+import android.Manifest
+import android.app.ActivityManager
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.BatteryManager
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.os.StatFs
+import android.provider.CalendarContract
+import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextClock
+import android.widget.TextView
+import androidx.preference.PreferenceManager
+import io.github.mackdex.R
+import io.github.mackdex.notif.Weather
+import io.github.mackdex.services.NotificationService
+import io.github.mackdex.utils.Utils
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.TimeZone
+
+/**
+ * The cards behind the desktop widgets. They follow the macOS widget gallery: clock, world clock,
+ * calendar, up next, weather, battery, storage and memory, notes, reminders and now playing.
+ * Each card draws its own state and stops its timers and listeners when it leaves the screen.
+ */
+class WidgetCards(private val context: Context, private val accent: Int) {
+    enum class Kind(val key: String, val title: Int, val width: Int, val height: Int) {
+        CLOCK("builtin_clock", R.string.widget_clock, 260, 130),
+        ANALOG("analog_clock", R.string.widget_analog, 150, 150),
+        WORLD("world_clock", R.string.widget_world, 320, 140),
+        CALENDAR("builtin_calendar", R.string.widget_calendar, 240, 210),
+        UP_NEXT("up_next", R.string.widget_up_next, 260, 150),
+        WEATHER("weather", R.string.widget_weather, 320, 150),
+        BATTERY("battery", R.string.widget_battery, 150, 150),
+        STORAGE("storage", R.string.widget_storage, 260, 140),
+        NOTES("notes", R.string.widget_notes, 230, 230),
+        REMINDERS("reminders", R.string.widget_reminders, 250, 240),
+        NOW_PLAYING("now_playing", R.string.widget_now_playing, 320, 130);
+
+        companion object { fun of(key: String) = entries.firstOrNull { it.key == key } }
+    }
+
+    private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+    private val main = Handler(Looper.getMainLooper())
+
+    private fun dp(v: Int) = Utils.dpToPx(context, v)
+    private fun dpf(v: Float) = v * context.resources.displayMetrics.density
+
+    private fun background(radius: Int = 22) = GradientDrawable().apply {
+        setColor(0xD9202124.toInt()); cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun text(value: String, sp: Float, color: Int = Color.WHITE, bold: Boolean = false) = TextView(context).apply {
+        text = value; setTextColor(color); setTextSize(TypedValue.COMPLEX_UNIT_SP, sp); includeFontPadding = false
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+    }
+
+    private fun title(value: Int) = text(context.getString(value).uppercase(), 11f, accent, true)
+
+    private fun column(pad: Int = 14) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL; background = background(); setPadding(dp(pad), dp(pad - 2), dp(pad), dp(pad - 2))
+    }
+
+    /** Builds a card. [id] keys any content the card keeps (notes, reminders). */
+    fun create(kind: Kind, id: Int): View = when (kind) {
+        Kind.CLOCK -> digitalClock()
+        Kind.ANALOG -> AnalogClock(ZoneId.systemDefault(), true).let { clock ->
+            LinearLayout(context).apply { background = background(); gravity = Gravity.CENTER; setPadding(dp(10), dp(10), dp(10), dp(10)); addView(clock, LinearLayout.LayoutParams(-1, -1)) }
+        }
+        Kind.WORLD -> worldClock()
+        Kind.CALENDAR -> calendar()
+        Kind.UP_NEXT -> upNext()
+        Kind.WEATHER -> weather()
+        Kind.BATTERY -> battery()
+        Kind.STORAGE -> storage()
+        Kind.NOTES -> notes(id)
+        Kind.REMINDERS -> reminders(id)
+        Kind.NOW_PLAYING -> nowPlaying()
+    }
+
+    /** Forgets what a removed widget saved. */
+    fun forget(id: Int) { prefs.edit().remove("widget_note_$id").remove("widget_todo_$id").apply() }
+
+    // Clock ---------------------------------------------------------------------------------------------
+
+    private fun digitalClock(): View = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = background()
+        addView(TextClock(context).apply {
+            format12Hour = "h:mm"; format24Hour = "HH:mm"
+            setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 46f); gravity = Gravity.CENTER
+        })
+        addView(TextClock(context).apply {
+            format12Hour = "EEEE, d MMMM"; format24Hour = "EEEE, d MMMM"
+            setTextColor(0xFFB0B0B0.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); gravity = Gravity.CENTER
+        })
+    }
+
+    /** A round clock face; the second hand is the accent colour. */
+    private inner class AnalogClock(private val zone: ZoneId, private val seconds: Boolean) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+        private val tick = Runnable { invalidate() }
+
+        override fun onDraw(canvas: Canvas) {
+            val r = minOf(width, height) / 2f
+            val cx = width / 2f; val cy = height / 2f
+            paint.style = Paint.Style.FILL; paint.color = 0xFF2B2D31.toInt(); canvas.drawCircle(cx, cy, r, paint)
+            paint.color = 0xFFEDEDED.toInt()
+            for (i in 0 until 12) {
+                val a = Math.toRadians(i * 30.0)
+                val len = if (i % 3 == 0) r * 0.12f else r * 0.06f
+                paint.strokeWidth = if (i % 3 == 0) r * 0.045f else r * 0.025f
+                canvas.drawLine(cx + Math.sin(a).toFloat() * (r * 0.9f - len), cy - Math.cos(a).toFloat() * (r * 0.9f - len),
+                    cx + Math.sin(a).toFloat() * r * 0.9f, cy - Math.cos(a).toFloat() * r * 0.9f, paint)
+            }
+            val now = ZonedDateTime.now(zone)
+            val sec = now.second + now.nano / 1e9
+            val min = now.minute + sec / 60
+            val hour = (now.hour % 12) + min / 60
+            hand(canvas, cx, cy, hour * 30.0, r * 0.5f, r * 0.07f, Color.WHITE)
+            hand(canvas, cx, cy, min * 6.0, r * 0.75f, r * 0.05f, Color.WHITE)
+            if (seconds) hand(canvas, cx, cy, sec * 6.0, r * 0.82f, r * 0.02f, accent)
+            paint.style = Paint.Style.FILL; paint.color = if (seconds) accent else Color.WHITE
+            canvas.drawCircle(cx, cy, r * 0.045f, paint)
+            if (seconds) postDelayed(tick, 1000L - System.currentTimeMillis() % 1000)
+        }
+
+        private fun hand(canvas: Canvas, cx: Float, cy: Float, degrees: Double, length: Float, width: Float, color: Int) {
+            val a = Math.toRadians(degrees)
+            paint.color = color; paint.strokeWidth = width
+            canvas.drawLine(cx, cy, cx + Math.sin(a).toFloat() * length, cy - Math.cos(a).toFloat() * length, paint)
+        }
+
+        override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
+    }
+
+    private fun worldClock(): View {
+        val saved = prefs.getString("world_clocks", "").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            .mapNotNull { try { ZoneId.of(it) } catch (_: Exception) { null } }
+        val zones = (saved.ifEmpty { listOf(ZoneId.systemDefault(), ZoneId.of("Europe/London"), ZoneId.of("America/New_York"), ZoneId.of("Asia/Tokyo")) }).take(5)
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; background = background(); setPadding(dp(8), dp(12), dp(8), dp(12)) }
+        val here = ZonedDateTime.now(ZoneId.systemDefault()).offset.totalSeconds
+        zones.forEach { zone ->
+            val diff = (ZonedDateTime.now(zone).offset.totalSeconds - here) / 3600.0
+            val offset = when {
+                diff == 0.0 -> context.getString(R.string.widget_today)
+                else -> (if (diff > 0) "+" else "") + (if (diff % 1.0 == 0.0) diff.toInt().toString() else diff.toString()) + "h"
+            }
+            val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            col.addView(AnalogClock(zone, false), LinearLayout.LayoutParams(-1, 0, 1f).apply { setMargins(dp(4), 0, dp(4), dp(6)) })
+            val name = if (zone == ZoneId.systemDefault()) context.getString(R.string.widget_here) else zone.id.substringAfterLast('/').replace('_', ' ')
+            col.addView(text(name, 12f, Color.WHITE, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            col.addView(text(offset, 11f, 0xFFA0A0A0.toInt()))
+            row.addView(col, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        return row
+    }
+
+    // Calendar ------------------------------------------------------------------------------------------
+
+    private fun calendar(): View = column().apply {
+        val cal = java.util.Calendar.getInstance()
+        addView(text(android.text.format.DateFormat.format("MMMM yyyy", cal).toString().uppercase(), 12f, accent, true))
+        val first = (cal.clone() as java.util.Calendar).apply { set(java.util.Calendar.DAY_OF_MONTH, 1) }
+        val offset = (first.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
+        val days = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+        val today = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        val grid = android.widget.GridLayout(context).apply { columnCount = 7 }
+        listOf("M", "T", "W", "T", "F", "S", "S").forEach { grid.addView(cell(it, false, 0xFF909090.toInt())) }
+        repeat(offset) { grid.addView(cell("", false, 0)) }
+        for (d in 1..days) grid.addView(cell(d.toString(), d == today, Color.WHITE))
+        addView(grid, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) })
+    }
+
+    private fun cell(value: String, today: Boolean, color: Int) = TextView(context).apply {
+        text = value; setTextColor(if (today) Color.BLACK else color); setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f); gravity = Gravity.CENTER
+        if (today) background = GradientDrawable().apply { setColor(accent); shape = GradientDrawable.OVAL }
+        layoutParams = android.widget.GridLayout.LayoutParams().apply { width = dp(26); height = dp(22) }
+    }
+
+    private data class Event(val title: String, val start: Long, val allDay: Boolean)
+
+    private fun upcomingEvents(): List<Event>? {
+        if (context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return null
+        val now = System.currentTimeMillis()
+        val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().appendPath(now.toString()).appendPath((now + 7 * 86_400_000L).toString()).build()
+        return try {
+            context.contentResolver.query(uri, arrayOf(CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.END),
+                null, null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
+                val out = ArrayList<Event>()
+                while (c.moveToNext() && out.size < 4) {
+                    if (c.getLong(3) < now) continue
+                    out.add(Event(c.getString(0).orEmpty().ifBlank { context.getString(R.string.widget_untitled) }, c.getLong(1), c.getInt(2) == 1))
+                }
+                out
+            } ?: emptyList()
+        } catch (_: Exception) { emptyList() }
+    }
+
+    private fun upNext(): View = column().apply {
+        addView(title(R.string.widget_up_next))
+        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        addView(body, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+        fun fill() {
+            body.removeAllViews()
+            val events = upcomingEvents()
+            when {
+                events == null -> body.addView(text(context.getString(R.string.widget_calendar_access), 13f, 0xFFA0A0A0.toInt()))
+                events.isEmpty() -> body.addView(text(context.getString(R.string.widget_no_events), 14f, 0xFFA0A0A0.toInt()))
+                else -> events.forEach { e ->
+                    val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(3), 0, dp(3)) }
+                    row.addView(View(context).apply { background = GradientDrawable().apply { setColor(accent); cornerRadius = dp(2).toFloat() } }, LinearLayout.LayoutParams(dp(3), dp(30)).apply { marginEnd = dp(8) })
+                    val lines = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+                    lines.addView(text(e.title, 14f, Color.WHITE, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                    val whenText = if (e.allDay) context.getString(R.string.widget_all_day) else android.text.format.DateUtils.formatDateTime(context, e.start,
+                        android.text.format.DateUtils.FORMAT_SHOW_TIME or android.text.format.DateUtils.FORMAT_SHOW_WEEKDAY or android.text.format.DateUtils.FORMAT_ABBREV_WEEKDAY)
+                    lines.addView(text(whenText, 12f, 0xFFA0A0A0.toInt()))
+                    row.addView(lines)
+                    body.addView(row)
+                }
+            }
+        }
+        fill()
+        refreshWhileShown(this, 60_000) { fill() }
+    }
+
+    // Weather -------------------------------------------------------------------------------------------
+
+    private fun weather(): View = column().apply {
+        val heading = title(R.string.widget_weather)
+        addView(heading)
+        val body = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        addView(body, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) })
+        body.addView(text(context.getString(R.string.widget_loading), 13f, 0xFFA0A0A0.toInt()))
+        val scope = scopeFor(this)
+        fun load() = scope.launch(Dispatchers.Main) {
+            body.removeAllViews()
+            when (val state = Weather.load(context)) {
+                Weather.State.Off -> body.addView(text(context.getString(R.string.nc_weather_off), 13f, 0xFFA0A0A0.toInt()))
+                Weather.State.NoCity -> body.addView(text(context.getString(R.string.nc_weather_no_city), 13f, 0xFFA0A0A0.toInt()))
+                Weather.State.Unavailable -> body.addView(text(context.getString(R.string.nc_weather_failed), 13f, 0xFFA0A0A0.toInt()))
+                is Weather.State.Ready -> {
+                    heading.text = state.forecast.place.uppercase()
+                    val now = state.forecast.hours.firstOrNull()
+                    if (now != null) {
+                        val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+                        top.addView(text("${now.temperature}°", 34f, Color.WHITE))
+                        top.addView(ImageView(context).apply { setImageResource(now.icon); setColorFilter(Color.WHITE) }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginStart = dp(10) })
+                        body.addView(top)
+                    }
+                    val row = LinearLayout(context).apply { setPadding(0, dp(6), 0, 0) }
+                    state.forecast.hours.forEach { hour ->
+                        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+                        col.addView(text(hour.label, 11f, 0xFFA0A0A0.toInt()))
+                        col.addView(ImageView(context).apply { setImageResource(hour.icon); setColorFilter(Color.WHITE) }, LinearLayout.LayoutParams(dp(22), dp(24)))
+                        col.addView(text("${hour.temperature}°", 12f, Color.WHITE, true))
+                        row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+                    }
+                    body.addView(row)
+                }
+            }
+        }
+        load()
+        refreshWhileShown(this, 30 * 60_000L) { load() }
+    }
+
+    // Battery, storage and memory -----------------------------------------------------------------------
+
+    /** A ring with a value in the middle. */
+    private inner class Ring(var fraction: Float, var color: Int, var label: String) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+        private val label2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
+        fun set(f: Float, c: Int, l: String) { fraction = f; color = c; label = l; invalidate() }
+        override fun onDraw(canvas: Canvas) {
+            val size = minOf(width, height).toFloat()
+            val stroke = size * 0.11f
+            val box = RectF((width - size) / 2 + stroke / 2, (height - size) / 2 + stroke / 2, (width + size) / 2 - stroke / 2, (height + size) / 2 - stroke / 2)
+            paint.strokeWidth = stroke; paint.color = 0x33FFFFFF
+            canvas.drawArc(box, 0f, 360f, false, paint)
+            paint.color = color
+            canvas.drawArc(box, -90f, 360f * fraction.coerceIn(0f, 1f), false, paint)
+            label2.textSize = size * 0.26f
+            canvas.drawText(label, width / 2f, height / 2f + label2.textSize * 0.35f, label2)
+        }
+    }
+
+    private fun battery(): View = column().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        addView(title(R.string.widget_battery))
+        val ring = Ring(0f, accent, "")
+        addView(ring, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6); bottomMargin = dp(4) })
+        val status = text("", 12f, 0xFFA0A0A0.toInt()).apply { gravity = Gravity.CENTER }
+        addView(status)
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                val charging = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+                ring.set(level / 100f, if (charging) 0xFF30D158.toInt() else if (level <= 20) 0xFFFF453A.toInt() else accent, "$level%")
+                status.text = context.getString(if (charging) R.string.widget_charging else R.string.widget_on_battery)
+            }
+        }
+        addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { receiver.onReceive(context, it) }
+            }
+            override fun onViewDetachedFromWindow(v: View) { try { context.unregisterReceiver(receiver) } catch (_: Exception) {} }
+        })
+    }
+
+    private fun gigabytes(bytes: Long) = String.format("%.1f GB", bytes / 1_073_741_824.0)
+
+    private fun storage(): View = column().apply {
+        addView(title(R.string.widget_storage))
+        val rings = LinearLayout(context).apply { gravity = Gravity.CENTER }
+        val disk = Ring(0f, accent, ""); val mem = Ring(0f, 0xFF30D158.toInt(), "")
+        val diskText = text("", 11f, 0xFFA0A0A0.toInt()).apply { gravity = Gravity.CENTER }
+        val memText = text("", 11f, 0xFFA0A0A0.toInt()).apply { gravity = Gravity.CENTER }
+        fun pair(ring: Ring, name: Int, caption: TextView) = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            addView(ring, LinearLayout.LayoutParams(-1, 0, 1f))
+            addView(text(context.getString(name), 12f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
+            addView(caption)
+        }
+        rings.addView(pair(disk, R.string.widget_disk, diskText), LinearLayout.LayoutParams(0, -1, 1f))
+        rings.addView(pair(mem, R.string.widget_memory, memText), LinearLayout.LayoutParams(0, -1, 1f))
+        addView(rings, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) })
+        fun refresh() {
+            val fs = StatFs(Environment.getDataDirectory().path)
+            val total = fs.totalBytes; val free = fs.availableBytes
+            disk.set((total - free) / total.toFloat(), accent, "${((total - free) * 100 / total)}%")
+            diskText.text = context.getString(R.string.widget_free, gigabytes(free))
+            val info = ActivityManager.MemoryInfo()
+            context.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
+            mem.set((info.totalMem - info.availMem) / info.totalMem.toFloat(), 0xFF30D158.toInt(), "${(info.totalMem - info.availMem) * 100 / info.totalMem}%")
+            memText.text = context.getString(R.string.widget_free, gigabytes(info.availMem))
+        }
+        refresh()
+        refreshWhileShown(this, 5_000) { refresh() }
+    }
+
+    // Notes and reminders -------------------------------------------------------------------------------
+
+    private fun notes(id: Int): View = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        background = GradientDrawable().apply { setColor(0xFFF5D547.toInt()); cornerRadius = dp(22).toFloat() }
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        addView(text(context.getString(R.string.widget_notes).uppercase(), 11f, 0xFF7A6200.toInt(), true))
+        addView(EditText(context).apply {
+            setText(prefs.getString("widget_note_$id", ""))
+            hint = context.getString(R.string.widget_note_hint); setHintTextColor(0x99403500.toInt())
+            setTextColor(0xFF2B2300.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            background = null; gravity = Gravity.TOP or Gravity.START; setPadding(0, dp(6), 0, 0)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun afterTextChanged(s: android.text.Editable?) { prefs.edit().putString("widget_note_$id", s.toString()).apply() }
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            })
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    private class Todo(var text: String, var done: Boolean)
+
+    private fun reminders(id: Int): View = column().apply {
+        addView(title(R.string.widget_reminders))
+        val key = "widget_todo_$id"
+        val items = ArrayList<Todo>()
+        try { JSONArray(prefs.getString(key, "[]")).let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { items.add(Todo(it.getString("t"), it.getBoolean("d"))) } } } catch (_: Exception) {}
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        fun save() = prefs.edit().putString(key, JSONArray().also { a -> items.forEach { a.put(org.json.JSONObject().put("t", it.text).put("d", it.done)) } }.toString()).apply()
+        fun fill() {
+            list.removeAllViews()
+            items.forEach { item ->
+                val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, dp(4)) }
+                row.addView(View(context).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        if (item.done) setColor(accent) else { setColor(0); setStroke(dp(2), 0xFF8A8A8A.toInt()) }
+                    }
+                }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(10) })
+                row.addView(text(item.text, 14f, if (item.done) 0xFF7A7A7A.toInt() else Color.WHITE).apply {
+                    if (item.done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                row.setOnClickListener { item.done = !item.done; save(); fill() }
+                row.setOnLongClickListener { items.remove(item); save(); fill(); true }
+                list.addView(row)
+            }
+        }
+        fill()
+        addView(ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) })
+        addView(EditText(context).apply {
+            hint = context.getString(R.string.widget_new_reminder); setHintTextColor(0xFF7A7A7A.toInt())
+            setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setSingleLine()
+            imeOptions = EditorInfo.IME_ACTION_DONE
+            background = null; setPadding(0, dp(6), 0, dp(2))
+            setOnEditorActionListener { v, _, _ ->
+                val t = v.text.toString().trim()
+                if (t.isNotEmpty()) { items.add(Todo(t, false)); save(); fill(); v.text = "" }
+                true
+            }
+        })
+    }
+
+    // Now playing ---------------------------------------------------------------------------------------
+
+    private fun activeController(): MediaController? = try {
+        context.getSystemService(MediaSessionManager::class.java)
+            .getActiveSessions(ComponentName(context, NotificationService::class.java))
+            .let { list -> list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list.firstOrNull() }
+    } catch (_: Exception) { null }
+
+    private fun nowPlaying(): View = LinearLayout(context).apply {
+        background = background(); gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12))
+        val art = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply { setColor(0xFF3A3C41.toInt()); cornerRadius = dp(10).toFloat() }
+            clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, dpf(10f)) }
+            }
+            setImageResource(R.drawable.ic_audio_music)
+            imageTintList = android.content.res.ColorStateList.valueOf(0xFF8A8A8A.toInt())
+        }
+        addView(art, LinearLayout.LayoutParams(dp(84), dp(84)).apply { marginEnd = dp(14) })
+        val right = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val song = text(context.getString(R.string.widget_nothing_playing), 15f, Color.WHITE, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        val artist = text("", 13f, 0xFFA0A0A0.toInt()).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        right.addView(song); right.addView(artist)
+        val buttons = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
+        var controller: MediaController? = null
+        var refreshCard: () -> Unit = {}
+        fun button(icon: Int, action: (MediaController) -> Unit) = ImageView(context).apply {
+            setImageResource(icon); setColorFilter(Color.WHITE); setPadding(dp(8), dp(8), dp(8), dp(8))
+            setOnClickListener { controller?.let(action); main.postDelayed({ refreshCard() }, 350) }
+        }
+        val previous = button(android.R.drawable.ic_media_previous) { it.transportControls.skipToPrevious() }
+        val play = button(android.R.drawable.ic_media_play) {
+            if (it.playbackState?.state == PlaybackState.STATE_PLAYING) it.transportControls.pause() else it.transportControls.play()
+        }
+        val next = button(android.R.drawable.ic_media_next) { it.transportControls.skipToNext() }
+        listOf(previous, play, next).forEach { buttons.addView(it, LinearLayout.LayoutParams(dp(40), dp(40))) }
+        right.addView(buttons)
+        addView(right, LinearLayout.LayoutParams(0, -2, 1f))
+        fun refresh() {
+            controller = activeController()
+            val c = controller
+            val meta = c?.metadata
+            song.text = meta?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: context.getString(R.string.widget_nothing_playing)
+            artist.text = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: ""
+            val bitmap = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+            if (bitmap != null) { art.imageTintList = null; art.setImageBitmap(bitmap) }
+            else { art.setImageResource(R.drawable.ic_audio_music); art.imageTintList = android.content.res.ColorStateList.valueOf(0xFF8A8A8A.toInt()) }
+            play.setImageResource(if (c?.playbackState?.state == PlaybackState.STATE_PLAYING) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+            buttons.alpha = if (c == null) 0.4f else 1f
+        }
+        refreshCard = { refresh() }
+        refresh()
+        refreshWhileShown(this, 2_000) { refresh() }
+    }
+
+    // Lifecycle -----------------------------------------------------------------------------------------
+
+    /** Runs [action] every [period] ms while [view] is on screen. */
+    private fun refreshWhileShown(view: View, period: Long, action: () -> Unit) {
+        val tick = object : Runnable { override fun run() { action(); main.postDelayed(this, period) } }
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { main.removeCallbacks(tick); main.postDelayed(tick, period) }
+            override fun onViewDetachedFromWindow(v: View) { main.removeCallbacks(tick) }
+        })
+    }
+
+    private fun scopeFor(view: View): CoroutineScope {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) { scope.cancel() }
+        })
+        return scope
+    }
+}

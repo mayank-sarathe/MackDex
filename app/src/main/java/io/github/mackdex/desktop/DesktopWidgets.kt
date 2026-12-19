@@ -66,14 +66,15 @@ class DesktopWidgets(private val activity: Activity, private val layer: FrameLay
         prefs.edit().putString(KEY, a.toString()).apply()
     }
 
+    // Built on use so the accent follows the layout chosen now.
+    private val cards: WidgetCards get() =
+        WidgetCards(activity, ShellLayout.from(prefs).let { if (it == ShellLayout.BAR_DOCK) 0xFFFF453A.toInt() else WinStyle(it).accent })
+
     private fun render() {
         layer.removeAllViews()
         entries.toList().forEach { e ->
-            val content: View? = when (e.kind) {
-                CLOCK -> clockCard()
-                CALENDAR -> calendarCard()
-                else -> hostView(e)
-            }
+            val kind = WidgetCards.Kind.of(e.kind)
+            val content: View? = if (kind != null) cards.create(kind, e.id) else hostView(e)
             if (content == null) { entries.remove(e); return@forEach }
             layer.addView(Movable(activity, e, content), FrameLayout.LayoutParams(e.w, e.h).apply { leftMargin = e.x; topMargin = e.y })
         }
@@ -88,72 +89,62 @@ class DesktopWidgets(private val activity: Activity, private val layer: FrameLay
         }
     }
 
-    private fun card(radius: Int = 22) = GradientDrawable().apply { setColor(0xCC202124.toInt()); cornerRadius = dp(radius).toFloat() }
-
-    private fun clockCard(): View = LinearLayout(activity).apply {
-        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-        background = card()
-        addView(TextClock(activity).apply {
-            format12Hour = "h:mm"; format24Hour = "HH:mm"
-            setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 46f); gravity = Gravity.CENTER
-        })
-        addView(TextClock(activity).apply {
-            format12Hour = "EEEE, d MMMM"; format24Hour = "EEEE, d MMMM"
-            setTextColor(0xFFB0B0B0.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); gravity = Gravity.CENTER
-        })
-    }
-
-    private fun calendarCard(): View = LinearLayout(activity).apply {
-        orientation = LinearLayout.VERTICAL
-        background = card()
-        setPadding(dp(14), dp(10), dp(14), dp(10))
-        val cal = java.util.Calendar.getInstance()
-        addView(TextView(activity).apply {
-            text = android.text.format.DateFormat.format("MMMM yyyy", cal).toString().uppercase()
-            setTextColor(0xFFFF6B6B.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-        })
-        val first = (cal.clone() as java.util.Calendar).apply { set(java.util.Calendar.DAY_OF_MONTH, 1) }
-        val offset = (first.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
-        val days = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
-        val today = cal.get(java.util.Calendar.DAY_OF_MONTH)
-        val names = listOf("M", "T", "W", "T", "F", "S", "S")
-        val grid = android.widget.GridLayout(activity).apply { columnCount = 7 }
-        names.forEach { grid.addView(cell(it, false, 0xFF909090.toInt())) }
-        repeat(offset) { grid.addView(cell("", false, 0)) }
-        for (d in 1..days) grid.addView(cell(d.toString(), d == today, Color.WHITE))
-        addView(grid, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) })
-    }
-
-    private fun cell(text: String, today: Boolean, color: Int) = TextView(activity).apply {
-        this.text = text; setTextColor(color); setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f); gravity = Gravity.CENTER
-        if (today) background = GradientDrawable().apply { setColor(0xFFFF453A.toInt()); shape = GradientDrawable.OVAL }
-        layoutParams = android.widget.GridLayout.LayoutParams().apply { width = dp(26); height = dp(22) }
-    }
-
-    /** The widget picker: built-in cards first, then every installed widget. */
+    /** The widget gallery: a preview of every MackDex widget first, then the widgets other apps offer. */
     fun showPicker() {
-        val list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8)) }
+        val dialogWidth = (activity.resources.displayMetrics.widthPixels * 0.62f).toInt().coerceAtMost(dp(760))
+        val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
         var dialog: AlertDialog? = null
-        fun row(title: String, subtitle: String, action: () -> Unit) {
-            list.addView(LinearLayout(activity).apply {
-                orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12))
-                addView(TextView(activity).apply { text = title; setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f) })
-                addView(TextView(activity).apply { text = subtitle; setTextColor(0xFF9AA0A6.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f) })
-                setOnClickListener { dialog?.dismiss(); action() }
-            })
+        fun heading(text: String) = root.addView(TextView(activity).apply {
+            this.text = text.uppercase(); setTextColor(0xFF9AA0A6.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(typeface, android.graphics.Typeface.BOLD); setPadding(dp(4), dp(14), 0, dp(8))
+        })
+        heading("MackDex")
+        val columns = 3
+        val tile = (dialogWidth - dp(60) - dp(12) * (columns - 1)) / columns
+        val grid = android.widget.GridLayout(activity).apply { columnCount = columns }
+        WidgetCards.Kind.entries.forEach { kind ->
+            val natW = dp(kind.width); val natH = dp(kind.height)
+            val scale = (tile.toFloat() / natW).coerceAtMost(1f)
+            val shown = (natH * scale).toInt() + dp(12)
+            val preview = FrameLayout(activity).apply {
+                clipChildren = true; clipToPadding = false
+                background = GradientDrawable().apply { setColor(0xFF3B3D42.toInt()); cornerRadius = dp(18).toFloat() }
+            }
+            val live = cards.create(kind, 0)
+            // Draw the card at its real size, then shrink it to fit the tile.
+            live.scaleX = scale; live.scaleY = scale
+            preview.addView(live, FrameLayout.LayoutParams(natW, natH).apply { gravity = Gravity.CENTER })
+            val choose = { dialog?.dismiss(); addBuiltIn(kind.key, natW, natH) }
+            // A cover on top keeps the live preview from taking the tap itself.
+            preview.addView(View(activity).apply { setOnClickListener { choose() } }, FrameLayout.LayoutParams(-1, -1))
+            val column = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(12))
+                addView(preview, LinearLayout.LayoutParams(tile, shown))
+                addView(TextView(activity).apply {
+                    text = activity.getString(kind.title); setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setPadding(dp(2), dp(6), 0, 0)
+                })
+                setOnClickListener { choose() }
+            }
+            grid.addView(column, android.widget.GridLayout.LayoutParams().apply { width = tile; setMargins(0, 0, dp(12), 0) })
         }
-        row(activity.getString(R.string.widget_clock), "MackDex") { addBuiltIn(CLOCK, dp(260), dp(130)) }
-        row(activity.getString(R.string.widget_calendar), "MackDex") { addBuiltIn(CALENDAR, dp(240), dp(210)) }
-        manager.installedProviders.sortedBy { it.loadLabel(activity.packageManager).toString().lowercase() }.forEach { p ->
+        root.addView(grid)
+        val providers = manager.installedProviders.sortedBy { it.loadLabel(activity.packageManager).toString().lowercase() }
+        if (providers.isNotEmpty()) heading(activity.getString(R.string.widget_from_apps))
+        providers.forEach { p ->
             val app = try { activity.packageManager.getApplicationLabel(activity.packageManager.getApplicationInfo(p.provider.packageName, 0)).toString() } catch (_: Exception) { p.provider.packageName }
-            row(p.loadLabel(activity.packageManager).toString(), app) { bind(p) }
+            root.addView(LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10))
+                addView(TextView(activity).apply { text = p.loadLabel(activity.packageManager).toString(); setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f) })
+                addView(TextView(activity).apply { text = app; setTextColor(0xFF9AA0A6.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f) })
+                setOnClickListener { dialog?.dismiss(); bind(p) }
+            })
         }
         dialog = AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(R.string.widget_add)
-            .setView(ScrollView(activity).apply { addView(list) })
+            .setView(ScrollView(activity).apply { addView(root) })
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+        dialog.window?.setLayout(dialogWidth, (activity.resources.displayMetrics.heightPixels * 0.86f).toInt())
     }
 
     private fun nextBuiltInId() = (entries.minOfOrNull { it.id } ?: 0).coerceAtMost(0) - 1
@@ -228,7 +219,7 @@ class DesktopWidgets(private val activity: Activity, private val layer: FrameLay
     }
 
     private fun remove(e: Entry) {
-        if (e.kind == "host") host.deleteAppWidgetId(e.id)
+        if (e.kind == "host") host.deleteAppWidgetId(e.id) else cards.forget(e.id)
         entries.remove(e); render()
     }
 
@@ -317,7 +308,5 @@ class DesktopWidgets(private val activity: Activity, private val layer: FrameLay
         const val REQ_CONFIGURE = 4102
         private const val HOST_ID = 1024
         private const val KEY = "desktop_widgets"
-        private const val CLOCK = "builtin_clock"
-        private const val CALENDAR = "builtin_calendar"
     }
 }
