@@ -94,10 +94,13 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
             val actions = ArrayList<Action>()
             actions.add(Action(R.drawable.ic_wallpaper, getString(R.string.change_wallpaper)))
             actions.add(Action(R.drawable.ic_fullscreen, getString(R.string.display_settings)))
+            actions.add(Action(R.drawable.ic_fullscreen, getString(R.string.mackdex_settings_entry)))
             actionsLv.adapter = AppActionsAdapter(this, actions)
             actionsLv.setOnItemClickListener { adapterView, _, position, _ ->
                 val action = adapterView.getItemAtPosition(position) as Action
-                if (action.text == getString(R.string.change_wallpaper)) startActivityForResult(
+                if (action.text == getString(R.string.mackdex_settings_entry)) startActivity(
+                    Intent(this, MainActivity::class.java)
+                ) else if (action.text == getString(R.string.change_wallpaper)) startActivityForResult(
                     Intent.createChooser(
                         Intent(Intent.ACTION_SET_WALLPAPER),
                         getString(R.string.change_wallpaper)

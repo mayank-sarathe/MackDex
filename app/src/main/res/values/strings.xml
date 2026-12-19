@@ -297,8 +297,9 @@
 
     <!-- Desktop -->
     <string name="lets_start">Let\'s start</string>
-    <string name="change_wallpaper">Change wallpaper</string>
-    <string name="display_settings">Display settings</string>
+    <string name="change_wallpaper">Change Desktop Background…</string>
+    <string name="display_settings">Displays Settings…</string>
+    <string name="mackdex_settings_entry">MackDex Settings…</string>
 
     <!-- Toasts -->
     <string name="start_message">MackDex started</string>

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Settings list restyled like System Settings: grouped rounded rows with coloured icon tiles.
+- Desktop right-click menu renamed in macOS wording and gained "MackDex Settings…".
+
 - Notification banners: a card slides in at the top right when a notification arrives, and goes after five seconds; tap it to open the notification (switch under Appearance > Notifications). On HyperOS, allow Autostart for MackDex or the system will not start the notification listener after an update.
 - Hold the green button (or the maximise button) for a menu: tile the window to the left or right, fill the screen, or enter/leave full screen. A full-screen app is made a floating window first.
 
