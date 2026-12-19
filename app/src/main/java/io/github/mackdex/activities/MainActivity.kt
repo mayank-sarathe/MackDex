@@ -203,11 +203,7 @@ class MainActivity : AppCompatActivity() {
         when {
             ShizukuManager.hasPermission -> runShizukuSetup()
             ShizukuManager.isRunning -> Shizuku.requestPermission(ShizukuManager.REQUEST_CODE)
-            ShizukuManager.isInstalled(this) -> {
-                Toast.makeText(this, R.string.shizuku_is_not_running, Toast.LENGTH_LONG).show()
-                ShizukuManager.openShizukuApp(this)
-            }
-            else -> Toast.makeText(this, R.string.shizuku_not_installed, Toast.LENGTH_LONG).show()
+            else -> startActivity(Intent(this, PairingActivity::class.java))
         }
     }
 

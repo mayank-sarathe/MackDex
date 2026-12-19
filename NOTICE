@@ -24,3 +24,7 @@ No YukiOS code is included.
 MackDex's built-in debug bridge client (privileged/AdbShell.kt) was written for MackDex from the
 public adb protocol. Shizuku (https://github.com/RikkaApps/Shizuku, Apache License 2.0) is used as an
 optional separate app and as the reference for how an app can start privileged services.
+
+app/src/main/cpp/adb_pairing.cpp (Wireless debugging pairing handshake) is adapted from Shizuku,
+Copyright (c) RikkaApps, licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). It links BoringSSL, Conscrypt and Bouncy Castle.

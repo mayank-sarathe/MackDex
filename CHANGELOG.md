@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pair with Wireless debugging from inside MackDex, no computer and no Shizuku: a new setup screen (and a notification where you type the six-digit code, so the Settings dialog stays open). Includes the SPAKE2 pairing handshake (native code adapted from Shizuku, Apache-2.0), TLS login with MackDex's own key, and automatic discovery of the pairing and connect ports. Tested end to end on the Redmi Pad Pro. Android asks to pair again after a restart.
+
 - Built-in shell access (first step of replacing Shizuku): MackDex now has its own client for the Android debug bridge and uses it before Shizuku whenever the device's adb daemon listens on TCP (`adb tcpip 5555` once after each boot). Commands such as setting the default home app, toggling system settings and granting permissions then run without Shizuku. Pairing over Wireless debugging and window control without Shizuku are not done yet.
 
 - Desktop widgets in every layout: right-click or long-press the desktop and choose Add widget. Built-in Clock and Calendar cards, plus any widget your apps provide (Android asks once to allow MackDex to host it). Long-press a widget to drag it, or release to resize or remove it.

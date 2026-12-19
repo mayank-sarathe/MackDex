@@ -572,4 +572,21 @@
     <string name="widget_bigger">Bigger</string>
     <string name="widget_smaller">Smaller</string>
     <string name="widget_remove">Remove widget</string>
+    <string name="pair_title">Set up MackDex access</string>
+    <string name="pair_intro">MackDex can give itself the permissions it needs through Wireless debugging, without Shizuku or a computer. You do this once; Android asks again after a restart.</string>
+    <string name="pair_open_settings">Open Developer options</string>
+    <string name="pair_steps">1. Turn on Wireless debugging (connect to Wi-Fi first).\n2. Tap Wireless debugging, then Pair device with pairing code.\n3. Keep that dialog open. Come back here, type the six-digit code, and tap Pair. The port fills in by itself; if not, type the number after the colon.</string>
+    <string name="pair_port_hint">Pairing port</string>
+    <string name="pair_code_hint">Six-digit pairing code</string>
+    <string name="pair_button">Pair</string>
+    <string name="pair_need_both">Enter the port and the six-digit code.</string>
+    <string name="pair_working">Pairing…</string>
+    <string name="pair_connected">Connected. MackDex now has its own shell access.</string>
+    <string name="pair_paired_not_connected">Paired, but MackDex could not connect yet. Make sure Wireless debugging is still on, then reopen this screen.</string>
+    <string name="pair_wrong_code">That code was not accepted. Check the code in the pairing dialog and try again.</string>
+    <string name="pair_failed">Pairing failed</string>
+    <string name="pair_use_notification">Type the code in a notification instead (recommended on phones)</string>
+    <string name="pair_notification_text">Open Wireless debugging, tap Pair device with pairing code, then enter the six-digit code here.</string>
+    <string name="pair_enter_code">Enter code</string>
+    <string name="pair_no_port">Could not find the pairing dialog. Keep Pair device with pairing code open and try again.</string>
 </resources>

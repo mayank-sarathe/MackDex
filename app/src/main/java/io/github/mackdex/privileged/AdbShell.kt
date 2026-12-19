@@ -37,6 +37,8 @@ object AdbShell {
     private const val A_OKAY = 0x59414b4f
     private const val A_CLSE = 0x45534c43
     private const val A_WRTE = 0x45545257
+    private const val A_STLS = 0x534C5453
+    private const val STLS_VERSION = 0x01000000
     private const val VERSION = 0x01000000
     private const val MAX_DATA = 256 * 1024
     private const val AUTH_TOKEN = 1
@@ -48,12 +50,31 @@ object AdbShell {
 
     @Volatile private var appContext: Context? = null
     @Volatile private var port = DEFAULT_PORT
+    private const val PREF_TLS_PORT = "adb_tls_port"
+    private val candidatePorts: List<Int> get() = buildList {
+        add(DEFAULT_PORT)
+        val saved = appContext?.let { android.preference.PreferenceManager.getDefaultSharedPreferences(it).getInt(PREF_TLS_PORT, 0) } ?: 0
+        if (saved != 0) add(saved)
+    }
     @Volatile private var lastCheck = 0L
     @Volatile private var lastResult = false
 
     fun init(context: Context) { appContext = context.applicationContext }
 
-    fun setPort(p: Int) { port = p; lastCheck = 0 }
+    /** Remembers the port of this device's Wireless debugging service, found by discovery. */
+    fun rememberTlsPort(p: Int) {
+        appContext?.let { android.preference.PreferenceManager.getDefaultSharedPreferences(it).edit().putInt(PREF_TLS_PORT, p).apply() }
+        lastCheck = 0
+    }
+
+    /** Tries the known ports, then looks for the Wireless debugging port. Blocks; run off the main thread. */
+    fun connectNow(context: Context): Boolean {
+        init(context)
+        if (refresh()) return true
+        val p = AdbPairing.discoverPort(context, AdbPairing.CONNECT_SERVICE) ?: return false
+        rememberTlsPort(p)
+        return refresh()
+    }
 
     /** True when the debug daemon answers on localhost and accepts MackDex's key. Cached for a few seconds. */
     fun isAvailable(): Boolean {
@@ -79,14 +100,23 @@ object AdbShell {
 
     /** Runs one shell command as the shell user. Throws on connection or authentication failure. */
     fun run(command: String, timeoutMs: Int = 8_000): Output {
+        var last: Exception? = null
+        for (p in candidatePorts) {
+            port = p
+            try { return runOn(command, timeoutMs) } catch (e: java.net.ConnectException) { last = e }
+        }
+        throw last ?: IllegalStateException("no adb port")
+    }
+
+    private fun runOn(command: String, timeoutMs: Int): Output {
         val ctx = appContext ?: throw IllegalStateException("AdbShell.init was not called")
         val key = key(ctx)
         Socket().use { socket ->
             socket.tcpNoDelay = true
             socket.connect(InetSocketAddress("127.0.0.1", port), 1_500)
             socket.soTimeout = timeoutMs
-            val input = DataInputStream(socket.getInputStream())
-            val output = socket.getOutputStream()
+            var input = DataInputStream(socket.getInputStream())
+            var output: java.io.OutputStream = socket.getOutputStream()
             fun send(cmd: Int, a0: Int, a1: Int, data: ByteArray = ByteArray(0)) {
                 val b = ByteBuffer.allocate(24 + data.size).order(ByteOrder.LITTLE_ENDIAN)
                 var sum = 0
@@ -105,6 +135,15 @@ object AdbShell {
 
             send(A_CNXN, VERSION, MAX_DATA, "host::mackdex\u0000".toByteArray())
             var msg = read()
+            if (msg.cmd == A_STLS) {
+                // Wireless debugging: switch the connection to TLS, using the certificate of the paired key.
+                send(A_STLS, STLS_VERSION, 0)
+                val ssl = AdbTls.context(key).socketFactory.createSocket(socket, "127.0.0.1", port, true) as javax.net.ssl.SSLSocket
+                ssl.startHandshake()
+                input = DataInputStream(ssl.inputStream)
+                output = ssl.outputStream
+                msg = read()
+            }
             var triedKey = false
             while (msg.cmd == A_AUTH && msg.a0 == AUTH_TOKEN) {
                 if (!triedKey) {
@@ -153,6 +192,8 @@ object AdbShell {
         }
     }
 
+    fun keyPair(context: Context): KeyPair = key(context)
+
     private fun key(context: Context): KeyPair {
         val file = File(context.filesDir, "adb_key")
         if (file.exists()) {
@@ -178,7 +219,7 @@ object AdbShell {
         }
 
     /** The public key in the layout adbd expects: a C struct of 32-bit words, then " name", base64 encoded. */
-    private fun publicKeyBlob(key: KeyPair): ByteArray {
+    internal fun publicKeyBlob(key: KeyPair): ByteArray {
         val pub = key.public as RSAPublicKey
         val n = pub.modulus
         val words = 64
