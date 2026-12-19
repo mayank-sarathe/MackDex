@@ -29,6 +29,8 @@ class DockAppAdapter(
     private val dragStarter: DragStarter? = null
 ) : RecyclerView.Adapter<DockAppAdapter.ViewHolder>() {
     private var iconBackground = 0
+    private val win10 = io.github.mackdex.desktop.ShellLayout.from(PreferenceManager.getDefaultSharedPreferences(context)) == io.github.mackdex.desktop.ShellLayout.CLASSIC
+    private val lineAccent get() = if (win10) 0xFF0078D7.toInt() else 0xFF4CC2FF.toInt()
     private val iconPadding: Int
     private val iconTheming: Boolean
     private val tintIndicators: Boolean
@@ -37,7 +39,6 @@ class DockAppAdapter(
         const val INDICATOR_BAR = 0
         const val INDICATOR_DOT = 1
         const val INDICATOR_LINE = 2
-        private const val LINE_ACCENT = 0xFF4CC2FF.toInt()
         private const val LINE_IDLE = 0xFF858585.toInt()
     }
 
@@ -81,7 +82,7 @@ class DockAppAdapter(
                 topMargin = Utils.dpToPx(context, 2)
             }
         }
-        if (indicator == INDICATOR_LINE) itemLayoutView.setBackgroundResource(R.drawable.win_hover_bg)
+        if (indicator == INDICATOR_LINE) itemLayoutView.setBackgroundResource(if (win10) R.drawable.win10_hover_bg else R.drawable.win_hover_bg)
         return ViewHolder(itemLayoutView)
     }
 
@@ -108,7 +109,7 @@ class DockAppAdapter(
                 INDICATOR_LINE -> {
                     mark.layoutParams.width = Utils.dpToPx(context, if (current) 14 else 6)
                     mark.layoutParams.height = Utils.dpToPx(context, 3)
-                    mark.background.mutate().setTint(if (current) LINE_ACCENT else LINE_IDLE)
+                    mark.background.mutate().setTint(if (current) lineAccent else LINE_IDLE)
                 }
 
                 else -> mark.layoutParams.width = Utils.dpToPx(context, if (current) 16 else 8)

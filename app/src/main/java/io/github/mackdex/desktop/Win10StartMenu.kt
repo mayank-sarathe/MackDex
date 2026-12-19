@@ -91,11 +91,14 @@ class Win10StartMenu(
                 override fun afterTextChanged(s: Editable?) = refresh()
             })
             setOnEditorActionListener { _, _, _ ->
-                results().firstOrNull()?.let { listener.onAppClicked(it, this) }
+                (results().getOrNull(selected) ?: results().firstOrNull())?.let { listener.onAppClicked(it, this) }
                 true
             }
             setOnKeyListener { _, code, e ->
-                if (code == KeyEvent.KEYCODE_ESCAPE && e.action == KeyEvent.ACTION_UP) { callbacks.dismiss(); true } else false
+                if (code == KeyEvent.KEYCODE_ESCAPE && e.action == KeyEvent.ACTION_UP) { callbacks.dismiss(); true }
+                else if (e.action == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_DOWN) { move(1); true }
+                else if (e.action == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_UP) { move(-1); true }
+                else false
             }
         }
         middle.addView(search, LinearLayout.LayoutParams(-1, dp(38)).apply { setMargins(dp(10), dp(10), dp(10), dp(6)) })
@@ -135,43 +138,72 @@ class Win10StartMenu(
         try { windowManager.removeView(menu) } catch (_: IllegalArgumentException) {}
     }
 
+    private var selected = -1
+
+    private fun move(delta: Int) {
+        val count = results().size
+        if (count == 0) return
+        selected = if (selected < 0) 0 else (selected + delta).coerceIn(0, count - 1)
+        val adapter = list?.adapter as? AppRows ?: return
+        adapter.notifyDataSetChanged()
+        adapter.positionOf(results()[selected])?.let { list?.scrollToPosition(it) }
+    }
+
     private fun results(): List<App> {
         val q = search.text.toString().trim().lowercase(Locale.getDefault())
         return if (q.isEmpty()) apps else apps.filter { it.name.lowercase(Locale.getDefault()).contains(q) }
     }
 
     private fun refresh() {
+        selected = -1
         list?.adapter = AppRows(results(), search.text.isEmpty())
         ((root?.findViewWithTag<RecyclerView>("tiles"))?.adapter as? TileAdapter)?.notifyDataSetChanged()
     }
 
-    private fun railButton(icon: Int, label: Int, action: () -> Unit) = ImageView(context).apply {
-        setImageResource(icon)
-        setColorFilter(Color.WHITE)
-        contentDescription = context.getString(label)
-        setPadding(dp(14), dp(14), dp(14), dp(14))
-        isClickable = true
-        background = GradientDrawable().apply { setColor(0x00FFFFFF) }
-        foreground = ripple()
-        setOnClickListener { action() }
+    private val railLabels = mutableListOf<TextView>()
+    private var railWide = false
+    private var railView: LinearLayout? = null
+
+    private fun railRow(icon: Int, label: Int, action: () -> Unit, avatar: android.graphics.Bitmap? = null): View {
+        val row = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            foreground = ripple()
+            setOnClickListener { action() }
+            contentDescription = context.getString(label)
+        }
+        row.addView(ImageView(context).apply {
+            if (avatar != null) setImageBitmap(avatar) else { setImageResource(icon); setColorFilter(Color.WHITE) }
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }, LinearLayout.LayoutParams(dp(52), dp(48)))
+        val text = TextView(context).apply {
+            this.text = context.getString(label)
+            setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            visibility = View.GONE
+        }
+        railLabels.add(text)
+        row.addView(text)
+        return row
     }
 
     private fun rail(): View {
+        railLabels.clear()
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xFF1A1A1A.toInt())
         }
-        column.addView(railButton(R.drawable.ic_apps_menu, R.string.start_all_apps) {}, LinearLayout.LayoutParams(-1, dp(48)))
+        railView = column
+        // The menu button widens the rail so the labels show, as on Windows 10.
+        column.addView(railRow(R.drawable.ic_apps_menu, R.string.start_all_apps, {
+            railWide = !railWide
+            railLabels.forEach { it.visibility = if (railWide) View.VISIBLE else View.GONE }
+            root?.let { r -> (r.getChildAt(0).layoutParams as LinearLayout.LayoutParams).width = if (railWide) dp(200) else dp(52); r.requestLayout() }
+        }), LinearLayout.LayoutParams(-1, dp(48)))
         column.addView(View(context), LinearLayout.LayoutParams(-1, 0, 1f))
-        val avatar = ImageView(context).apply {
-            val icon = userIcon
-            if (icon != null) setImageBitmap(icon) else { setImageResource(R.drawable.ic_user); setColorFilter(Color.WHITE) }
-            setPadding(dp(14), dp(14), dp(14), dp(14))
-        }
-        column.addView(avatar, LinearLayout.LayoutParams(-1, dp(48)))
-        column.addView(railButton(R.drawable.ic_folder, R.string.win10_files) { callbacks.files() }, LinearLayout.LayoutParams(-1, dp(48)))
-        column.addView(railButton(R.drawable.ic_settings, R.string.win10_settings) { callbacks.settings() }, LinearLayout.LayoutParams(-1, dp(48)))
-        column.addView(railButton(R.drawable.ic_power, R.string.win10_power) { callbacks.power() }, LinearLayout.LayoutParams(-1, dp(48)))
+        column.addView(railRow(R.drawable.ic_user, R.string.win10_user, {}, userIcon), LinearLayout.LayoutParams(-1, dp(48)))
+        column.addView(railRow(R.drawable.ic_folder, R.string.win10_files, { callbacks.files() }), LinearLayout.LayoutParams(-1, dp(48)))
+        column.addView(railRow(R.drawable.ic_settings, R.string.win10_settings, { callbacks.settings() }), LinearLayout.LayoutParams(-1, dp(48)))
+        column.addView(railRow(R.drawable.ic_power, R.string.win10_power, { callbacks.power() }), LinearLayout.LayoutParams(-1, dp(48)))
         return column
     }
 
@@ -192,6 +224,7 @@ class Win10StartMenu(
                 add(it)
             }
         }
+        fun positionOf(app: App) = rows.indexOf(app).takeIf { it >= 0 }
         override fun getItemCount() = rows.size
         override fun getItemViewType(position: Int) = if (rows[position] is String) 0 else 1
         override fun onCreateViewHolder(parent: ViewGroup, type: Int): Holder {
@@ -219,6 +252,7 @@ class Win10StartMenu(
                 holder.itemView.findViewWithTag<ImageView>("icon").setImageDrawable(row.icon)
                 holder.itemView.setOnClickListener { listener.onAppClicked(row, holder.itemView) }
                 holder.itemView.setOnLongClickListener { listener.onAppLongClicked(row, holder.itemView); true }
+                holder.itemView.setBackgroundColor(if (results().getOrNull(selected) === row) 0xFF3A3A3A.toInt() else 0x00000000)
             } else label.text = row.toString()
         }
     }

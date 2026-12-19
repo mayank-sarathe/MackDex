@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows 10: running-app marker and highlights in Windows 10 blue with square flat hover; the Start menu's menu button widens the left rail to show labels; arrow keys and Enter move through the app list.
+
 - Windows 10 layout (Classic Taskbar): its own Start menu (left rail with user, files, settings and power; alphabetical app list with a search field; flat tiles on the right, slide-up); Action Center quick tiles, sliders and notification panel in flat Windows 10 blue; Action Center bubble in the tray with the waiting count; the same state-aware tray, SIM signal, hidden-icons flyout, toast banners, drag-reorder, hover highlights, Windows shortcuts and MackDex M Start button as Windows 11. Opening quick settings, notifications or Start now closes the others in the Windows layouts.
 
 - Windows 11: a small accent dot beside the clock while notifications are waiting; airplane mode now hides the SIM signal in the taskbar tray; pinned taskbar apps can be dragged to reorder (the scrolling bar no longer steals the touch).

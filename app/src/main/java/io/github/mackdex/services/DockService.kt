@@ -3631,7 +3631,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 }
             }
             startNetworkIndicators(dock!!, showSpeed = false)
-            listOf(appsBtn, statusArea, dateTv).forEach { it.setBackgroundResource(R.drawable.win_hover_bg) }
+            listOf(appsBtn, statusArea, dateTv).forEach { it.setBackgroundResource(if (shellLayout == ShellLayout.CLASSIC) R.drawable.win10_hover_bg else R.drawable.win_hover_bg) }
         }
 
         //Dock handle
