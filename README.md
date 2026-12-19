@@ -152,7 +152,7 @@ Every layout has its own way to see all your open windows and jump between them,
 <td width="50%"><img src="docs/screenshots/win10-alt-tab.jpg" alt="Windows 10 Alt+Tab"><br><sub><b>Windows 10: Alt + Tab.</b> A dimmed screen with flat window pictures and a white frame on the selection.</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/screenshots/chromeos-overview.jpg" alt="ChromeOS overview"><br><sub><b>ChromeOS: Overview.</b> Shift + Esc, F5 or a long-press on the launcher button. Windows sit centred on the screen, like on a Chromebook.</sub></td>
+<td colspan="2"><img src="docs/screenshots/chromeos-overview.jpg" alt="ChromeOS overview"><br><sub><b>ChromeOS: Overview.</b> Shift + Esc, F5, or long-press the launcher button and choose Overview. Windows sit centred on the screen, like on a Chromebook.</sub></td>
 </tr>
 </table>
 

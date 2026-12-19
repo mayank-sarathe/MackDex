@@ -3914,8 +3914,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // dressed as the layout in use (the counterpart of the macOS logo menu).
         appsBtn.setOnContextClickListener { if (!barDockLayout) { showTaskbarMenu(appsBtn); true } else false }
         appsBtn.setOnLongClickListener {
-            if (shellLayout == ShellLayout.SHELF) { toggleMissionControl(); return@setOnLongClickListener true }
-            if (shellLayout.isWindows) { showTaskbarMenu(appsBtn); return@setOnLongClickListener true }
+            if (shellLayout == ShellLayout.SHELF || shellLayout.isWindows) { showTaskbarMenu(appsBtn); return@setOnLongClickListener true }
             launchApp(
                 null, null,
                 Intent(Settings.ACTION_APPLICATION_SETTINGS)
@@ -5361,6 +5360,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         entry(getString(R.string.menu_about_mackdex)) { openAccount(1) }
         entry(getString(R.string.menu_account)) { openAccount(0) }
+        if (chrome) entry(getString(R.string.menu_overview)) { toggleMissionControl() }
         rule()
         heading(getString(R.string.menu_switch_layout))
         listOf(ShellLayout.BAR_DOCK to R.string.layout_name_bar_dock, ShellLayout.CENTERED to R.string.layout_name_centered,

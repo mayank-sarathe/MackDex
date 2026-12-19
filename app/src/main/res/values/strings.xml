@@ -409,6 +409,7 @@
     <string name="menu_tablet_mode">Tablet Mode</string>
     <string name="menu_screenshot">Take Screenshot</string>
     <string name="menu_about_mackdex">About MackDex</string>
+    <string name="menu_overview">Overview</string>
     <string name="menu_account">Account</string>
     <string name="menu_switch_layout">Switch layout</string>
     <string name="menu_lock">Lock Screen</string>
