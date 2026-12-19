@@ -37,6 +37,7 @@ class App : Application() {
         }
         super.onCreate()
         io.github.mackdex.privileged.AdbShell.init(this)
+        io.github.mackdex.utils.DesktopGuard.onProcessStart(this)
         io.github.mackdex.utils.ProfileDefaults.seedOnFirstInstall(this)
     }
 }

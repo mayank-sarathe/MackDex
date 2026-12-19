@@ -267,16 +267,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
      * MackDex may change secure settings, turn the dock service back on by itself.
      */
     private fun restoreDockService() {
-        if (DeviceUtils.isAccessibilityServiceEnabled(this)) return
-        if (!io.github.mackdex.desktop.DesktopMode.isOn(this)) return
-        if (checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
-        try {
-            // Rewrite the entry even if it is still listed, so the system binds the service again.
-            DeviceUtils.disableService(this)
-            DeviceUtils.enableService(this)
-        } catch (e: SecurityException) {
-            android.util.Log.w("MackDex/Launcher", "Could not restore the dock service", e)
-        }
+        io.github.mackdex.utils.DesktopGuard.ensureService(this)
     }
 
     override fun onResume() {

@@ -1,0 +1,47 @@
+package io.github.mackdex.utils
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import io.github.mackdex.desktop.DesktopMode
+
+/**
+ * Brings the dock service back whenever MackDex's process starts while desktop mode is on.
+ *
+ * Android removes an accessibility service from the list of enabled services when its app is
+ * force-stopped, and HyperOS force-stops apps on its own (clearing recents, the memory cleaner).
+ * The process is started again a moment later for the notification service, but with the dock
+ * service no longer listed there is no bar or dock, and the device's own home screen is left in
+ * front. So every process start checks the list and writes the service back when it is missing.
+ */
+object DesktopGuard {
+    private val handler = Handler(Looper.getMainLooper())
+
+    fun onProcessStart(context: Context) {
+        val app = context.applicationContext
+        // Once right away, and again shortly after: the first write can come before the system
+        // has finished handling the kill that started this process.
+        handler.postDelayed({ ensureService(app) }, 300)
+        handler.postDelayed({ ensureService(app) }, 4_000)
+    }
+
+    /** True if the service was missing and has been switched back on. */
+    fun ensureService(context: Context): Boolean {
+        try {
+            if (DeviceUtils.isAccessibilityServiceEnabled(context)) return false
+            if (!DesktopMode.isOn(context)) return false
+            if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return false
+            Log.w("MackDex/Guard", "Desktop mode is on but the dock service is off; switching it back on")
+            // Rewrite the entry even if it is still listed, so the system binds the service again.
+            DeviceUtils.disableService(context)
+            DeviceUtils.enableService(context)
+            return true
+        } catch (e: Exception) {
+            Log.w("MackDex/Guard", "Could not restore the dock service", e)
+            return false
+        }
+    }
+}

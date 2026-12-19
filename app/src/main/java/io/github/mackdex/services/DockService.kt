@@ -895,6 +895,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     override fun onServiceConnected() {
         serviceStopped = false
         super.onServiceConnected()
+        for (delay in longArrayOf(800, 3_000, 8_000)) frontAppHandler.postDelayed({ checkDesktopNow() }, delay)
         Utils.startupTime = System.currentTimeMillis()
         Handler(Looper.getMainLooper()).post { if (!serviceStopped) { clipboardStarted = true; clipboardHistory.start() } }
         systemApp = AppUtils.isSystemApp(this, packageName)
@@ -1203,6 +1204,26 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             )
         } catch (e: Exception) {
             Log.w("MackDex/Desktop", "Could not restore the desktop", e)
+        }
+    }
+
+    /**
+     * The service can start while the device's own launcher is already in front (after the app
+     * was killed and restarted), and then no window event will ever announce it. So look once
+     * when the service connects, and again a little later.
+     */
+    private fun checkDesktopNow() {
+        if (serviceStopped || !DesktopMode.isOn(this)) return
+        val top = try {
+            windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                .mapNotNull { it.root?.packageName?.toString() }
+                .firstOrNull { !it.contains("systemui") && !it.contains("inputmethod") }
+        } catch (e: Exception) { null } ?: return
+        if (launcherPackages.contains(top) && top != packageName) {
+            frontWindowPackage = top
+            frontWindowClass = "(found at start)"
+            frontAppHandler.removeCallbacks(desktopWatchdog)
+            frontAppHandler.post(desktopWatchdog)
         }
     }
 

@@ -74,7 +74,7 @@ object Engine {
     fun isRunning(): Boolean {
         val now = System.currentTimeMillis()
         if (now - lastPing < 2_000) return lastAlive
-        lastAlive = try { loopback { connect().use { s -> DataOutputStream(s.getOutputStream()).apply { writeInt(EngineMain.OP_PING); flush() }; DataInputStream(s.getInputStream()).readInt() == 1 } } } catch (e: Exception) { false }
+        lastAlive = try { loopback { connect().use { s -> DataOutputStream(s.getOutputStream()).apply { writeInt(EngineMain.OP_PING); flush() }; DataInputStream(s.getInputStream()).readInt() == EngineMain.PROTOCOL } } } catch (e: Exception) { false }
         lastPing = now
         if (!lastAlive && appContext != null && prefs()?.getInt("port", 0) != 0) scheduleRestart()
         return lastAlive
@@ -137,11 +137,13 @@ object Engine {
         val token = java.math.BigInteger(128, rnd).toString(16).padStart(32, '0')
         prefs()!!.edit().putInt("port", port).putString("token", token).apply()
         lastPing = 0
-        // A helper from an earlier start (different token) may still be running: stop it first.
-        AdbShell.run("pkill -f io.github.mackdex.engine.EngineMain", 3_000)
+        // Helpers from earlier starts (different token, or an older version) may still be running:
+        // stop them first. They show up as "mackdex_engine"; the bracket keeps the pattern from
+        // matching the shell that runs this very command.
+        AdbShell.run("pkill -f '[m]ackdex_engine'; pkill -f '[E]ngineMain'; true", 3_000)
         AdbShell.run(
             "CLASSPATH=$apk nohup setsid app_process /system/bin --nice-name=mackdex_engine " +
-                    "io.github.mackdex.engine.EngineMain $port $token >/data/local/tmp/mackdex_engine.log 2>&1 &", 5_000
+                    "io.github.mackdex.engine.EngineMain $port $token ${context.packageName} >/data/local/tmp/mackdex_engine.log 2>&1 &", 5_000
         )
         repeat(20) {
             Thread.sleep(250)

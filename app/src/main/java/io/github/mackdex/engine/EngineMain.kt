@@ -30,6 +30,13 @@ object EngineMain {
     const val OP_BT_CONNECT = 6
     const val OP_WIFI_ENABLE = 7
 
+    /** Raised whenever the conversation with the app changes, so an older helper left running is replaced. */
+    const val PROTOCOL = 2
+    private const val SERVICE_CLASS = "io.github.mackdex.services.DockService"
+    private const val DESKTOP_CLASS = "io.github.mackdex.activities.LauncherActivity"
+
+    fun pidFile(pkg: String) = "/data/local/tmp/mackdex_engine_$pkg.pid"
+
     private var token = ""
     private val services = HashMap<String, IBinder?>()
 
@@ -38,8 +45,13 @@ object EngineMain {
         val port = args.getOrNull(0)?.toIntOrNull()
         token = args.getOrNull(1) ?: ""
         if (port == null || token.length < 16) { System.err.println("usage: EngineMain <port> <token>"); return }
+        val pkg = args.getOrNull(2) ?: "io.github.mackdex"
         val server = try { ServerSocket(port, 8, InetAddress.getByName("127.0.0.1")) } catch (e: Exception) { System.err.println("already running"); return }
         println("mackdex engine started on port $port")
+        // One helper at a time: the newest one writes its process id here and the others leave.
+        val me = android.os.Process.myPid().toString()
+        try { java.io.File(pidFile(pkg)).writeText(me) } catch (e: Throwable) { System.err.println("pid file: $e") }
+        Thread { watch(pkg, me) }.apply { isDaemon = true; start() }
         while (true) {
             val client = server.accept()
             Thread { handle(client) }.start()
@@ -54,7 +66,7 @@ object EngineMain {
                 if (input.readUTF() != token) return
                 val output = DataOutputStream(it.outputStream)
                 when (input.readInt()) {
-                    OP_PING -> { output.writeInt(1) }
+                    OP_PING -> { output.writeInt(PROTOCOL) }
                     OP_TRANSACT -> transact(input, output)
                     OP_SNAPSHOT -> snapshot(input, output)
                     OP_TASKS -> tasks(input, output)
@@ -67,6 +79,61 @@ object EngineMain {
             }
         } catch (e: Throwable) {
             System.err.println("request failed: $e")
+        }
+    }
+
+    private fun sh(command: String): String = try {
+        val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", command))
+        val out = p.inputStream.bufferedReader().readText()
+        p.waitFor()
+        out.trim()
+    } catch (e: Throwable) { System.err.println("sh failed: $e"); "" }
+
+    /**
+     * Keeps the desktop alive from outside the app. Some systems (HyperOS among them) kill or
+     * force-stop apps on their own and then do not start them again; a force-stop also removes
+     * the dock service from the enabled accessibility services. The app cannot do anything about
+     * that while it is not running, but this process, which runs as the shell user, can: when
+     * desktop mode is on and MackDex has been gone for a few seconds, it lets the system start
+     * the app again, writes the dock service back, and, if the device's own launcher has been
+     * left in front, opens the desktop.
+     */
+    private fun watch(pkg: String, me: String) {
+        var gone = 0
+        while (true) {
+            try {
+                Thread.sleep(4_000)
+                // A newer helper has taken over, or MackDex was uninstalled: leave.
+                val owner = try { java.io.File(pidFile(pkg)).readText().trim() } catch (e: Throwable) { me }
+                if (owner != me) Runtime.getRuntime().halt(0)
+                if (sh("pm path $pkg").isEmpty()) Runtime.getRuntime().halt(0)
+                if (sh("pidof $pkg").isNotEmpty()) { gone = 0; continue }
+                if (++gone < 2) continue
+                val home = sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").lines().lastOrNull().orEmpty()
+                // Desktop mode is off (another launcher is the home screen): nothing to keep alive.
+                if (!home.startsWith("$pkg/")) { gone = 0; continue }
+                System.err.println("MackDex is not running while desktop mode is on; bringing it back")
+                // Xiaomi's Autostart switch and the battery whitelist, in case they were reset.
+                sh("appops set $pkg 10008 allow; cmd deviceidle whitelist +$pkg")
+                val service = "$pkg/$SERVICE_CLASS"
+                val others = sh("settings get secure enabled_accessibility_services").split(':')
+                    .map { it.trim() }.filter { it.isNotEmpty() && it != "null" && it != service }
+                // Written without the service and then with it, so the system binds it afresh.
+                sh("settings put secure enabled_accessibility_services '${others.joinToString(":")}'")
+                Thread.sleep(700)
+                sh("settings put secure enabled_accessibility_services '${(others + service).joinToString(":")}'; settings put secure accessibility_enabled 1")
+                Thread.sleep(4_000)
+                // Only when a home screen is what the user is looking at: never pull them out of an app.
+                val top = sh("dumpsys activity activities | grep -m1 topResumedActivity")
+                val homes = sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+                    .lines().map { it.trim().substringBefore('/') }.filter { it.contains('.') && it != pkg }
+                if (!top.contains("$pkg/") && homes.any { top.contains("$it/") })
+                    sh("am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $pkg/$DESKTOP_CLASS")
+                gone = 0
+                Thread.sleep(15_000)
+            } catch (e: Throwable) {
+                System.err.println("watch: $e")
+            }
         }
     }
 

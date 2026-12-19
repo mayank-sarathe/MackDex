@@ -64,6 +64,13 @@ object ShizukuManager {
         add("pm grant $pkg android.permission.BLUETOOTH_SCAN")
         add("cmd notification allow_listener $pkg/${NotificationService::class.java.name}")
         add("settings put global enable_freeform_support 1")
+        // Keep the shell alive in the background. Without these the system may not start MackDex
+        // again after killing it, and the desktop is gone until the user opens the app.
+        add("cmd deviceidle whitelist +$pkg")
+        add("appops set $pkg RUN_ANY_IN_BACKGROUND allow")
+        // Xiaomi's Autostart switch (its own app-op, 10008). While it is off, HyperOS refuses to
+        // restart the dock service after the app is killed ("Reject RestartService").
+        if (io.github.mackdex.utils.DeviceProfile.isXiaomi) add("appops set $pkg 10008 allow")
         // Standard Android only offers freeform windows to apps that allow resizing, so let them
         // all be resized. Left alone on Xiaomi, where the system already handles it.
         if (!io.github.mackdex.utils.DeviceProfile.isXiaomi) add("settings put global force_resizable_activities 1")
