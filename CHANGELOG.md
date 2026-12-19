@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ChromeOS (Shelf): the launcher button is now the MackDex M instead of the plain circle.
+
 - ChromeOS (Shelf), second pass: shelf icons light up under the pointer; the maximise button's snap menu (long-press or hover) uses ChromeOS wording and shortcuts (Snap window left/right, Maximise, Float on top); the overview shows its windows centred on the screen like ChromeOS.
 
 - ChromeOS (Shelf): toast banners, the shelf app menu and the notification list use ChromeOS's rounded dark panels with a light-blue accent; the desktop menu says "Set wallpaper and style" and "Display settings".

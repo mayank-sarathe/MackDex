@@ -729,8 +729,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             appsBtn.setImageResource(
                 if (windows) R.drawable.ic_start_tiles else R.drawable.ic_launcher_circle
             )
-            if (layout.isWindows) {
-                // Windows 11: the MackDex M in place of the four-pane logo.
+            if (layout.isWindows || layout == ShellLayout.SHELF) {
+                // Windows and ChromeOS: the MackDex M in place of the four-pane logo.
                 appsBtn.setImageResource(R.drawable.ic_mackdex_logo)
                 appsBtn.clearColorFilter()
                 appsBtn.setPadding(0, 0, 0, 0)
