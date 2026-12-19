@@ -5,11 +5,14 @@ import java.math.RoundingMode
 
 /** A small arithmetic parser for Spotlight: + - * / ^ % and brackets. Null if it is not a sum. */
 object Calculator {
+    private const val MAX_LENGTH = 200
     fun evaluate(text: String): String? {
         val source = text.replace('x', '*').replace('×', '*').replace('÷', '/').replace(" ", "").replace(",", "")
         // Only things that look like a calculation: at least one operator and one digit.
         if (!source.any { it.isDigit() } || !source.any { it in "+-*/^%" }) return null
         if (!source.all { it.isDigit() || it in "+-*/^%.()" }) return null
+        // The parser calls itself once per sign or bracket; a pasted wall of them must not overflow the stack.
+        if (source.length > MAX_LENGTH) return null
         return try {
             val parser = Parser(source)
             val value = parser.parseExpression()

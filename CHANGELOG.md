@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+A line-by-line audit of the whole codebase; the full list of what was found, fixed and left open is in `docs/AUDIT.md`.
+
+- Fixed a crash right after MackDex is restarted by the system (a configuration change arriving before the dock service was connected), which delayed the desktop coming back.
+- Fixed a crash on media notifications whose buttons use a picture instead of an icon resource.
+- Fixed windows left behind every time the shell rebuilt itself, and a stopped dock service being kept in memory by the helper, the notification listener, the clipboard and Spotlight.
+- Much less background work: the task list is no longer asked for 30 times a second during window changes, the tray and the desktop widgets stop refreshing when they cannot be seen, and the helper's watchdog no longer starts two processes every four seconds.
+- The helper's watchdog never rewrites the accessibility services unless it could read them first, and backs off when the app cannot stay up.
+- The weather button refreshes again (it used to load once), the bottom hot corner works, releasing Alt or Cmd picks a window in the app switcher, right-click works on dock icons, and App info, Uninstall and Freeze work from the desktop icon menu.
+- A Wi-Fi password is no longer written to the log when connecting fails, and the adb key is excluded from backups.
+- Number settings with an empty or invalid value fall back to their default instead of stopping the shell.
+
 ## 0.2.1 (2026-12-20)
 
 - Fixed the desktop disappearing and the device's own home screen taking over. Root cause on HyperOS: with Autostart off for MackDex, the system refused to restart the dock service after killing the app (`Reject RestartService` in the system log), and a force-stop also removes the service from the enabled accessibility services. MackDex now recovers by itself in a few seconds, in three layers: setup switches on Autostart and the battery exemption; every process start writes the dock service back when desktop mode is on, and the service brings the desktop to the front if another launcher is showing; and the helper process, which runs outside the app, restarts MackDex when it has been gone for a few seconds, even if Autostart was switched off again.

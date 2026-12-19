@@ -154,6 +154,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
         }
         ContextCompat.registerReceiver(
             this, object : BroadcastReceiver() {
+                init { dockReceiver = this }
                 override fun onReceive(p1: Context, intent: Intent) {
                     when (intent.getStringExtra("action")) {
                         DOCK_SERVICE_CONNECTED -> serviceBtn.visibility = View.GONE
@@ -325,16 +326,24 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
         }
     }
 
+    /** What is on disk, so an unchanged note is not rewritten every time the desktop is left. */
+    private var savedNote: String? = null
+    private var dockReceiver: BroadcastReceiver? = null
+
+    override fun onDestroy() {
+        dockReceiver?.let { try { unregisterReceiver(it) } catch (_: IllegalArgumentException) {} }
+        dockReceiver = null
+        super.onDestroy()
+    }
+
     private fun saveNotes() {
+        // Written even when empty: a note the user cleared must stay cleared.
         val noteContent = notesEt.text.toString()
-        if (noteContent.isNotEmpty()) {
-            val notes = File(getExternalFilesDir(null), "notes.txt")
-            try {
-                val fileWriter = FileWriter(notes)
-                fileWriter.write(noteContent)
-                fileWriter.close()
-            } catch (_: IOException) {
-            }
+        if (noteContent == savedNote) return
+        try {
+            FileWriter(File(getExternalFilesDir(null), "notes.txt")).use { it.write(noteContent) }
+            savedNote = noteContent
+        } catch (_: IOException) {
         }
     }
 
@@ -433,7 +442,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
                     getString(R.string.app_info) -> {
                         startActivity(
                             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                .setData("package:$app".toUri())
+                                .setData("package:${app.packageName}".toUri())
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                         windowManager.removeView(view)
@@ -445,15 +454,15 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
                                 this,
                                 app.packageName
                             )
-                        ) DeviceUtils.runAsRoot("pm uninstall --user 0 $app") else startActivity(
-                            Intent(Intent.ACTION_UNINSTALL_PACKAGE, "package:$app".toUri())
+                        ) DeviceUtils.runAsRoot("pm uninstall --user 0 ${app.packageName}") else startActivity(
+                            Intent(Intent.ACTION_UNINSTALL_PACKAGE, "package:${app.packageName}".toUri())
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                         windowManager.removeView(view)
                     }
 
                     getString(R.string.freeze) -> {
-                        val status = DeviceUtils.runAsRoot("pm disable $app")
+                        val status = DeviceUtils.runAsRoot("pm disable ${app.packageName}")
                         if (status != "error")
                             Toast.makeText(this, R.string.app_frozen, Toast.LENGTH_SHORT).show()
                         else

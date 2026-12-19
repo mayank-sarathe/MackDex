@@ -46,11 +46,17 @@ import kotlinx.coroutines.withContext
  */
 class RadioPages(
     private val context: Context,
-    private val scope: CoroutineScope,
+    panelScope: CoroutineScope,
     private val windows: Boolean,
     private val style: WinStyle,
     private val host: Host
 ) {
+    /**
+     * The page's own scope, a child of the panel's: closing the page (Back) ends its refresh
+     * loops, where before they ran on until the whole panel was closed, one more set per visit.
+     */
+    private val scope = CoroutineScope(panelScope.coroutineContext + kotlinx.coroutines.SupervisorJob(panelScope.coroutineContext[kotlinx.coroutines.Job]))
+
     interface Host {
         fun back()
         fun openSystemSettings(action: String)
@@ -305,7 +311,8 @@ class RadioPages(
     private fun quote(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
     private suspend fun shell(cmd: String, timeout: Int = 8_000): String? = withContext(Dispatchers.IO) {
-        try { AdbShell.run(cmd, timeout).text } catch (e: Exception) { Log.w(TAG, "Shell failed: $cmd", e); null }
+        // Only the command's name goes to the log: its arguments can hold a Wi-Fi password.
+        try { AdbShell.run(cmd, timeout).text } catch (e: Exception) { Log.w(TAG, "Shell failed: ${cmd.split(' ').take(3).joinToString(" ")}", e); null }
     }
 
     fun wifi(): View {
@@ -445,7 +452,7 @@ class RadioPages(
     private val closers = ArrayList<() -> Unit>()
 
     /** Stops scanning and listening; call when the page is closed. */
-    fun close() { closers.forEach { try { it() } catch (e: Exception) { Log.w(TAG, "close", e) } }; closers.clear() }
+    fun close() { scope.coroutineContext[kotlinx.coroutines.Job]?.cancel(); closers.forEach { try { it() } catch (e: Exception) { Log.w(TAG, "close", e) } }; closers.clear() }
 
     private companion object { const val TAG = "MackDex/RadioPages" }
 }

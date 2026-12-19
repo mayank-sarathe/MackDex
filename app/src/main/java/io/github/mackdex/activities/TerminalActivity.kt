@@ -74,10 +74,17 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
 
         val home = filesDir.canonicalPath
         val who = termUser() + "@" + hostName()
-        val zsh = io.github.mackdex.utils.ZshSetup.binary(this)?.takeIf { io.github.mackdex.utils.ZshSetup.prepare(this) }
-        session = if (zsh != null) startZsh(zsh, home) else startSh(home, who)
-        view.attachSession(session)
-        view.post { view.requestFocus(); showKeyboard() }
+        // The first start unpacks about a thousand small files for zsh. That is done off the main
+        // thread, so the window opens at once; the shell attaches as soon as it is ready.
+        Thread({
+            val zsh = io.github.mackdex.utils.ZshSetup.binary(this)?.takeIf { io.github.mackdex.utils.ZshSetup.prepare(this) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                session = if (zsh != null) startZsh(zsh, home) else startSh(home, who)
+                view.attachSession(session)
+                view.requestFocus(); showKeyboard()
+            }
+        }, "MackDex-zsh-setup").start()
     }
 
     /** zsh, the default shell where the app carries it (arm64). */
@@ -222,7 +229,7 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
         val names = arrayOf(R.string.terminal_copy_all, R.string.terminal_paste, R.string.terminal_clear, R.string.terminal_reset).map { getString(it) }.toTypedArray()
         AlertDialog.Builder(this).setTitle(R.string.terminal_advanced).setItems(names) { _, i ->
             when (i) {
-                0 -> onCopyTextToClipboard(session!!, session?.emulator?.screen?.transcriptText)
+                0 -> session?.let { onCopyTextToClipboard(it, it.emulator?.screen?.transcriptText) }
                 1 -> if (!readOnly) onPasteTextFromClipboard(session)
                 2 -> session?.write("clear\n")
                 else -> session?.reset()

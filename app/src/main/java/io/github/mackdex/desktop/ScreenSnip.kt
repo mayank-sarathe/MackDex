@@ -33,16 +33,22 @@ class ScreenSnip(
     private var overlay: View? = null
     val isShowing get() = overlay != null
 
+    /** True from the request for a capture until its answer: a second request in that time would stack a second overlay. */
+    private var capturing = false
+
     fun start(afterCapture: (() -> Unit)? = null) {
-        if (isShowing) return
+        if (isShowing || capturing) return
+        capturing = true
         service.takeScreenshot(Display.DEFAULT_DISPLAY, service.mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
             override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                capturing = false
                 val hw = Bitmap.wrapHardwareBuffer(result.hardwareBuffer, result.colorSpace)
                 val shot = hw?.copy(Bitmap.Config.ARGB_8888, false)
                 result.hardwareBuffer.close()
                 if (shot != null) show(shot)
             }
             override fun onFailure(errorCode: Int) {
+                capturing = false
                 Toast.makeText(service, R.string.snip_failed, Toast.LENGTH_SHORT).show()
             }
         })
@@ -82,10 +88,22 @@ class ScreenSnip(
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")
             put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MackDex")
         }
-        val uri = service.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-        if (uri == null) { Toast.makeText(service, R.string.snip_failed, Toast.LENGTH_SHORT).show(); return }
-        service.contentResolver.openOutputStream(uri)?.use { cropped.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        Toast.makeText(service, R.string.snip_saved, Toast.LENGTH_SHORT).show()
+        // Writing a picture takes a moment and can fail (no storage); neither may freeze or stop the shell.
+        val resolver = service.contentResolver
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        Thread({
+            var uri: android.net.Uri? = null
+            val saved = try {
+                uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                uri != null && resolver.openOutputStream(uri)?.use { cropped.compress(Bitmap.CompressFormat.PNG, 100, it) } == true
+            } catch (e: Exception) {
+                android.util.Log.w("MackDex/Snip", "Could not save the picture", e)
+                false
+            }
+            // Do not leave an empty entry in the gallery when the write failed.
+            if (!saved) uri?.let { try { resolver.delete(it, null, null) } catch (_: Exception) {} }
+            main.post { Toast.makeText(service, if (saved) R.string.snip_saved else R.string.snip_failed, Toast.LENGTH_SHORT).show() }
+        }, "MackDex-snip-save").start()
     }
 
     private inner class SnipView(context: Context, private val shot: Bitmap, private val accent: Int) : View(context) {

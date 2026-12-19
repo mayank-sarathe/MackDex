@@ -335,6 +335,13 @@ class AccountActivity : AppCompatActivity() {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 
+    /** The window is a single task: asking for another tab while it is open arrives here, not in onCreate. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (!welcome && !intent.getBooleanExtra(EXTRA_WELCOME, false)) showTab(tabOf(intent))
+    }
+
     private fun showTab(index: Int) {
         tab = index
         tabs.removeAllViews()

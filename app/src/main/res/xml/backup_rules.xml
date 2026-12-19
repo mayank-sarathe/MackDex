@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The key the tablet trusts for MackDex's shell access, and the helper's secret, stay on the device. -->
+<full-backup-content>
+    <exclude domain="file" path="adb_key" />
+    <exclude domain="sharedpref" path="engine.xml" />
+</full-backup-content>

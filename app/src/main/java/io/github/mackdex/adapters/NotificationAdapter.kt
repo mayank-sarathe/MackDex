@@ -60,15 +60,7 @@ class NotificationAdapter(
             if (AppUtils.isMediaNotification(notification)) {
                 for (action in actions) {
                     val actionIv = ImageView(context)
-                    val resources = context.packageManager
-                        .getResourcesForApplication(sbn.packageName)
-                    val drawable = resources.getDrawable(
-                        resources.getIdentifier(
-                            action.icon.toString() + "",
-                            "drawable",
-                            sbn.packageName
-                        )
-                    )
+                    val drawable = AppUtils.actionIcon(context, action) ?: continue
                     drawable.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_ATOP)
                     actionIv.setImageDrawable(drawable)
                     actionIv.setOnClickListener {

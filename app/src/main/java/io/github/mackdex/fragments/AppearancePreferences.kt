@@ -110,7 +110,7 @@ class AppearancePreferences : ThemedPreferenceFragment() {
         colorHexEt.addTextChangedListener { text ->
             val hexColor = text.toString()
             var color = -1
-            if (hexColor.length == 7 && ColorUtils.toColor(hexColor).also { color = it } != -1) {
+            if (hexColor.length == 7 && ColorUtils.toColor(hexColor)?.also { color = it } != null) {
                 colorPreview.background.setColorFilter(color, PorterDuff.Mode.SRC_ATOP)
                 redSb.value = Color.red(color).toFloat()
                 greenSb.value = Color.green(color).toFloat()
@@ -132,7 +132,7 @@ class AppearancePreferences : ThemedPreferenceFragment() {
         dialog.setNegativeButton(R.string.cancel, null)
         dialog.setPositiveButton(R.string.ok) { _, _ ->
             val color = colorHexEt.text.toString()
-            if (ColorUtils.toColor(color) != -1) {
+            if (ColorUtils.toColor(color) != null) {
                 mainColorPref.sharedPreferences!!.edit {
                     putString(mainColorPref.key, color)
                     putInt("theme_main_alpha", alphaSb.value.toInt())

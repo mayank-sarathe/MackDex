@@ -18,7 +18,7 @@ class DockElementsPreferences : ThemedPreferenceFragment() {
         }
         maxRunningApps.setOnPreferenceChangeListener { _, newValue ->
             val value = newValue as String
-            value.isNotEmpty() && value.toInt() < 50
+            (value.trim().toIntOrNull()?.let { it < 50 } == true)
         }
     }
 }

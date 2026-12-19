@@ -145,6 +145,11 @@ class DockAppAdapter(
             var downY = 0f
             var started = false
             viewHolder.itemView.setOnTouchListener { view, event ->
+                // This listener replaces the one set in bind(), so the right mouse button is handled here too.
+                if (event.buttonState == android.view.MotionEvent.BUTTON_SECONDARY) {
+                    if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) listener.onDockAppLongClicked(app, view)
+                    return@setOnTouchListener true
+                }
                 when (event.actionMasked) {
                     android.view.MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY; started = false
                         // A scrolling taskbar must not take the touch from a pinned icon being dragged.

@@ -107,15 +107,7 @@ class NotificationLayout(
                     for (action in actions) {
                         val actionIv = ImageView(context)
                         try {
-                            val resources = packageManager
-                                .getResourcesForApplication(sbn.packageName)
-                            val drawable = resources.getDrawable(
-                                resources.getIdentifier(
-                                    action.icon.toString() + "",
-                                    "drawable",
-                                    sbn.packageName
-                                )
-                            )
+                            val drawable = AppUtils.actionIcon(context, action) ?: continue
                             drawable.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_ATOP)
                             actionIv.setImageDrawable(drawable)
                             actionIv.setOnClickListener {
@@ -126,7 +118,8 @@ class NotificationLayout(
                             }
                             notificationTextTv.isSingleLine = true
                             notificationActionsLayout.addView(actionIv, actionLayoutParams)
-                        } catch (_: PackageManager.NameNotFoundException) {
+                        } catch (e: Exception) {
+                            android.util.Log.w("MackDex/Notif", "Could not show a media action of ${sbn.packageName}", e)
                         }
                     }
                 } else {

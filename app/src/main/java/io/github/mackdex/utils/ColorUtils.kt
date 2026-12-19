@@ -75,8 +75,19 @@ object ColorUtils {
         return color
     }
 
+    /**
+     * Working this out means drawing the icon into a bitmap, and lists ask for it every time a
+     * row is bound. An icon's colour does not change, so it is worked out once per icon; the
+     * entries go away with the icons themselves.
+     */
+    private val dominantColors = java.util.WeakHashMap<Any, Int>()
+
     fun getDrawableDominantColor(drawable: Drawable): Int {
-        return getBitmapDominantColor(drawableToBitmap(drawable))
+        val key: Any = drawable.constantState ?: drawable
+        synchronized(dominantColors) { dominantColors[key]?.let { return it } }
+        val color = getBitmapDominantColor(drawableToBitmap(drawable))
+        synchronized(dominantColors) { dominantColors[key] = color }
+        return color
     }
 
     private fun drawableToBitmap(drawable: Drawable): Bitmap {
@@ -169,12 +180,11 @@ object ColorUtils {
         materialButton.background.alpha = alpha
     }
 
-    fun toColor(color: String): Int {
-        return try {
-            color.toColorInt()
-        } catch (_: IllegalArgumentException) {
-            -1
-        }
+    /** The colour a hex string names, or null when it does not name one. (White is -1, so no number can stand for "invalid".) */
+    fun toColor(color: String): Int? = try {
+        color.toColorInt()
+    } catch (_: IllegalArgumentException) {
+        null
     }
 
     fun toHexColor(color: Int): String {

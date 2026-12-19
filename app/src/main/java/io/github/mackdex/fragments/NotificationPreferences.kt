@@ -19,7 +19,7 @@ class NotificationPreferences : ThemedPreferenceFragment() {
 
         notificationTimeout.setOnPreferenceChangeListener { _, newValue ->
             val value = newValue as String
-            value.isNotEmpty() && value.toInt() > 0
+            (value.trim().toIntOrNull()?.let { it > 0 } == true)
         }
     }
 }

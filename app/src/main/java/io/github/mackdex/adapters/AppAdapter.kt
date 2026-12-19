@@ -131,9 +131,8 @@ class AppAdapter(
 
     fun filter(query: String) {
         val results = ArrayList<App>()
-        if (query.isEmpty()) {
-            this.query = ""
-        }
+        // Kept in step with what is shown: one character shows every app, so nothing is highlighted.
+        this.query = if (query.length > 1) query else ""
         if (query.length > 1) {
             if (query.matches("^[0-9]+(\\.[0-9]+)?[-+/*][0-9]+(\\.[0-9]+)?".toRegex())) {
                 results.add(

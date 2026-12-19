@@ -77,7 +77,12 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         companion object { fun of(key: String) = entries.firstOrNull { it.key == key } }
     }
 
-    private companion object { const val FOCUS_MS = 25 * 60_000L; const val BREAK_MS = 5 * 60_000L }
+    private companion object {
+        const val FOCUS_MS = 25 * 60_000L
+        const val BREAK_MS = 5 * 60_000L
+        /** How often a card that is not being looked at checks whether it is shown again. */
+        const val HIDDEN_PERIOD_MS = 15_000L
+    }
 
     private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
     private val main = Handler(Looper.getMainLooper())
@@ -452,7 +457,8 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         val key = "widget_focus_$id"
         // mode|running(0/1)|endMillis or remaining millis
         fun state(): Triple<Int, Boolean, Long> = prefs.getString(key, null)?.split('|')?.let {
-            Triple(it[0].toInt(), it[1] == "1", it[2].toLong())
+            // A damaged saved value starts the timer afresh; it must not stop the desktop from opening.
+            runCatching { Triple(it[0].toInt(), it[1] == "1", it[2].toLong()) }.getOrNull()
         } ?: Triple(0, false, FOCUS_MS)
         fun put(mode: Int, running: Boolean, value: Long) = prefs.edit().putString(key, "$mode|${if (running) 1 else 0}|$value").apply()
         val label = title(R.string.widget_focus)
@@ -614,7 +620,15 @@ class WidgetCards(private val context: Context, private val accent: Int) {
 
     /** Runs [action] every [period] ms while [view] is on screen. */
     private fun refreshWhileShown(view: View, period: Long, action: () -> Unit) {
-        val tick = object : Runnable { override fun run() { action(); main.postDelayed(this, period) } }
+        // "On screen" means seen: with an app in front or the screen off the card is still attached,
+        // and refreshing it then is work nobody sees. It looks again at a slow pace until it is shown.
+        val tick = object : Runnable {
+            override fun run() {
+                val seen = view.windowVisibility == View.VISIBLE && view.isShown
+                if (seen) action()
+                main.postDelayed(this, if (seen) period else maxOf(period, HIDDEN_PERIOD_MS))
+            }
+        }
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) { main.removeCallbacks(tick); main.postDelayed(tick, period) }
             override fun onViewDetachedFromWindow(v: View) { main.removeCallbacks(tick) }

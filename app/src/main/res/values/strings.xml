@@ -761,4 +761,5 @@
     <string name="radio_connect_failed">Could not connect to %1$s</string>
     <string name="radio_pair_failed">Pairing did not finish</string>
     <string name="radio_wifi_failed">Could not join %1$s. Check the password.</string>
+    <string name="launch_failed">Could not open that.</string>
 </resources>

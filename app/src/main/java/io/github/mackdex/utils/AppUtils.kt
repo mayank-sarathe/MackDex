@@ -189,13 +189,14 @@ object AppUtils {
     ): ArrayList<AppTask> {
         val tasksInfo =
             iActivityManager?.getRunningTasks(max) ?: activityManager.getRunningTasks(max)
-        if (!tasksInfo.isNullOrEmpty())
-            currentApp = tasksInfo.first().baseActivity!!.packageName
+        // A task can be listed without a base activity for a moment (while it starts or ends).
+        tasksInfo.firstOrNull { it.baseActivity != null }?.let { currentApp = it.baseActivity!!.packageName }
         val getWindowingModeMethod =
             ActivityManager.RunningTaskInfo::class.java.getMethod("getWindowingMode")
         val appTasks = ArrayList<AppTask>()
         for (taskInfo in tasksInfo) {
             try {
+                if (taskInfo.baseActivity == null) continue
                 //Exclude systemui, launcher and other system apps from the tasklist
                 if (taskInfo.baseActivity!!.packageName.contains("com.android.systemui") || taskInfo.baseActivity!!.packageName.contains(
                         "com.google.android.packageinstaller"
@@ -456,5 +457,16 @@ object AppUtils {
             )
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+    }
+
+    /**
+     * The icon of a notification action, or null when it has none that can be drawn. An action's
+     * icon may be a resource, a bitmap or a file; asking the system to load it covers all three,
+     * where looking the resource up by hand threw for every icon that was not a resource.
+     */
+    fun actionIcon(context: Context, action: android.app.Notification.Action): android.graphics.drawable.Drawable? = try {
+        action.getIcon()?.loadDrawable(context)?.mutate()
+    } catch (e: Exception) {
+        null
     }
 }

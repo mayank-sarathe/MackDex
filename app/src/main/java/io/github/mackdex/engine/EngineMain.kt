@@ -31,13 +31,15 @@ object EngineMain {
     const val OP_WIFI_ENABLE = 7
 
     /** Raised whenever the conversation with the app changes, so an older helper left running is replaced. */
-    const val PROTOCOL = 2
+    const val PROTOCOL = 4
     private const val SERVICE_CLASS = "io.github.mackdex.services.DockService"
     private const val DESKTOP_CLASS = "io.github.mackdex.activities.LauncherActivity"
 
     fun pidFile(pkg: String) = "/data/local/tmp/mackdex_engine_$pkg.pid"
 
     private var token = ""
+    /** The build of the app that started this helper; told back on every ping. */
+    private var buildStamp = 0L
     private val services = HashMap<String, IBinder?>()
 
     @JvmStatic
@@ -46,27 +48,33 @@ object EngineMain {
         token = args.getOrNull(1) ?: ""
         if (port == null || token.length < 16) { System.err.println("usage: EngineMain <port> <token>"); return }
         val pkg = args.getOrNull(2) ?: "io.github.mackdex"
+        buildStamp = args.getOrNull(3)?.toLongOrNull() ?: 0L
         val server = try { ServerSocket(port, 8, InetAddress.getByName("127.0.0.1")) } catch (e: Exception) { System.err.println("already running"); return }
         println("mackdex engine started on port $port")
         // One helper at a time: the newest one writes its process id here and the others leave.
         val me = android.os.Process.myPid().toString()
         try { java.io.File(pidFile(pkg)).writeText(me) } catch (e: Throwable) { System.err.println("pid file: $e") }
         Thread { watch(pkg, me) }.apply { isDaemon = true; start() }
+        // A few workers are plenty for one client; a fixed number also means nothing on the
+        // device can make this process start threads without end by opening connections.
+        val workers = java.util.concurrent.Executors.newFixedThreadPool(6)
         while (true) {
             val client = server.accept()
-            Thread { handle(client) }.start()
+            workers.execute { handle(client) }
         }
     }
 
     private fun handle(socket: Socket) {
         try {
             socket.use {
-                it.soTimeout = 10_000
+                // The secret comes first and at once; only a caller that knows it gets more time.
+                it.soTimeout = 2_000
                 val input = DataInputStream(it.inputStream)
                 if (input.readUTF() != token) return
+                it.soTimeout = 10_000
                 val output = DataOutputStream(it.outputStream)
                 when (input.readInt()) {
-                    OP_PING -> { output.writeInt(PROTOCOL) }
+                    OP_PING -> { output.writeInt(PROTOCOL); output.writeLong(buildStamp) }
                     OP_TRANSACT -> transact(input, output)
                     OP_SNAPSHOT -> snapshot(input, output)
                     OP_TASKS -> tasks(input, output)
@@ -82,12 +90,34 @@ object EngineMain {
         }
     }
 
-    private fun sh(command: String): String = try {
+    /** Runs a shell command. Null when it could not be run, failed or hung: "no answer", which is not the same as an empty one. */
+    private fun sh(command: String): String? = try {
         val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", command))
-        val out = p.inputStream.bufferedReader().readText()
-        p.waitFor()
-        out.trim()
-    } catch (e: Throwable) { System.err.println("sh failed: $e"); "" }
+        val out = StringBuilder()
+        val reader = Thread { try { out.append(p.inputStream.bufferedReader().readText()) } catch (_: Throwable) {} }
+        reader.start()
+        if (!p.waitFor(SH_TIMEOUT_S, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); null }
+        else { reader.join(1_000); if (p.exitValue() == 0) out.toString().trim() else null }
+    } catch (e: Throwable) { System.err.println("sh failed: $e"); null }
+
+    private const val SH_TIMEOUT_S = 10L
+    private const val WATCH_PERIOD_MS = 4_000L
+    private const val FIRST_RETRY_MS = 15_000L
+    private const val LONGEST_RETRY_MS = 5 * 60_000L
+
+    private fun processName(pid: Int): String = try {
+        java.io.File("/proc/$pid/cmdline").readText().substringBefore('\u0000').trim()
+    } catch (e: Throwable) { "" }
+
+    /** The app's process id, or -1. Looked for in /proc directly: no process is started to find out. */
+    private fun findProcess(name: String): Int {
+        val entries = java.io.File("/proc").list() ?: return -1
+        for (entry in entries) {
+            val pid = entry.toIntOrNull() ?: continue
+            if (processName(pid) == name) return pid
+        }
+        return -1
+    }
 
     /**
      * Keeps the desktop alive from outside the app. Some systems (HyperOS among them) kill or
@@ -97,40 +127,56 @@ object EngineMain {
      * desktop mode is on and MackDex has been gone for a few seconds, it lets the system start
      * the app again, writes the dock service back, and, if the device's own launcher has been
      * left in front, opens the desktop.
+     *
+     * While the app is running a check is one small file read. Shell commands are only run
+     * once it is gone, and a command that gives no answer never counts as an answer: the
+     * accessibility list in particular is only rewritten after it was read successfully, so
+     * other apps' services are never dropped from it.
      */
     private fun watch(pkg: String, me: String) {
+        var appPid = -1
         var gone = 0
+        var notInstalled = 0
+        var retryDelay = FIRST_RETRY_MS
         while (true) {
             try {
-                Thread.sleep(4_000)
-                // A newer helper has taken over, or MackDex was uninstalled: leave.
+                Thread.sleep(WATCH_PERIOD_MS)
+                // A newer helper has taken over: leave.
                 val owner = try { java.io.File(pidFile(pkg)).readText().trim() } catch (e: Throwable) { me }
                 if (owner != me) Runtime.getRuntime().halt(0)
-                if (sh("pm path $pkg").isEmpty()) Runtime.getRuntime().halt(0)
-                if (sh("pidof $pkg").isNotEmpty()) { gone = 0; continue }
+                if (appPid <= 0 || processName(appPid) != pkg) appPid = findProcess(pkg)
+                if (appPid > 0) { gone = 0; notInstalled = 0; retryDelay = FIRST_RETRY_MS; continue }
                 if (++gone < 2) continue
-                val home = sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").lines().lastOrNull().orEmpty()
+                // MackDex was uninstalled: leave. Asked several times, so one failed command is not taken for it.
+                val path = sh("pm path $pkg 2>/dev/null; true")
+                if (path != null && path.isEmpty()) { if (++notInstalled >= 3) Runtime.getRuntime().halt(0); continue }
+                notInstalled = 0
+                val home = sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+                    ?.lines()?.lastOrNull().orEmpty()
                 // Desktop mode is off (another launcher is the home screen): nothing to keep alive.
                 if (!home.startsWith("$pkg/")) { gone = 0; continue }
+                val listed = sh("settings get secure enabled_accessibility_services")
+                if (listed == null) { System.err.println("could not read the accessibility services; trying again later"); continue }
                 System.err.println("MackDex is not running while desktop mode is on; bringing it back")
                 // Xiaomi's Autostart switch and the battery whitelist, in case they were reset.
-                sh("appops set $pkg 10008 allow; cmd deviceidle whitelist +$pkg")
+                sh("appops set $pkg 10008 allow; cmd deviceidle whitelist +$pkg; true")
                 val service = "$pkg/$SERVICE_CLASS"
-                val others = sh("settings get secure enabled_accessibility_services").split(':')
-                    .map { it.trim() }.filter { it.isNotEmpty() && it != "null" && it != service }
+                val others = listed.split(':').map { it.trim() }.filter { it.isNotEmpty() && it != "null" && it != service }
                 // Written without the service and then with it, so the system binds it afresh.
                 sh("settings put secure enabled_accessibility_services '${others.joinToString(":")}'")
                 Thread.sleep(700)
                 sh("settings put secure enabled_accessibility_services '${(others + service).joinToString(":")}'; settings put secure accessibility_enabled 1")
                 Thread.sleep(4_000)
                 // Only when a home screen is what the user is looking at: never pull them out of an app.
-                val top = sh("dumpsys activity activities | grep -m1 topResumedActivity")
+                val top = sh("dumpsys activity activities | grep -m1 topResumedActivity").orEmpty()
                 val homes = sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
-                    .lines().map { it.trim().substringBefore('/') }.filter { it.contains('.') && it != pkg }
+                    .orEmpty().lines().map { it.trim().substringBefore('/') }.filter { it.contains('.') && it != pkg }
                 if (!top.contains("$pkg/") && homes.any { top.contains("$it/") })
                     sh("am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $pkg/$DESKTOP_CLASS")
                 gone = 0
-                Thread.sleep(15_000)
+                // If the app cannot stay up, try less and less often instead of for ever at full pace.
+                Thread.sleep(retryDelay)
+                retryDelay = (retryDelay * 2).coerceAtMost(LONGEST_RETRY_MS)
             } catch (e: Throwable) {
                 System.err.println("watch: $e")
             }
@@ -182,10 +228,20 @@ object EngineMain {
             val running = c.getField("isRunning").getBoolean(t)
             val activities = c.getField("numActivities").getInt(t)
             val mode = try { c.getMethod("getWindowingMode").invoke(t) as Int } catch (e: Throwable) { 1 }
+            // Whether the task is on screen and where: the app decides from these which window is
+            // in front and where its frame goes. Without them every task looks hidden and placeless.
+            val visible = try { c.getField("isVisible").getBoolean(t) } catch (e: Throwable) { true }
+            val bounds = try {
+                val conf = c.getField("configuration").get(t)
+                val wc = conf.javaClass.getField("windowConfiguration").get(conf)
+                wc.javaClass.getMethod("getBounds").invoke(wc) as android.graphics.Rect
+            } catch (e: Throwable) { android.graphics.Rect() }
             output.writeInt(taskId)
             output.writeUTF(base?.flattenToString() ?: "")
             output.writeUTF(top?.flattenToString() ?: "")
             output.writeBoolean(running); output.writeInt(activities); output.writeInt(mode)
+            output.writeBoolean(visible)
+            output.writeInt(bounds.left); output.writeInt(bounds.top); output.writeInt(bounds.right); output.writeInt(bounds.bottom)
         }
     }
 
@@ -258,10 +314,18 @@ object EngineMain {
         }
         val snapshot = method.invoke(manager, *args) ?: return null
         val buffer = snapshot.javaClass.getMethod("getHardwareBuffer").invoke(snapshot) as? HardwareBuffer ?: return null
-        val hw = Bitmap.wrapHardwareBuffer(buffer, ColorSpace.get(ColorSpace.Named.SRGB)) ?: return null
-        val soft = hw.copy(Bitmap.Config.ARGB_8888, false)
-        val out = ByteArrayOutputStream()
-        soft.compress(Bitmap.CompressFormat.JPEG, 80, out)
-        return out.toByteArray()
+        // A screen-sized picture is tens of megabytes; released here, not whenever this process next collects garbage.
+        var hw: Bitmap? = null
+        var soft: Bitmap? = null
+        try {
+            hw = Bitmap.wrapHardwareBuffer(buffer, ColorSpace.get(ColorSpace.Named.SRGB)) ?: return null
+            soft = hw.copy(Bitmap.Config.ARGB_8888, false) ?: return null
+            val out = ByteArrayOutputStream()
+            soft.compress(Bitmap.CompressFormat.JPEG, 80, out)
+            return out.toByteArray()
+        } finally {
+            soft?.recycle(); hw?.recycle()
+            try { buffer.close() } catch (_: Throwable) {}
+        }
     }
 }

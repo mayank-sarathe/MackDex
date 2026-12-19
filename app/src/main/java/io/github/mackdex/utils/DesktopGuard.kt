@@ -19,6 +19,8 @@ import io.github.mackdex.desktop.DesktopMode
  */
 object DesktopGuard {
     private val handler = Handler(Looper.getMainLooper())
+    private const val RESTORE_GAP_MS = 2_000L
+    @Volatile private var lastRestoreAt = -RESTORE_GAP_MS
 
     fun onProcessStart(context: Context) {
         val app = context.applicationContext
@@ -34,6 +36,10 @@ object DesktopGuard {
             if (DeviceUtils.isAccessibilityServiceEnabled(context)) return false
             if (!DesktopMode.isOn(context)) return false
             if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED) return false
+            // Several places ask at the same moment after a restart; one rewrite is enough for all of them.
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastRestoreAt < RESTORE_GAP_MS) return false
+            lastRestoreAt = now
             Log.w("MackDex/Guard", "Desktop mode is on but the dock service is off; switching it back on")
             // Rewrite the entry even if it is still listed, so the system binds the service again.
             DeviceUtils.disableService(context)

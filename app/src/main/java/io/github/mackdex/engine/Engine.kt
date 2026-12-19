@@ -23,7 +23,8 @@ object Engine {
     @Volatile private var lastAlive = false
     private val readyListeners = ArrayList<() -> Unit>()
 
-    fun addReadyListener(l: () -> Unit) { synchronized(readyListeners) { readyListeners.add(l) } }
+    fun addReadyListener(l: () -> Unit) { synchronized(readyListeners) { if (l !in readyListeners) readyListeners.add(l) } }
+    fun removeReadyListener(l: () -> Unit) { synchronized(readyListeners) { readyListeners.remove(l) } }
 
     @Volatile private var restarting = false
     @Volatile private var retrying = false
@@ -60,22 +61,47 @@ object Engine {
         }.start()
     }
 
-    @Volatile private var lastLoss = 0L
+    @Volatile private var lastLoss = -60_000L
     /** Notes a failed call (one log line per outage, not one per call) and brings the helper back. */
     private fun lostHelper(what: String, e: Exception) {
-        val now = System.currentTimeMillis()
+        val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastLoss > 30_000) Log.w(TAG, "Helper call failed ($what): ${e.javaClass.simpleName} ${e.message}; restarting it")
         lastLoss = now
-        lastPing = 0
+        // A helper that did not answer is not asked again for a moment. The window code calls
+        // from the main thread, and waiting out one timeout after another there freezes the shell.
+        lastAlive = false
+        lastPing = now
+        failFastUntil = now + FAIL_FAST_MS
         if (appContext != null) scheduleRestart()
     }
 
+    @Volatile private var failFastUntil = 0L
+    private const val FAIL_FAST_MS = 1_500L
+    /** How long a call may wait for an answer: short on the main thread, where a wait is a frozen screen. */
+    private const val MAIN_THREAD_TIMEOUT_MS = 700
+    private const val WORKER_TIMEOUT_MS = 4_000
+
+    /** Identifies this installed build, so a helper started by an older one is replaced after an update. */
+    private fun buildStamp(context: Context): Long = try {
+        context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+    } catch (e: Exception) { 0L }
+
     /** True when the helper answers. Cached for a couple of seconds. */
     fun isRunning(): Boolean {
-        val now = System.currentTimeMillis()
-        if (now - lastPing < 2_000) return lastAlive
-        lastAlive = try { loopback { connect().use { s -> DataOutputStream(s.getOutputStream()).apply { writeInt(EngineMain.OP_PING); flush() }; DataInputStream(s.getInputStream()).readInt() == EngineMain.PROTOCOL } } } catch (e: Exception) { false }
-        lastPing = now
+        if (android.os.SystemClock.elapsedRealtime() - lastPing < 2_000) return lastAlive
+        val stamp = appContext?.let { buildStamp(it) } ?: 0L
+        lastAlive = try {
+            loopback {
+                connect(probe = true).use { s ->
+                    DataOutputStream(s.getOutputStream()).apply { writeInt(EngineMain.OP_PING); flush() }
+                    val input = DataInputStream(s.getInputStream())
+                    // Same conversation and started by this very build: anything else is replaced.
+                    input.readInt() == EngineMain.PROTOCOL && input.readLong() == stamp
+                }
+            }
+        } catch (e: Exception) { false }
+        // Stamped after the call: a slow failure must not look like an expired answer straight away.
+        lastPing = android.os.SystemClock.elapsedRealtime()
         if (!lastAlive && appContext != null && prefs()?.getInt("port", 0) != 0) scheduleRestart()
         return lastAlive
     }
@@ -93,14 +119,21 @@ object Engine {
     private fun prefs() = appContext?.getSharedPreferences("engine", Context.MODE_PRIVATE)
 
     /** Opens a connection and sends the secret token; the first thing the helper expects. */
-    private fun connect(): Socket {
+    private fun connect(probe: Boolean = false): Socket {
+        if (!probe && android.os.SystemClock.elapsedRealtime() < failFastUntil) throw java.io.IOException("helper not answering")
         val p = prefs() ?: throw IllegalStateException("Engine not initialised")
         val port = p.getInt("port", 0); val token = p.getString("token", null) ?: throw IllegalStateException("no token")
-        return Socket().apply {
-            tcpNoDelay = true
-            connect(InetSocketAddress("127.0.0.1", port), 500)
-            soTimeout = 4_000
-            DataOutputStream(getOutputStream()).apply { writeUTF(token); flush() }
+        val socket = Socket()
+        try {
+            socket.tcpNoDelay = true
+            socket.connect(InetSocketAddress("127.0.0.1", port), 500)
+            socket.soTimeout = if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) MAIN_THREAD_TIMEOUT_MS else WORKER_TIMEOUT_MS
+            DataOutputStream(socket.getOutputStream()).apply { writeUTF(token); flush() }
+            return socket
+        } catch (e: Exception) {
+            // Not left for the garbage collector: this path runs for every call while the helper is down.
+            try { socket.close() } catch (_: Exception) {}
+            throw e
         }
     }
 
@@ -108,6 +141,15 @@ object Engine {
     @Synchronized fun ensureStarted(context: Context): Boolean {
         appContext = context.applicationContext
         if (isRunning()) return true
+        // The debug daemon can go away at any step (it restarts when it is moved to TCP, Wi-Fi
+        // drops, debugging is switched off). That is a failed attempt to retry, not a crash.
+        return try { startHelper(context) } catch (e: Exception) {
+            Log.w(TAG, "Could not start the helper: ${e.javaClass.simpleName} ${e.message}")
+            false
+        }
+    }
+
+    private fun startHelper(context: Context): Boolean {
         if (!AdbShell.connectNow(context)) {
             // Wireless debugging is switched off again by every restart. With the secure-settings permission
             // MackDex can switch it back on itself; the pairing stays valid.
@@ -143,7 +185,7 @@ object Engine {
         AdbShell.run("pkill -f '[m]ackdex_engine'; pkill -f '[E]ngineMain'; true", 3_000)
         AdbShell.run(
             "CLASSPATH=$apk nohup setsid app_process /system/bin --nice-name=mackdex_engine " +
-                    "io.github.mackdex.engine.EngineMain $port $token ${context.packageName} >/data/local/tmp/mackdex_engine.log 2>&1 &", 5_000
+                    "io.github.mackdex.engine.EngineMain $port $token ${context.packageName} ${buildStamp(context)} >/data/local/tmp/mackdex_engine.log 2>&1 &", 5_000
         )
         repeat(20) {
             Thread.sleep(250)
@@ -176,13 +218,16 @@ object Engine {
                 val base = android.content.ComponentName.unflattenFromString(input.readUTF())
                 val top = android.content.ComponentName.unflattenFromString(input.readUTF())
                 val running = input.readBoolean(); val activities = input.readInt(); val mode = input.readInt()
-                set(info, "taskId", id); set(info, "id", id)
+                val visible = input.readBoolean()
+                val bounds = android.graphics.Rect(input.readInt(), input.readInt(), input.readInt(), input.readInt())
+                set(info, "taskId", id); set(info, "id", id); set(info, "isVisible", visible)
                 set(info, "baseActivity", base); set(info, "topActivity", top)
                 set(info, "isRunning", running); set(info, "numActivities", activities)
                 try {
                     val conf = c.getField("configuration").get(info)
                     val wc = conf.javaClass.getField("windowConfiguration").get(conf)
                     wc.javaClass.getMethod("setWindowingMode", Int::class.javaPrimitiveType).invoke(wc, mode)
+                    wc.javaClass.getMethod("setBounds", android.graphics.Rect::class.java).invoke(wc, bounds)
                 } catch (e: Throwable) { Log.w(TAG, "windowing mode not set", e) }
                 result.add(info)
             }

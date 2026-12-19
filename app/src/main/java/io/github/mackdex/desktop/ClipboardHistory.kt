@@ -49,6 +49,9 @@ class ClipboardHistory(
     fun stop() {
         listener?.let { clipboard.removePrimaryClipChangedListener(it) }
         listener = null
+        // The shared reference must not keep a stopped instance (and the service behind it) alive.
+        if (current === this) current = null
+        hide()
     }
 
     /** Android only lets the focused app read the clipboard, so an invisible activity does it. */

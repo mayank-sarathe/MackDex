@@ -99,7 +99,8 @@ class Win10StartMenu(
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun afterTextChanged(s: Editable?) = refresh()
+                // Typing only changes the list of apps: the live tiles (weather, calendar, clock) are left alone.
+                override fun afterTextChanged(s: Editable?) = refreshList()
             })
             setOnEditorActionListener { _, _, _ ->
                 (results().getOrNull(selected) ?: results().firstOrNull())?.let { listener.onAppClicked(it, this) }
@@ -163,9 +164,13 @@ class Win10StartMenu(
     }
 
     private fun refresh() {
+        refreshList()
+        rebuildTiles()
+    }
+
+    private fun refreshList() {
         selected = -1
         list?.adapter = AppRows(results(), search.text.isEmpty())
-        rebuildTiles()
     }
 
     private val railLabels = mutableListOf<TextView>()
@@ -196,6 +201,8 @@ class Win10StartMenu(
 
     private fun rail(): View {
         railLabels.clear()
+        // The rail is rebuilt narrow every time the menu opens, so the flag starts from there too.
+        railWide = false
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xFF1A1A1A.toInt())

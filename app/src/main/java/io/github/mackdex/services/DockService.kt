@@ -148,6 +148,7 @@ import io.github.mackdex.wrappers.ActivityManagerWrapper
 import io.github.mackdex.wrappers.BluetoothManagerWrapper
 import io.github.mackdex.wrappers.WifiManagerWrapper
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -176,6 +177,8 @@ private val SYSTEM_DIALOG_PACKAGES = setOf(
 )
 private const val FLOATING_MIN_TOP_DP = 40
 private const val FRONT_TRACK_MS = 1_400L
+/** Ticks with no change after which a tracking burst ends early (about 0.4 s; an open or close animation is shorter). */
+private const val FRONT_QUIET_TICKS = 12
 private const val FLOATING_TITLE_HEIGHT_DP = 30
 private const val BAR_MENU_WIDTH_DP = 250
 private const val FLOATING_TITLE_OVERLAP_DP = 20
@@ -595,6 +598,28 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var lockStateReceiver: BroadcastReceiver? = null
     private var navModeObserver: ContentObserver? = null
     @Volatile private var serviceStopped = false
+    /**
+     * Number settings are stored as text the user typed. A value that is empty or not a number
+     * must never stop the shell from starting, so it falls back to the default instead.
+     */
+    private fun prefInt(key: String, default: Int): Int =
+        sharedPreferences.getString(key, null)?.trim()?.toIntOrNull() ?: default
+
+    private fun prefFloat(key: String, default: Float): Float =
+        sharedPreferences.getString(key, null)?.trim()?.toFloatOrNull() ?: default
+
+    /**
+     * The panels that are only built when first used (Task View, Spotlight, the clipboard and so
+     * on) each leave a way to close them here, so a rebuild or the end of the service takes down
+     * the ones that exist without building the others just to close them.
+     */
+    private val panelClosers = ArrayList<() -> Unit>()
+    private fun <T> T.closedWith(close: (T) -> Unit): T = also { panel -> panelClosers += { close(panel) } }
+
+    /** Every coroutine the service starts; cancelled in onDestroy so none acts on a stopped service. */
+    private val serviceScope = kotlinx.coroutines.MainScope()
+    /** Runs when the helper process comes up; removed again in onDestroy so the service is not kept alive by it. */
+    private val engineReadyListener: () -> Unit = { dockHandler.post { if (!serviceStopped) initWrappers() } }
 
     /** Bar + Dock: system items live in a top bar and the bottom dock holds apps only. */
     private val barDockLayout: Boolean
@@ -838,7 +863,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var maxApps = 0
     private var maxAppsLandscape = 0
     private lateinit var context: Context
-    private lateinit var tasks: ArrayList<AppTask>
+    private var tasks: ArrayList<AppTask> = ArrayList()
     private var lastUpdate: Long = 0
     private var dockHeight: Int = 0
     private lateinit var handleLayoutParams: WindowManager.LayoutParams
@@ -870,7 +895,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // Window, Wi-Fi and Bluetooth control go through MackDex's own helper
         initWrappers()
         // MackDex's own helper: start it in the background when the built-in adb connection is available.
-        io.github.mackdex.engine.Engine.addReadyListener { dockHandler.post { initWrappers() } }
+        io.github.mackdex.engine.Engine.addReadyListener(engineReadyListener)
         io.github.mackdex.engine.Engine.startWithRetry(applicationContext)
     }
 
@@ -899,13 +924,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         Utils.startupTime = System.currentTimeMillis()
         Handler(Looper.getMainLooper()).post { if (!serviceStopped) { clipboardStarted = true; clipboardHistory.start() } }
         systemApp = AppUtils.isSystemApp(this, packageName)
-        maxApps = sharedPreferences.getString("max_running_apps", "10")!!.toInt()
-        maxAppsLandscape = sharedPreferences.getString("max_running_apps_landscape", "10")!!.toInt()
+        maxApps = prefInt("max_running_apps", 10)
+        maxAppsLandscape = prefInt("max_running_apps_landscape", 10)
         preferSecondaryDisplay = sharedPreferences.getBoolean("prefer_last_display", false)
         createViews()
 
         //Listen for launcher messages
         ContextCompat.registerReceiver(this, object : BroadcastReceiver() {
+            init { ownReceivers += this }
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.getStringExtra("action")) {
                     LAUNCHER_RESUMED -> { pinDock(); screenSnip.hide() }
@@ -1007,6 +1033,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         )
 
         ContextCompat.registerReceiver(this, object : BroadcastReceiver() {
+            init { ownReceivers += this }
             override fun onReceive(p0: Context?, p1: Intent?) {
                 updateWiFiStatus()
             }
@@ -1014,6 +1041,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }, IntentFilter(WifiManager.WIFI_STATE_CHANGED_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
 
         ContextCompat.registerReceiver(this, object : BroadcastReceiver() {
+            init { ownReceivers += this }
             override fun onReceive(p0: Context?, p1: Intent?) {
                 updateBluetoothStatus()
             }
@@ -1306,7 +1334,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     /** The banner a Mac slides in at the top right when a notification arrives. */
     private fun showNotificationBanner(sbn: StatusBarNotification) {
-        if (shellLayout == ShellLayout.SHELF && false) return
+        if (serviceStopped) return
         if (!sharedPreferences.getBoolean("notification_banners", true)) return
         val n = sbn.notification
         if (sbn.packageName == packageName || keyguardManager.isKeyguardLocked) return
@@ -1385,16 +1413,16 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
     }
 
-    private val taskView by lazy { io.github.mackdex.desktop.TaskView(context, windowManager, taskHost) }
+    private val taskView by lazy { io.github.mackdex.desktop.TaskView(context, windowManager, taskHost).closedWith { it.hide() } }
     private var clipboardStarted = false
     private val clipboardHistory by lazy {
-        io.github.mackdex.desktop.ClipboardHistory(context, windowManager, { shellLayout }) { pasteIntoFocus(it) }
+        io.github.mackdex.desktop.ClipboardHistory(context, windowManager, { shellLayout }) { pasteIntoFocus(it) }.closedWith { it.hide() }
     }
     private val emojiPicker by lazy {
-        io.github.mackdex.desktop.EmojiPicker(context, windowManager, { shellLayout }) { insertIntoFocus(it) }
+        io.github.mackdex.desktop.EmojiPicker(context, windowManager, { shellLayout }) { insertIntoFocus(it) }.closedWith { it.hide() }
     }
     private val screenSnip by lazy {
-        io.github.mackdex.desktop.ScreenSnip(this, windowManager) { io.github.mackdex.desktop.WinStyle(shellLayout).accent }
+        io.github.mackdex.desktop.ScreenSnip(this, windowManager) { io.github.mackdex.desktop.WinStyle(shellLayout).accent }.closedWith { it.hide() }
     }
 
     private fun hideFlyouts() {
@@ -1428,7 +1456,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         return result
     }
 
-    private val widgetBoard by lazy { io.github.mackdex.desktop.WidgetBoard(context, windowManager) { shellLayout } }
+    private val widgetBoard by lazy { io.github.mackdex.desktop.WidgetBoard(context, windowManager) { shellLayout }.closedWith { it.hide() } }
 
     private fun toggleWidgetBoard() {
         val wasShowing = widgetBoard.isShowing
@@ -1444,7 +1472,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val icon = bar.findViewById<ImageView>(R.id.dock_weather_icon)
         val temp = bar.findViewById<TextView>(R.id.dock_weather_temp)
         val text = bar.findViewById<TextView>(R.id.dock_weather_text)
-        CoroutineScope(Dispatchers.Main).launch {
+        serviceScope.launch {
             val state = io.github.mackdex.notif.Weather.load(context)
             val now = (state as? io.github.mackdex.notif.Weather.State.Ready)?.forecast?.let { it.current ?: it.hours.firstOrNull() }
             if (now == null) {
@@ -1553,7 +1581,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_SELECTION, caret)
     }
 
-    private val appSwitcher by lazy { io.github.mackdex.desktop.AppSwitcher(context, windowManager, taskHost) }
+    private val appSwitcher by lazy { io.github.mackdex.desktop.AppSwitcher(context, windowManager, taskHost).closedWith { it.hide() } }
 
     private fun showAppSwitcher(backwards: Boolean = false) {
         if (appMenuVisible) hideAppMenu()
@@ -1599,7 +1627,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun tileFrontApp(mode: String) {
         val task = frontTask() ?: return needsShizukuToast()
         val bounds = AppUtils.makeLaunchBounds(context, mode, dockHeight)
-        CoroutineScope(Dispatchers.Main).launch {
+        serviceScope.launch {
             if (!isFloating(task)) {
                 if (mode == "maximized") return@launch
                 val target = task.baseActivity?.packageName ?: return@launch
@@ -1766,6 +1794,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     //Handle keyboard shortcuts
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        // Letting go of Alt or Cmd picks the highlighted window, as on a PC or a Mac. The key
+        // handlers below only see keys going down, so the release is caught here.
+        if (event.action == KeyEvent.ACTION_UP && appSwitcher.isShowing &&
+            (event.keyCode == KeyEvent.KEYCODE_ALT_LEFT || event.keyCode == KeyEvent.KEYCODE_ALT_RIGHT ||
+                event.keyCode == KeyEvent.KEYCODE_META_LEFT || event.keyCode == KeyEvent.KEYCODE_META_RIGHT)
+        ) {
+            appSwitcher.commit()
+            return false
+        }
         if (event.action == KeyEvent.ACTION_DOWN && handleMacKeys(event)) return true
         // Ctrl+Space or Meta+Space: Spotlight, as Cmd+Space is on a Mac. It acts on the key
         // going down, so it works however the keyboard releases the modifier.
@@ -2005,7 +2042,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             dockWindowManager().updateViewLayout(dock, dockLayoutParams)
         }
 
-        dockHandler.removeCallbacksAndMessages(null)
+        dockHandler.removeCallbacks(hideDockRunnable)
+        dockHandler.removeCallbacks(runningTasksUpdate)
         updateRunningTasks()
         val anim = AnimationUtils.loadAnimation(context, R.anim.slide_up)
         dockLayout.visibility = View.VISIBLE
@@ -2029,9 +2067,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun hideDock(delay: Int) {
-        dockHandler.removeCallbacksAndMessages(null)
-        dockHandler.postDelayed({
-            if (!isPinned) {
+        // Only the dock's own pending hide: this handler also carries the weather refresh, the
+        // helper-ready hook and the running-apps update, which must not be dropped with it.
+        dockHandler.removeCallbacks(hideDockRunnable)
+        dockHandler.postDelayed(hideDockRunnable, delay.toLong())
+    }
+
+    private val hideDockRunnable = Runnable {
+            if (!isPinned && !serviceStopped) {
                 val animation = AnimationUtils.loadAnimation(context, R.anim.slide_down)
                 animation.setAnimationListener(object : Animation.AnimationListener {
                     override fun onAnimationStart(p1: Animation) {}
@@ -2041,7 +2084,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                             sharedPreferences.getString("activation_method", "swipe")!!
                         if (activationMethod == "swipe") {
                             val height =
-                                sharedPreferences.getString("dock_activation_area", "10")!!.toInt()
+                                prefInt("dock_activation_area", 10)
                             dockLayoutParams.height = Utils.dpToPx(context, height)
                             // Hidden floating dock: widen the window so the swipe area spans the edge.
                             if (barDockLayout)
@@ -2059,7 +2102,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 })
                 dockLayout.startAnimation(animation)
             }
-        }, delay.toLong())
     }
 
     private val runningTasksUpdate = Runnable { updateRunningTasks() }
@@ -2114,26 +2156,32 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val options = AppUtils.makeActivityOptions(context, launchMode, dockHeight, displayId)
 
         //Used only for work apps
-        if (app != null && app.userHandle != Process.myUserHandle())
-            launcherApps.startMainActivity(
-                app.componentName,
-                app.userHandle,
-                null,
-                options.toBundle()
-            )
-        else {
-            val launchIntent: Intent? = if (intent == null && packageName != null)
-                packageManager.getLaunchIntentForPackage(packageName)
-            else
-                intent!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // Starting an activity can fail for reasons outside MackDex (no app handles the link, the
+        // page is not open to other apps, a work profile is locked). That is a message for the
+        // user, never a reason for the whole shell to stop.
+        try {
+            if (app != null && app.userHandle != Process.myUserHandle())
+                launcherApps.startMainActivity(
+                    app.componentName,
+                    app.userHandle,
+                    null,
+                    options.toBundle()
+                )
+            else {
+                val launchIntent: Intent = (if (intent == null && packageName != null)
+                    packageManager.getLaunchIntentForPackage(packageName)
+                else
+                    intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) ?: return
 
-            if (launchIntent == null)
-                return
+                if (newInstance)
+                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
 
-            if (newInstance)
-                launchIntent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
-
-            context.startActivity(launchIntent, options.toBundle())
+                context.startActivity(launchIntent, options.toBundle())
+            }
+        } catch (e: Exception) {
+            Log.w("MackDex/Launch", "Could not start ${packageName ?: intent?.action}", e)
+            Toast.makeText(context, R.string.launch_failed, Toast.LENGTH_SHORT).show()
+            return
         }
 
         if (appMenuVisible)
@@ -2171,7 +2219,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             },
             launch = { app -> launchApp(null, app.packageName, null, app) },
             open = { intent -> launchApp(null, null, intent) }
-        )
+        ).closedWith { it.hide() }
     }
 
     private fun toggleSpotlight() {
@@ -2190,7 +2238,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private var startMenu: io.github.mackdex.desktop.StartMenu? = null
-    private val trayOverflow by lazy { io.github.mackdex.desktop.TrayOverflow(context, windowManager) { shellLayout } }
+    private val trayOverflow by lazy { io.github.mackdex.desktop.TrayOverflow(context, windowManager) { shellLayout }.closedWith { it.hide() } }
 
     /** Windows 11's Start menu, which has its own layout instead of the shared drawer. */
     private fun showStartMenu() {
@@ -2220,7 +2268,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             menu.setUser(ownName.ifEmpty { if (system) DeviceUtils.getUserName(context) else "" },
                 own ?: if (system) DeviceUtils.getUserIcon(context) else null)
         }
-        CoroutineScope(Dispatchers.Default).launch {
+        serviceScope.launch(Dispatchers.Default) {
             val hidden = sharedPreferences.getStringSet("hidden_apps_grid", setOf())!!
             val apps = fetchInstalledApps().filterNot { hidden.contains(it.packageName) }
             withContext(Dispatchers.Main) { menu.setApps(apps) }
@@ -2246,7 +2294,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val displayId =
             if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(context).displayId else Display.DEFAULT_DISPLAY
         val bounds = DeviceUtils.getDisplayBounds(context, displayId)
-        CoroutineScope(Dispatchers.Default).launch {
+        serviceScope.launch(Dispatchers.Default) {
             val hidden = sharedPreferences.getStringSet("hidden_apps_grid", setOf())!!
             val apps = fetchInstalledApps().filterNot { hidden.contains(it.packageName) }
             withContext(Dispatchers.Main) { menu.setApps(apps) }
@@ -2280,7 +2328,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 Utils.getCircularBitmap(Utils.getBitmapFromUri(context, Uri.parse(iconUri))) else null
             menu.setUser(null, own ?: if (AppUtils.isSystemApp(context, packageName)) DeviceUtils.getUserIcon(context) else null)
         }
-        CoroutineScope(Dispatchers.Default).launch {
+        serviceScope.launch(Dispatchers.Default) {
             val hidden = sharedPreferences.getStringSet("hidden_apps_grid", setOf())!!
             val apps = fetchInstalledApps().filterNot { hidden.contains(it.packageName) }
             withContext(Dispatchers.Main) { menu.setApps(apps) }
@@ -2348,11 +2396,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         } else {
             val width = Utils.dpToPx(
                 context,
-                sharedPreferences.getString("app_menu_width", "650")!!.toInt()
+                prefInt("app_menu_width", 650)
             )
             val height = Utils.dpToPx(
                 context,
-                sharedPreferences.getString("app_menu_height", "540")!!.toInt()
+                prefInt("app_menu_height", 540)
             )
             layoutParams = Utils.makeWindowParams(
                 width.coerceAtMost(deviceWidth - margins * 2), height.coerceAtMost(usableHeight),
@@ -2363,11 +2411,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     if (barDockLayout) Utils.dpToPx(context, FLOATING_DOCK_MARGIN_DP * 2) else 0
             appsGv.layoutManager = GridLayoutManager(
                 context,
-                sharedPreferences.getString("num_columns", "5")!!.toInt()
+                prefInt("num_columns", 5)
             )
             favoritesGv.layoutManager = GridLayoutManager(
                 context,
-                sharedPreferences.getString("num_columns", "5")!!.toInt()
+                prefInt("num_columns", 5)
             )
             val padding = Utils.dpToPx(context, 10)
             appMenu!!.setPadding(padding, padding, padding, padding)
@@ -2424,7 +2472,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         searchEt.showSoftInputOnFocus = softwareKeyboard || tabletMode
         searchEt.requestFocus()
 
-        windowManager.addView(appMenu, layoutParams)
+        if (appMenu?.isAttachedToWindow != true) windowManager.addView(appMenu, layoutParams)
         appMenuVisible = true
     }
 
@@ -2447,7 +2495,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         hideFolderPopup()
         openFolder = null
         searchEt.setText("")
-        windowManager.removeView(appMenu)
+        // The flag can outlive the window (a rebuild while the menu was open), so ask the view.
+        appMenu?.takeIf { it.isAttachedToWindow }?.let {
+            try { windowManager.removeView(it) } catch (_: IllegalArgumentException) {}
+        }
         appMenuVisible = false
     }
 
@@ -2456,7 +2507,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun updateAppMenu(recreateAdapter: Boolean = false) {
-        CoroutineScope(Dispatchers.Default).launch {
+        serviceScope.launch(Dispatchers.Default) {
             val hiddenApps = sharedPreferences.getStringSet(
                 "hidden_apps_grid",
                 setOf()
@@ -2548,9 +2599,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             appsGv.setPadding(0, 0, 0, 0)
             appsGv.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
             pageSnap.attachToRecyclerView(appsGv)
-            appsGv.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = markPageDot()
-            })
+            // Added once per entry into paged mode and removed on leaving it (see leavePages).
+            appsGv.removeOnScrollListener(pageDotListener)
+            appsGv.addOnScrollListener(pageDotListener)
         }
         val side = (pageWidth * 0.12f).toInt()
         appsGv.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
@@ -2594,9 +2645,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     /** Back from pages to the plain grid used for search results and folders. */
+    private val pageDotListener = object : RecyclerView.OnScrollListener() {
+        override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = markPageDot()
+    }
+
     private fun leavePages(large: Boolean) {
         pagedMode = false
         pageSnap.attachToRecyclerView(null)
+        appsGv.removeOnScrollListener(pageDotListener)
         pageDots.isVisible = false
         drawerShowing = null
         val side = (appsGv.width * 0.12f).toInt()
@@ -2949,14 +3005,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         } else if (preference == "round_dock")
             updateDockShape()
         else if (preference.startsWith("max_running_apps")) {
-            maxApps = sharedPreferences.getString("max_running_apps", "10")!!.toInt()
+            maxApps = prefInt("max_running_apps", 10)
             maxAppsLandscape =
-                sharedPreferences.getString("max_running_apps_landscape", "10")!!.toInt()
+                prefInt("max_running_apps_landscape", 10)
             updateRunningTasks()
         } else if (preference == "activation_method") {
             updateActivationMethod()
         } else if (preference == "handle_opacity")
-            dockHandle!!.alpha = sharedPreferences.getString("handle_opacity", "0.5")!!.toFloat()
+            dockHandle!!.alpha = prefFloat("handle_opacity", 0.5f)
         else if (preference == "dock_height")
             updateDockHeight()
         else if (preference == "handle_position")
@@ -2976,7 +3032,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun updateDockTrigger() {
         if (!isPinned) {
-            val height = sharedPreferences.getString("dock_activation_area", "10")!!.toInt()
+            val height = prefInt("dock_activation_area", 10)
             dockLayoutParams.height = Utils.dpToPx(context, height)
             dockWindowManager().updateViewLayout(dock, dockLayoutParams)
         }
@@ -2998,7 +3054,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun updateDockHeight() {
         dockHeight =
-            Utils.dpToPx(context, sharedPreferences.getString("dock_height", "56")!!.toInt())
+            Utils.dpToPx(context, prefInt("dock_height", 56))
         if (isPinned) {
             dockLayoutParams.height = dockHeight
             dockWindowManager().updateViewLayout(dock, dockLayoutParams)
@@ -3130,6 +3186,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         orientation = newConfig.orientation
         orientationValue =
             if (orientation == Configuration.ORIENTATION_PORTRAIT) "" else "_landscape"
+        // The system can report a configuration change to a service it has created but not yet
+        // connected (right after the app was killed and restarted). There is no dock to update
+        // then, and touching it crashed the process, twice in a row, before the desktop came back.
+        if (serviceStopped || !::context.isInitialized || dock == null) return
         updateRunningTasks()
         updateNavigationBar()
         updateQuickSettings()
@@ -3254,7 +3314,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
         val tick = object : Runnable {
             override fun run() {
-                if (!bar.isAttachedToWindow) return
+                if (!bar.isAttachedToWindow || serviceStopped) return
+                // Nobody can see the tray while the screen is off or the bar is hidden (lock
+                // screen): look again in a while instead of polling the radios every second.
+                if (!bar.isShown || bar.display?.state != Display.STATE_ON) {
+                    bar.postDelayed(this, 5000)
+                    return
+                }
                 updateTray(bar, extrasOnly = windowsTray)
                 val airplaneNow = Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
                 if (airplaneNow) {
@@ -3733,9 +3799,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun hidePowerMenu() {
-        windowManager.removeView(powerMenu)
-        powerMenuVisible = false
+        val menu = powerMenu
         powerMenu = null
+        powerMenuVisible = false
+        if (menu != null && menu.isAttachedToWindow) try { windowManager.removeViewImmediate(menu) } catch (_: IllegalArgumentException) {}
     }
 
     fun applyTheme() {
@@ -3871,26 +3938,40 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private val ownReceivers = mutableListOf<BroadcastReceiver>()
 
     override fun onDestroy() {
-        ownReceivers.forEach { try { unregisterReceiver(it) } catch (_: IllegalArgumentException) {} }
-        ownReceivers.clear()
         // Switching desktop mode off restores the navigation mode right as the service stops:
         // a rebuild queued by that change would add windows with a token that is already gone.
         serviceStopped = true
-        if (clipboardStarted) clipboardHistory.stop()
-        navModeObserver?.let { contentResolver.unregisterContentObserver(it) }
-        navModeObserver = null
-        dockHandler.removeCallbacksAndMessages(null)
-        sharedPreferences.unregisterOnSharedPreferenceChangeListener(this)
-        lockStateReceiver?.let { unregisterReceiver(it) }
-        if (::batteryReceiver.isInitialized)
-            unregisterReceiver(batteryReceiver)
-        if (::soundEventsReceiver.isInitialized)
-            unregisterReceiver(soundEventsReceiver)
-        if (::displayListener.isInitialized && ::displayManager.isInitialized)
-            displayManager.unregisterDisplayListener(displayListener)
-        connectivityManager.unregisterNetworkCallback(wifiNetworkCallback)
-        removeAllViews()
-        unbindService(notificationServiceConnection)
+        // Everything below is released on its own: one step failing (a receiver that was never
+        // registered because the service stopped before it finished connecting) must not leave
+        // the windows on screen or the rest registered.
+        fun release(what: String, step: () -> Unit) {
+            try { step() } catch (e: Exception) { Log.w("MackDex/Service", "Could not release $what", e) }
+        }
+        release("pending work") {
+            if (::dockHandler.isInitialized) dockHandler.removeCallbacksAndMessages(null)
+            frontAppHandler.removeCallbacksAndMessages(null)
+            bannerHandler.removeCallbacksAndMessages(null)
+            serviceScope.cancel()
+            if (moveThreadStarted) { moveHandler.removeCallbacksAndMessages(null); moveThread.quitSafely() }
+        }
+        release("windows") { removeAllViews() }
+        release("helper listener") { io.github.mackdex.engine.Engine.removeReadyListener(engineReadyListener) }
+        ownReceivers.forEach { release("receiver") { unregisterReceiver(it) } }
+        ownReceivers.clear()
+        release("clipboard") { if (clipboardStarted) clipboardHistory.stop() }
+        release("navigation observer") { navModeObserver?.let { contentResolver.unregisterContentObserver(it) }; navModeObserver = null }
+        release("preference listener") { sharedPreferences.unregisterOnSharedPreferenceChangeListener(this) }
+        release("lock receiver") { lockStateReceiver?.let { unregisterReceiver(it) }; lockStateReceiver = null }
+        release("battery receiver") { if (::batteryReceiver.isInitialized) unregisterReceiver(batteryReceiver) }
+        release("sound receiver") { if (::soundEventsReceiver.isInitialized) unregisterReceiver(soundEventsReceiver) }
+        release("display listener") {
+            if (::displayListener.isInitialized && ::displayManager.isInitialized) displayManager.unregisterDisplayListener(displayListener)
+        }
+        release("network callback") { connectivityManager.unregisterNetworkCallback(wifiNetworkCallback) }
+        // The notification listener lives on in this process and would keep calling this service.
+        release("notification callback") { notificationBridge?.registerCallback(null) }
+        release("notification service") { unbindService(notificationServiceConnection) }
+        notificationBridge = null
         super.onDestroy()
     }
 
@@ -3998,7 +4079,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         })
         dock!!.setOnTouchListener(this)
         dockLayout.setOnTouchListener(this)
-        dockHandle!!.alpha = sharedPreferences.getString("handle_opacity", "0.5")!!.toFloat()
+        dockHandle!!.alpha = prefFloat("handle_opacity", 0.5f)
         dockHandle!!.setOnClickListener { pinDock() }
         appsBtn.setOnClickListener { toggleAppMenu() }
         // Right-click on the start button or launcher: the layout switcher and the system shortcuts,
@@ -4106,7 +4187,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val reserved = reservedDockHeight
         dockInReservedStrip = reserved > 0
         dockHeight = if (dockInReservedStrip) reserved else
-            Utils.dpToPx(context, sharedPreferences.getString("dock_height", "56")!!.toInt())
+            Utils.dpToPx(context, prefInt("dock_height", 56))
         dockLayoutParams = Utils.makeWindowParams(
             -1, dockHeight, context, preferSecondaryDisplay, accessibilityWindow = dockInReservedStrip
         )
@@ -4342,16 +4423,24 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // Follow the window for as long as it may be moving: a tick every few frames keeps
         // the title bar glued to it through the animation instead of arriving after it.
         trackFrontAppUntil = SystemClock.uptimeMillis() + FRONT_TRACK_MS
+        quietFrontTicks = 0
         frontAppHandler.removeCallbacks(frontAppTick)
         frontAppHandler.post(frontAppTick)
     }
 
     private var lastFrontState = ""
+    private var quietFrontTicks = 0
     private var lastDocked = false
     private var trackFrontAppUntil = 0L
     private val frontAppTick = object : Runnable {
         override fun run() {
+            if (serviceStopped) return
+            val before = lastFrontState
             refreshFrontApp()
+            // The burst is there to follow a window while it moves. Once nothing has changed for
+            // a while the window has settled, and the rest of the burst would only repeat itself.
+            quietFrontTicks = if (lastFrontState == before) quietFrontTicks + 1 else 0
+            if (quietFrontTicks >= FRONT_QUIET_TICKS) return
             if (SystemClock.uptimeMillis() < trackFrontAppUntil)
                 frontAppHandler.postDelayed(this, FRONT_TICK_MS)
         }
@@ -4503,7 +4592,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      * the top bar then shows only the app's name. A bare desktop has neither.
      */
     private fun refreshFrontApp() {
-        if (draggingFloatingBar) return
+        if (serviceStopped || draggingFloatingBar) return
         val front = frontWindow()
         val floating = front != null && isFloatingBounds(front.second)
         val docked = front != null && !floating
@@ -4832,12 +4921,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         get() = sharedPreferences.getString("floating_buttons", "top_bar") == "window"
     private val MOVE_GAP_MS: Long = 25L
     private val APP_LAG_MS = 330L
-    private val moveThread by lazy { android.os.HandlerThread("MackDex-move").also { it.start() } }
+    private var moveThreadStarted = false
+    private val moveThread by lazy { android.os.HandlerThread("MackDex-move").also { it.start(); moveThreadStarted = true } }
     private val moveHandler by lazy { Handler(moveThread.looper) }
-    @Volatile private var pendingMove: Pair<Int, Rect>? = null
+    /** The newest place to move the dragged window to; taken and cleared in one step by the move thread. */
+    private val pendingMove = java.util.concurrent.atomic.AtomicReference<Pair<Int, Rect>?>(null)
     private val moveRunner: Runnable = Runnable {
-        val (id, rect) = pendingMove ?: return@Runnable
-        pendingMove = null
+        val (id, rect) = pendingMove.getAndSet(null) ?: return@Runnable
         val t0 = SystemClock.uptimeMillis()
         try {
             activityManagerWrapper?.resizeTask(id, rect, 3)
@@ -4845,14 +4935,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             Log.w("MackDex/Window", "Could not move task $id", e)
         }
         // Give the system time to put this one on screen before the next.
-        moveHandler.postDelayed({ if (pendingMove != null) moveRunner2() }, MOVE_GAP_MS)
+        moveHandler.postDelayed({ if (pendingMove.get() != null) moveRunner2() }, MOVE_GAP_MS)
     }
     private fun moveRunner2() { moveRunner.run() }
 
     /** Asks for the task to be moved; if a move is still running only the newest one is kept. */
     private fun moveTaskLive(id: Int, rect: Rect) {
-        val idle = pendingMove == null
-        pendingMove = id to Rect(rect)
+        val idle = pendingMove.getAndSet(id to Rect(rect)) == null
         if (idle && !moveHandler.hasCallbacks(moveRunner)) moveHandler.post(moveRunner)
     }
 
@@ -4931,7 +5020,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     startX = params.x; startY = params.y
                     taskStart = null
                     taskId = frontTask()?.taskId ?: -1
-                    if (taskId != -1) CoroutineScope(Dispatchers.Main).launch {
+                    if (taskId != -1) serviceScope.launch {
                         taskStart = taskBounds(taskId)
                     }
                 }
@@ -5016,7 +5105,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         Toast.makeText(context, R.string.win_needs_shizuku, Toast.LENGTH_LONG).show()
 
     private fun goForward() {
-        CoroutineScope(Dispatchers.Main).launch {
+        serviceScope.launch {
             val result = ShizukuManager.exec("input keyevent KEYCODE_FORWARD")
             if (result.exitCode != 0) needsShizukuToast()
         }
@@ -5035,7 +5124,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             performGlobalAction(GLOBAL_ACTION_HOME)
             return
         }
-        CoroutineScope(Dispatchers.Main).launch {
+        serviceScope.launch {
             val bounds = taskBounds(task.taskId)
             if (bounds == null) {
                 performGlobalAction(GLOBAL_ACTION_HOME)
@@ -5075,8 +5164,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (minimizedWindows.isEmpty()) return
         try {
             val running = activityManagerWrapper?.getRunningTasks(30).orEmpty()
-            // Forget windows whose app was closed while minimised.
-            minimizedWindows.keys.retainAll(running.map { it.taskId }.toSet())
+            // No answer from the helper is not "nothing is running": forgetting the saved places
+            // now would leave every minimised window parked off screen for good.
+            if (running.isEmpty()) return
+            // Forget windows whose app was closed while minimised or maximised.
+            val alive = running.map { it.taskId }.toSet()
+            minimizedWindows.keys.retainAll(alive)
+            floatingBounds.keys.retainAll(alive)
             for (task in running) {
                 if (task.baseActivity?.packageName != target) continue
                 val bounds = minimizedWindows.remove(task.taskId) ?: continue
@@ -5101,7 +5195,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         val wasFloating = isFloating(task)
         val mode = if (wasFloating) WINDOWING_MODE_FULLSCREEN else WINDOWING_MODE_FREEFORM
-        CoroutineScope(Dispatchers.Main).launch {
+        serviceScope.launch {
             // Remember where the window floated, so restoring it puts it back there instead
             // of at the system's default size.
             if (wasFloating) taskBounds(task.taskId)?.let { floatingBounds[task.taskId] = it }
@@ -5181,7 +5275,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun separator() = MenuEntry(null)
 
     private fun sendKeys(command: String): () -> Unit = {
-        CoroutineScope(Dispatchers.Main).launch {
+        serviceScope.launch {
             if (ShizukuManager.exec("input $command").exitCode != 0) needsShizukuToast()
         }
     }
@@ -5242,7 +5336,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun forceQuitFrontApp() {
         val target = frontAppPackage()
         if (target == null || target == packageName) return
-        CoroutineScope(Dispatchers.Main).launch {
+        serviceScope.launch {
             if (ShizukuManager.exec("am force-stop $target").exitCode != 0) needsShizukuToast()
         }
     }
@@ -5520,7 +5614,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun switchToTabletMode() {
-        CoroutineScope(Dispatchers.Main).launch {
+        serviceScope.launch {
             when (val result = DesktopMode.disable(applicationContext)) {
                 DesktopMode.Result.Success -> Unit
                 DesktopMode.Result.NeedsShizuku -> Toast.makeText(
@@ -5605,23 +5699,33 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun bluetoothIsOn() = Settings.Global.getInt(contentResolver, Settings.Global.BLUETOOTH_ON, 0) == 1
 
     private fun removeAllViews() {
-        try {
-            controlPanel?.hide()
-            notificationCenter?.hide()
-            hideSystemMenu()
-            hideDockLabel()
-            hideFloatingBar()
-            titleBar?.let { topBarWindowManager().removeViewImmediate(it) }
-            titleBar = null
-            dock?.let { dockWindowManager().removeViewImmediate(it) }
-            topBar?.let { topBarWindowManager().removeViewImmediate(it) }
-            dockHandle?.let { windowManager.removeViewImmediate(it) }
-            appMenu?.let { windowManager.removeViewImmediate(it) }
-            topRightCorner?.let { windowManager.removeViewImmediate(it) }
-            bottomRightCorner?.let { windowManager.removeViewImmediate(it) }
-            notificationLayout?.let { windowManager.removeViewImmediate(it.notificationLayout) }
-        } catch (_: Exception) {
+        // Each window is taken down on its own: a view that is not attached (the app menu while
+        // it is closed, for one) throws, and that must not stop the others from being removed.
+        fun safely(step: () -> Unit) { try { step() } catch (_: Exception) {} }
+        fun detach(manager: WindowManager, view: View?) {
+            if (view != null && view.isAttachedToWindow) safely { manager.removeViewImmediate(view) }
         }
+        safely { controlPanel?.hide() }
+        safely { notificationCenter?.hide() }
+        safely { hideSystemMenu() }
+        safely { hideDockLabel() }
+        safely { hideFloatingBar() }
+        safely { hideFolderPopup() }
+        safely { hideNotificationBanner(false) }
+        safely { if (powerMenuVisible) hidePowerMenu() }
+        panelClosers.forEach { safely(it) }
+        safely { startMenu?.hide() }
+        safely { chromeLauncher?.hide() }
+        safely { win10Menu?.hide() }
+        detach(windowManager, dragGhost); dragGhost = null
+        detach(topBarWindowManager(), titleBar); titleBar = null
+        detach(dockWindowManager(), dock)
+        detach(topBarWindowManager(), topBar)
+        detach(windowManager, dockHandle)
+        detach(windowManager, appMenu); appMenuVisible = false
+        detach(windowManager, topRightCorner)
+        detach(windowManager, bottomRightCorner)
+        detach(windowManager, notificationLayout?.notificationLayout)
 
         dock = null
         topBar = null
@@ -5641,11 +5745,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             event: MotionEvent
         ): Boolean {
             if (event.action == MotionEvent.ACTION_HOVER_ENTER) {
-                val handler = Handler(mainLooper)
-                handler.postDelayed({
-                    if (topRightCorner!!.isHovered)
-                        performNavAction(key)
-                }, sharedPreferences.getString("hot_corners_delay", "300")!!.toInt().toLong())
+                // The corner that was entered, not always the top one; and posted on the view, so
+                // the check goes away with it when the corners are rebuilt.
+                v?.postDelayed({
+                    if (v.isHovered && !serviceStopped) performNavAction(key)
+                }, sharedPreferences.getString("hot_corners_delay", "300")?.toLongOrNull() ?: 300L)
             }
             return false
         }
@@ -5802,14 +5906,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private val wifiNetworkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            CoroutineScope(Dispatchers.Main).launch {
+            serviceScope.launch {
                 if (quickSettingsPanelVisible)
                     updateWiFiStatus()
             }
         }
 
         override fun onLost(network: Network) {
-            CoroutineScope(Dispatchers.Main).launch {
+            serviceScope.launch {
                 if (quickSettingsPanelVisible)
                     updateWiFiStatus()
             }

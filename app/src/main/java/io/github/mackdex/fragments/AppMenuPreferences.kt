@@ -67,7 +67,7 @@ class AppMenuPreferences : ThemedPreferenceFragment() {
 
         menuHeight.setOnPreferenceChangeListener { _, newValue ->
             val value = newValue as String
-            value.isNotEmpty() && value.toInt() > 100
+            (value.trim().toIntOrNull()?.let { it > 100 } == true)
         }
 
         val menuWidth: EditTextPreference = findPreference("app_menu_width")!!
@@ -78,7 +78,7 @@ class AppMenuPreferences : ThemedPreferenceFragment() {
 
         menuWidth.setOnPreferenceChangeListener { _, newValue ->
             val value = newValue as String
-            value.isNotEmpty() && value.toInt() > 100
+            (value.trim().toIntOrNull()?.let { it > 100 } == true)
         }
 
         val columns: EditTextPreference = findPreference("num_columns")!!
@@ -89,7 +89,7 @@ class AppMenuPreferences : ThemedPreferenceFragment() {
 
         columns.setOnPreferenceChangeListener { _, newValue ->
             val value = newValue as String
-            value.isNotEmpty() && value.toInt() > 1
+            (value.trim().toIntOrNull()?.let { it > 1 } == true)
         }
 
         val userName: EditTextPreference? = findPreference("user_name")

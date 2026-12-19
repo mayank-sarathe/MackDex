@@ -115,6 +115,13 @@ class Spotlight(
         val view = root ?: return
         root = null
         field = null
+        // The adapter outlives each opening; a list still attached to it would be kept alive
+        // (with its whole window) and would go on receiving every later update.
+        list?.adapter = null
+        list = null
+        divider = null
+        rows = emptyList()
+        generation++
         try {
             windowManager.removeViewImmediate(view)
         } catch (_: IllegalArgumentException) {
@@ -139,7 +146,7 @@ class Spotlight(
     private val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    private var generation = 0
+    @Volatile private var generation = 0
 
     private fun granted(permission: String) =
         ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -172,6 +179,8 @@ class Spotlight(
         val wantFiles = prefs.getBoolean("spotlight_files", false)
         if (!wantContacts && !wantFiles) return
         worker.execute {
+            // The user has typed on: this query's answer is no longer wanted.
+            if (id != generation) return@execute
             val extra = ArrayList<Row>()
             if (wantContacts) extra += contacts(text)
             if (wantFiles) extra += files(text)

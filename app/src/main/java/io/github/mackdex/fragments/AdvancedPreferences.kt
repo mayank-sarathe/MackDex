@@ -128,7 +128,7 @@ class AdvancedPreferences : ThemedPreferenceFragment() {
 
         windowScale.setOnPreferenceChangeListener { _, newValue ->
             val value = newValue as String
-            value.isNotEmpty() && value.toFloat() > 0
+            (value.trim().toFloatOrNull()?.let { it > 0 } == true)
         }
 
         val iconPadding: EditTextPreference = findPreference("icon_padding")!!

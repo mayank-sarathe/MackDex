@@ -5,6 +5,9 @@ import android.app.IActivityManager
 import android.graphics.Rect
 import android.os.IBinder
 
+/** How long one task list is reused: shorter than a window animation, longer than one pass of the shell's own checks. */
+private const val TASKS_FRESH_MS = 100L
+
 class ActivityManagerWrapper {
 
     private var binder: IBinder? = null
@@ -36,17 +39,37 @@ class ActivityManagerWrapper {
 
     fun isAlive() = binder?.isBinderAlive == true && activityManager != null
 
+    // The shell asks for the task list several times while it works out one change on screen
+    // (which window is in front, where it is, which task the buttons act on), and every ask is
+    // a round trip to the helper process. One answer is good for all of them.
+    private var cachedTasks: List<ActivityManager.RunningTaskInfo> = emptyList()
+    private var cachedMax = 0
+    private var cachedAt = 0L
+
     fun getRunningTasks(max: Int): List<ActivityManager.RunningTaskInfo> {
-        if (viaEngine) return io.github.mackdex.engine.Engine.tasks(max) ?: emptyList()
-        return try { activityManager?.getTasks(max) ?: emptyList() } catch (e: android.os.RemoteException) { emptyList() }
+        val now = android.os.SystemClock.uptimeMillis()
+        synchronized(this) {
+            if (now - cachedAt < TASKS_FRESH_MS && cachedMax >= max) return cachedTasks.take(max)
+        }
+        val tasks = if (viaEngine) io.github.mackdex.engine.Engine.tasks(max) ?: emptyList()
+        else try { activityManager?.getTasks(max) ?: emptyList() } catch (e: android.os.RemoteException) { emptyList() }
+        // An empty answer usually means the helper could not be reached: do not remember it.
+        synchronized(this) {
+            if (tasks.isNotEmpty()) { cachedTasks = tasks; cachedMax = max; cachedAt = now } else cachedAt = 0L
+        }
+        return tasks
     }
+
+    private fun forgetTasks() = synchronized(this) { cachedAt = 0L }
 
     /** [mode] 3 = user-driven and keep the window, the way the system resizes under a finger. */
     fun resizeTask(taskId: Int, bounds: Rect, mode: Int = 0) {
+        forgetTasks()
         try { activityManager?.resizeTask(taskId, bounds, mode) } catch (e: android.os.RemoteException) { android.util.Log.w("MackDex/Window", "resize failed", e) }
     }
 
     fun removeTask(taskId: Int): Boolean {
+        forgetTasks()
         return try { activityManager?.removeTask(taskId) ?: false } catch (e: android.os.RemoteException) { android.util.Log.w("MackDex/Window", "remove failed", e); false }
     }
 
