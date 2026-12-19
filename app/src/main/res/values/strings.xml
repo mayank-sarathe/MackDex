@@ -551,4 +551,8 @@
     <string name="chrome_all_apps">Apps</string>
     <string name="chrome_apps_found">Apps</string>
     <string name="chrome_wallpaper_style">Set wallpaper and style</string>
+    <string name="chrome_snap_left">Snap window left</string>
+    <string name="chrome_snap_right">Snap window right</string>
+    <string name="chrome_maximize">Maximise</string>
+    <string name="chrome_float">Float on top</string>
 </resources>

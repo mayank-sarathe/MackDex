@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ChromeOS (Shelf), second pass: shelf icons light up under the pointer; the maximise button's snap menu (long-press or hover) uses ChromeOS wording and shortcuts (Snap window left/right, Maximise, Float on top); the overview shows its windows centred on the screen like ChromeOS.
+
 - ChromeOS (Shelf): toast banners, the shelf app menu and the notification list use ChromeOS's rounded dark panels with a light-blue accent; the desktop menu says "Set wallpaper and style" and "Display settings".
 
 - ChromeOS (Shelf): own launcher bubble rising from the shelf corner (search pill, "Continue where you left off" with recent apps, app grid, typing filters, arrows and Enter work); status area now also shows state icons, SIM signal and the internet speed; own overview (window pictures, close X) opened with Shift+Esc, F5 or a long-press on the launcher button; Alt+Tab switcher; shortcuts: Search key alone opens the launcher, Alt+[ and Alt+] snap left/right, Alt+= maximises, Ctrl+Shift+L locks.

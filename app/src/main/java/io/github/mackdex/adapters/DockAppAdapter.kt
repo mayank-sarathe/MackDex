@@ -83,6 +83,8 @@ class DockAppAdapter(
             }
         }
         if (indicator == INDICATOR_LINE) itemLayoutView.setBackgroundResource(if (win10) R.drawable.win10_hover_bg else R.drawable.win_hover_bg)
+        // ChromeOS: the whole tile lights up under the pointer.
+        if (indicator == INDICATOR_DOT && !plainIcons) itemLayoutView.setBackgroundResource(R.drawable.win_hover_bg)
         return ViewHolder(itemLayoutView)
     }
 

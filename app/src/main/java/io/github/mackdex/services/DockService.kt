@@ -1283,7 +1283,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 controlPanel?.hide()
                 notificationCenter?.hide()
                 taskView.toggle(0, dockHeight, bounds.width(), bounds.height(),
-                    io.github.mackdex.desktop.TaskView.Style.WINDOWS, true, 0xFF8AB4F8.toInt())
+                    io.github.mackdex.desktop.TaskView.Style.CHROME, true, 0xFF8AB4F8.toInt())
             }
         }
     }
@@ -3797,7 +3797,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (shellLayout == ShellLayout.SHELF) {
             // The Shelf's status area also shows state icons, SIM signal and the speed readout.
             startNetworkIndicators(dock!!, windowsTray = true)
-            listOf(appsBtn, statusArea, dateTv).forEach { it.setBackgroundResource(R.drawable.win_hover_bg) }
+            listOf(appsBtn, statusArea).forEach { it.setBackgroundResource(R.drawable.win_hover_bg) }
         }
 
         //Dock handle
@@ -4279,7 +4279,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     setOnClickListener { toggleMaximize() }
                     // Windows 11: the snap layouts open on long press or after hovering the button.
                     setOnLongClickListener { showBarMenu(it, windowTileEntries()); true }
-                    if (shellLayout.isWindows) {
+                    if (shellLayout.hasPanels) {
                         val open = Runnable { showBarMenu(this, windowTileEntries()) }
                         setOnHoverListener { v, event ->
                             when (event.actionMasked) {
@@ -4762,7 +4762,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     /** The menu of the green button: tile the window to a side of the screen, or fill it. */
-    private fun windowTileEntries(): List<MenuEntry> = listOf(
+    private fun windowTileEntries(): List<MenuEntry> = if (shellLayout == ShellLayout.SHELF) listOf(
+        item(R.string.chrome_snap_left, "Alt+[") { tileFrontApp("tiled-left") },
+        item(R.string.chrome_snap_right, "Alt+]") { tileFrontApp("tiled-right") },
+        item(R.string.chrome_maximize, "Alt+=") { tileFrontApp("maximized") },
+        separator(),
+        item(R.string.chrome_float) { toggleMaximize() }
+    ) else listOf(
         item(R.string.win_tile_left) { tileFrontApp("tiled-left") },
         item(R.string.win_tile_right) { tileFrontApp("tiled-right") },
         item(R.string.win_fill) { tileFrontApp("maximized") },

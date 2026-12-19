@@ -50,7 +50,7 @@ class TaskView(
 
     private fun dp(v: Int) = Utils.dpToPx(context, v)
 
-    enum class Style { WINDOWS, MAC }
+    enum class Style { WINDOWS, MAC, CHROME }
 
     fun toggle(top: Int, bottom: Int, screenWidth: Int, screenHeight: Int, style: Style, rounded: Boolean, accent: Int) {
         if (isShowing) hide() else show(top, bottom, screenWidth, screenHeight, style, rounded, accent)
@@ -86,7 +86,7 @@ class TaskView(
             }
             val scroll = ScrollView(context).apply { isVerticalScrollBarEnabled = false; isFillViewport = true; setOnClickListener { hide() } }
             val holder = FrameLayout(context)
-            holder.addView(grid, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(if (style == Style.MAC) 80 else 48) })
+            holder.addView(grid, FrameLayout.LayoutParams(-2, -2, if (style == Style.CHROME) Gravity.CENTER else Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(if (style == Style.MAC) 80 else if (style == Style.CHROME) 0 else 48) })
             scroll.addView(holder, FrameLayout.LayoutParams(-1, -2))
             frame.addView(scroll, FrameLayout.LayoutParams(-1, -1))
             // A tap on the dim area between cards closes Task View.
