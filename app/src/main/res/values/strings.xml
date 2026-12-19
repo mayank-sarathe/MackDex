@@ -503,4 +503,9 @@
     <string name="win_tile_right">Tile Window to Right of Screen</string>
     <string name="win_fill">Fill</string>
     <string name="win_float">Enter or Exit Full Screen</string>
+    <string name="sim_lte_label_title">Show LTE connection as</string>
+    <string-array name="sim_lte_labels">
+        <item>4G</item>
+        <item>LTE</item>
+    </string-array>
 </resources>

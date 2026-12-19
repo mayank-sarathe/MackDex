@@ -27,6 +27,14 @@
             android:title="@string/dock_magnification_title" />
     </PreferenceCategory>
 
+    <ListPreference
+        android:defaultValue="4G"
+        android:entries="@array/sim_lte_labels"
+        android:entryValues="@array/sim_lte_labels"
+        android:key="sim_lte_label"
+        android:summary="%s"
+        android:title="@string/sim_lte_label_title" />
+
     <PreferenceCategory android:title="@string/banners_category">
         <SwitchPreferenceCompat
             android:defaultValue="true"

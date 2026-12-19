@@ -241,8 +241,7 @@
             android:id="@+id/sim_signal"
             android:layout_width="18dp"
             android:layout_height="14dp"
-            android:layout_marginStart="6dp"
-            android:visibility="gone" />
+            android:layout_marginStart="6dp" />
 
         <TextView
             android:id="@+id/sim_type"

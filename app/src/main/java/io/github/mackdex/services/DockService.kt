@@ -2566,13 +2566,50 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             else -> String.format(java.util.Locale.US, "%.0f B/s", bytesPerSecond)
         }
 
+        // The "5G" of a 4G tower with a 5G carrier (non-standalone) is only in the display info.
+        var overrideType = android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NONE
+        val displayCallback = object : android.telephony.TelephonyCallback(),
+            android.telephony.TelephonyCallback.DisplayInfoListener {
+            override fun onDisplayInfoChanged(info: android.telephony.TelephonyDisplayInfo) {
+                overrideType = info.overrideNetworkType
+            }
+        }
+        try {
+            telephony?.registerTelephonyCallback(mainExecutor, displayCallback)
+        } catch (_: SecurityException) {
+        }
+        bar.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) {
+                try { telephony?.unregisterTelephonyCallback(displayCallback) } catch (_: Exception) {}
+            }
+        })
+
+        /** What the carrier calls the connection: 5G, 4G or LTE, 3G, 2G; empty when there is no data link. */
         fun networkType(): String = try {
-            when (telephony?.dataNetworkType) {
+            val lteLabel = sharedPreferences.getString("sim_lte_label", "4G") ?: "4G"
+            val nsa5g = overrideType == android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA ||
+                    overrideType == android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED
+            // With Wi-Fi calling the data link reports IWLAN: show the radio the SIM is camped on.
+            var radio = telephony?.dataNetworkType ?: android.telephony.TelephonyManager.NETWORK_TYPE_UNKNOWN
+            if (radio == android.telephony.TelephonyManager.NETWORK_TYPE_IWLAN ||
+                radio == android.telephony.TelephonyManager.NETWORK_TYPE_UNKNOWN
+            ) radio = telephony?.voiceNetworkType ?: android.telephony.TelephonyManager.NETWORK_TYPE_UNKNOWN
+            when (radio) {
                 android.telephony.TelephonyManager.NETWORK_TYPE_NR -> "5G"
-                android.telephony.TelephonyManager.NETWORK_TYPE_LTE -> "4G"
-                android.telephony.TelephonyManager.NETWORK_TYPE_UNKNOWN, null -> ""
+                android.telephony.TelephonyManager.NETWORK_TYPE_LTE ->
+                    if (nsa5g) "5G"
+                    else if (overrideType == android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_CA ||
+                        overrideType == android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_ADVANCED_PRO
+                    ) "$lteLabel+" else lteLabel
+                android.telephony.TelephonyManager.NETWORK_TYPE_UNKNOWN -> ""
                 android.telephony.TelephonyManager.NETWORK_TYPE_GPRS,
-                android.telephony.TelephonyManager.NETWORK_TYPE_EDGE -> "2G"
+                android.telephony.TelephonyManager.NETWORK_TYPE_EDGE,
+                android.telephony.TelephonyManager.NETWORK_TYPE_CDMA,
+                android.telephony.TelephonyManager.NETWORK_TYPE_1xRTT,
+                android.telephony.TelephonyManager.NETWORK_TYPE_IDEN -> "2G"
+                android.telephony.TelephonyManager.NETWORK_TYPE_HSPAP -> "3G+"
+                android.telephony.TelephonyManager.NETWORK_TYPE_IWLAN -> ""
                 else -> "3G"
             }
         } catch (_: SecurityException) { "" }
@@ -2587,16 +2624,31 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 if (rx >= 0 && tx >= 0) speed.text = "↓ ${format((rx - lastRx) / seconds)}\n↑ ${format((tx - lastTx) / seconds)}"
                 lastRx = rx; lastTx = tx; lastAt = now
 
-                val hasSim = telephony?.simState == android.telephony.TelephonyManager.SIM_STATE_READY
-                signal.isVisible = hasSim
-                if (hasSim) {
+                // No SIM (or one that is locked): a greyed-out, crossed icon and no label.
+                // A SIM without service (out of range, airplane mode): the same icon, no label.
+                signal.isVisible = true
+                val simReady = telephony?.simState == android.telephony.TelephonyManager.SIM_STATE_READY
+                val inService = try {
+                    simReady && telephony?.serviceState?.state ==
+                            android.telephony.ServiceState.STATE_IN_SERVICE
+                } catch (_: SecurityException) { simReady }
+                drawable.crossed = !inService
+                if (inService) {
                     val level = try { telephony?.signalStrength?.level ?: 0 } catch (_: SecurityException) { 0 }
                     drawable.bars = level.coerceIn(0, 4)
-                    drawable.invalidateSelf()
                     val label = networkType()
                     type.text = label
                     type.isVisible = label.isNotEmpty()
-                } else type.isVisible = false
+                } else {
+                    drawable.bars = 0
+                    type.isVisible = false
+                }
+                signal.contentDescription = when {
+                    !simReady -> "No SIM"
+                    !inService -> "No service"
+                    else -> "${type.text} signal ${drawable.bars} of 4"
+                }
+                drawable.invalidateSelf()
                 bar.postDelayed(this, 1000)
             }
         }
