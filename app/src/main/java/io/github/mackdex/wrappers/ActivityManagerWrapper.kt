@@ -40,8 +40,9 @@ class ActivityManagerWrapper {
         return tasks ?: emptyList()
     }
 
-    fun resizeTask(taskId: Int, bounds: Rect) {
-        activityManager?.resizeTask(taskId, bounds, 0)
+    /** [mode] 3 = user-driven and keep the window, the way the system resizes under a finger. */
+    fun resizeTask(taskId: Int, bounds: Rect, mode: Int = 0) {
+        activityManager?.resizeTask(taskId, bounds, mode)
     }
 
     fun removeTask(taskId: Int): Boolean {

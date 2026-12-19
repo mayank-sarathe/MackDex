@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Floating windows: the title bar and frame now wrap the app's real on-screen window (Xiaomi draws it about 11% smaller than its task), and dragging moves the app live with the bar instead of on release.
+
 ### Added
 
 - **Dock strip:** in desktop mode the dock sits in the strip Android keeps free for navigation buttons, so apps end above it instead of running underneath. Can be turned off in Dock settings.

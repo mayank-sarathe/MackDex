@@ -54,6 +54,7 @@ import android.util.Log
 import android.view.ContextThemeWrapper
 import android.view.Display
 import android.view.GestureDetector
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -3088,7 +3089,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // Which app is in front comes from the windows on screen, but where its window is
         // comes from its task: a task has its final bounds the moment a change starts, while
         // a window's reported bounds keep changing for a while after it looks settled.
-        return taskBoundsOf(front.first)?.let { front.first to it } ?: front
+        val task = taskBoundsOf(front.first) ?: return front
+        // Xiaomi draws a floating app a little smaller than its task (about 89%), anchored at
+        // the top left. The window is what the user sees, so once the two agree on where the
+        // top left is, the window's size is the one to wrap the bar and frame around.
+        val window = front.second
+        if (kotlin.math.abs(window.left - task.left) <= 4 && kotlin.math.abs(window.top - task.top) <= 4 &&
+            window.width() in 1..task.width() && window.height() in 1..task.height()
+        ) return front.first to Rect(task.left, task.top, task.left + window.width(), task.top + window.height())
+        return front.first to task
     }
 
     private fun taskBoundsOf(target: String): Rect? = try {
@@ -3302,14 +3311,92 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
-    /** Dragging a floating window's title moves the bar at once and the window on release. */
+    private val MOVE_GAP_MS: Long = 25L
+    private val APP_LAG_MS = 330L
+    private val moveThread by lazy { android.os.HandlerThread("MackDex-move").also { it.start() } }
+    private val moveHandler by lazy { Handler(moveThread.looper) }
+    @Volatile private var pendingMove: Pair<Int, Rect>? = null
+    private val moveRunner: Runnable = Runnable {
+        val (id, rect) = pendingMove ?: return@Runnable
+        pendingMove = null
+        val t0 = SystemClock.uptimeMillis()
+        try {
+            activityManagerWrapper?.resizeTask(id, rect, 3)
+        } catch (e: Exception) {
+            Log.w("MackDex/Window", "Could not move task $id", e)
+        }
+        // Give the system time to put this one on screen before the next.
+        moveHandler.postDelayed({ if (pendingMove != null) moveRunner2() }, MOVE_GAP_MS)
+    }
+    private fun moveRunner2() { moveRunner.run() }
+
+    /** Asks for the task to be moved; if a move is still running only the newest one is kept. */
+    private fun moveTaskLive(id: Int, rect: Rect) {
+        val idle = pendingMove == null
+        pendingMove = id to Rect(rect)
+        if (idle && !moveHandler.hasCallbacks(moveRunner)) moveHandler.post(moveRunner)
+    }
+
+    /** Dragging a floating window's title moves the bar and the window together. */
     private inner class FloatingBarDrag : View.OnTouchListener {
         private var downX = 0f
         private var downY = 0f
         private var startX = 0
         private var startY = 0
+        private var targetX = 0
+        private var targetY = 0
+        private var released = false
         private var taskId = -1
         private var taskStart: Rect? = null
+
+        /**
+         * The system glides a window to where it was told to go, so the app trails the
+         * finger a little. The bar glides the same way, so the two stay together instead of
+         * the bar racing ahead.
+         */
+        private val history = ArrayDeque<Triple<Long, Int, Int>>()
+
+        private val follow = object : Runnable {
+            override fun run() {
+                val params = floatingBarParams
+                if (params == null) { draggingFloatingBar = false; return }
+                val now = SystemClock.uptimeMillis()
+                // Where the finger was a moment ago is where the app is now.
+                val at = now - APP_LAG_MS
+                while (history.size > 2 && history[1].first <= at) history.removeFirst()
+                val a = history.first()
+                val b = history.getOrNull(1)
+                var x = a.second.toFloat()
+                var y = a.third.toFloat()
+                if (b != null && b.first > a.first && at > a.first) {
+                    val f = ((at - a.first).toFloat() / (b.first - a.first)).coerceIn(0f, 1f)
+                    x += (b.second - a.second) * f
+                    y += (b.third - a.third) * f
+                }
+                params.x = x.toInt()
+                params.y = y.toInt()
+                floatingBar?.let { windowManager.updateViewLayout(it, params) }
+                floatingFrameParams?.let { frameParams ->
+                    frameParams.x = params.x
+                    frameParams.y = params.y
+                    floatingFrame?.let { windowManager.updateViewLayout(it, frameParams) }
+                }
+                val arrived = history.size <= 1 || at >= history.last().first
+                if (released && arrived) {
+                    draggingFloatingBar = false
+                    scheduleFrontAppRefresh()
+                } else {
+                    Choreographer.getInstance().postFrameCallback { run() }
+                }
+            }
+        }
+
+        private fun pushTask() {
+            val from = taskStart ?: return
+            val moved = Rect(from)
+            moved.offset(targetX - startX, targetY - startY)
+            moveTaskLive(taskId, moved)
+        }
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouch(view: View, event: MotionEvent): Boolean {
@@ -3326,29 +3413,25 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    draggingFloatingBar = true
-                    params.x = startX + (event.rawX - downX).toInt()
-                    params.y = startY + (event.rawY - downY).toInt()
-                    floatingBar?.let { windowManager.updateViewLayout(it, params) }
-                    val frameParams = floatingFrameParams
-                    if (frameParams != null) {
-                        frameParams.x = params.x
-                        frameParams.y = params.y
-                        floatingFrame?.let { windowManager.updateViewLayout(it, frameParams) }
+                    targetX = startX + (event.rawX - downX).toInt()
+                    targetY = startY + (event.rawY - downY).toInt()
+                    val moment = SystemClock.uptimeMillis()
+                    if (!draggingFloatingBar) {
+                        draggingFloatingBar = true
+                        released = false
+                        history.clear()
+                        history.addLast(Triple(moment, params.x, params.y))
+                        Choreographer.getInstance().postFrameCallback { follow.run() }
                     }
+                    history.addLast(Triple(moment, targetX, targetY))
+                    pushTask()
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val from = taskStart
-                    if (draggingFloatingBar && from != null) try {
-                        val moved = Rect(from)
-                        moved.offset(params.x - startX, params.y - startY)
-                        activityManagerWrapper?.resizeTask(taskId, moved)
-                    } catch (e: Exception) {
-                        Log.w("MackDex/Window", "Could not move task $taskId", e)
-                    }
-                    draggingFloatingBar = false
-                    scheduleFrontAppRefresh()
+                    if (draggingFloatingBar) {
+                        pushTask()
+                        released = true
+                    } else scheduleFrontAppRefresh()
                 }
             }
             return true
