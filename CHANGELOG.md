@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- macOS Mission Control now leaves the dock uncovered: tapping the dock closes it and still opens what you tapped.
+
 - macOS Mission Control: with several rows of windows the app names under the bottom row were cut off; the layout now leaves room for them.
 
 - Gemini in all four layouts: a Gemini sparkle in the macOS top bar (where Siri sits), next to Task View on the Windows 11 and Windows 10 taskbars (where Copilot / Cortana sit) and next to the launcher on the ChromeOS shelf. It opens the Gemini app. Shortcuts: Win+C on Windows, Search+A on ChromeOS, Ctrl+Alt+G on macOS.

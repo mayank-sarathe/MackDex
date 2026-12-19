@@ -62,10 +62,17 @@ class TaskView(
         val params = Utils.makeWindowParams(screenWidth, screenHeight - top - bottom, context)
         params.gravity = Gravity.TOP or Gravity.START
         params.y = top
-        params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        params.flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         params.fitInsetsTypes = 0
 
-        val frame = FrameLayout(context).apply { setBackgroundColor(0xE6101010.toInt()); alpha = 0f }
+        // A tap outside the window (on the dock below it) closes the view and still reaches the dock.
+        val frame = object : FrameLayout(context) {
+            override fun onTouchEvent(event: MotionEvent): Boolean {
+                if (event.action == MotionEvent.ACTION_OUTSIDE) { hide(); return true }
+                return super.onTouchEvent(event)
+            }
+        }.apply { setBackgroundColor(0xE6101010.toInt()); alpha = 0f }
         val windows = host.windows()
         if (style == Style.MAC) {
             buildMission(frame, windows, screenWidth, screenHeight - top - bottom)
@@ -209,7 +216,7 @@ class TaskView(
         frame.addView(strip, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
         val stripHeight = dp(10 + 90 + 5 + 18 + 8)
-        val reserveBottom = dp(124) // the dock floats over the bottom of the screen
+        val reserveBottom = dp(24) // the dock sits below this window
         val availableW = width - dp(80)
         val availableH = height - stripHeight - reserveBottom - dp(24)
         if (windows.isEmpty()) {

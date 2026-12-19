@@ -1287,7 +1287,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             barDockLayout -> {
                 controlPanel?.hide()
                 notificationCenter?.hide()
-                taskView.toggle(topBarHeight, 0, bounds.width(), bounds.height(),
+                taskView.toggle(topBarHeight, Utils.dpToPx(context, 84), bounds.width(), bounds.height(),
                     io.github.mackdex.desktop.TaskView.Style.MAC, true, 0xFFFFFFFF.toInt())
             }
             else -> {
