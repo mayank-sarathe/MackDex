@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- First-time desktop chooser: the first time the MackDex desktop opens on a fresh install it asks which style to use (macOS, Windows 11, Windows 10 or ChromeOS) and applies it at once. Closing it keeps macOS; people who already chose a layout are not asked. The style can still be changed any time under Appearance.
+
 - Fixed a crash dialog ("Something went wrong ... BadTokenException") when switching MackDex desktop off from the Quick Settings tile: the desktop rebuilt itself after the system restored the navigation mode, just as the service was stopping.
 
 - ChromeOS (Shelf): the launcher button is now the MackDex M instead of the plain circle.

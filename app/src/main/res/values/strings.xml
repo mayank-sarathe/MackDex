@@ -555,4 +555,6 @@
     <string name="chrome_snap_right">Snap window right</string>
     <string name="chrome_maximize">Maximise</string>
     <string name="chrome_float">Float on top</string>
+    <string name="choose_layout_title">Choose your desktop</string>
+    <string name="choose_layout_message">Pick the style you like. You can change it later in MackDex settings under Appearance.</string>
 </resources>

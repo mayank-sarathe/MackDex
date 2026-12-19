@@ -168,6 +168,70 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
         )
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("choose_layout", false)) askForLayout(true)
+    }
+
+    private var layoutDialog: android.app.AlertDialog? = null
+
+    /**
+     * The first time the desktop opens, ask which style to use. People who already picked one
+     * (the preference exists) are never asked; closing the dialog keeps the macOS default.
+     */
+    private fun askForLayout(force: Boolean) {
+        val key = "layout_chosen"
+        if (!force) {
+            if (sharedPreferences.getBoolean(key, false)) return
+            if (sharedPreferences.contains(io.github.mackdex.desktop.ShellLayout.PREFERENCE)) {
+                sharedPreferences.edit().putBoolean(key, true).apply()
+                return
+            }
+        }
+        if (layoutDialog?.isShowing == true) return
+        intent.removeExtra("choose_layout")
+        val density = resources.displayMetrics.density
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding((12 * density).toInt(), (8 * density).toInt(), (12 * density).toInt(), 0)
+        }
+        val inflater = layoutInflater
+        lateinit var dialog: android.app.AlertDialog
+        for (layout in io.github.mackdex.desktop.ShellLayout.values()) {
+            val card = inflater.inflate(R.layout.layout_picker_card, row, false) as LinearLayout
+            card.addView(
+                io.github.mackdex.preferences.LayoutThumbnailView(this, layout), 0,
+                LinearLayout.LayoutParams(-1, -2)
+            )
+            val (name, style) = when (layout) {
+                io.github.mackdex.desktop.ShellLayout.BAR_DOCK -> R.string.layout_name_bar_dock to R.string.layout_style_bar_dock
+                io.github.mackdex.desktop.ShellLayout.CENTERED -> R.string.layout_name_centered to R.string.layout_style_centered
+                io.github.mackdex.desktop.ShellLayout.CLASSIC -> R.string.layout_name_classic to R.string.layout_style_classic
+                io.github.mackdex.desktop.ShellLayout.SHELF -> R.string.layout_name_shelf to R.string.layout_style_shelf
+            }
+            card.findViewById<android.widget.TextView>(R.id.layout_name).apply { setText(name); setTextColor(0xFFFFFFFF.toInt()) }
+            card.findViewById<android.widget.TextView>(R.id.layout_style).apply { setText(style); setTextColor(0xFFB0B0B0.toInt()) }
+            card.gravity = android.view.Gravity.CENTER_HORIZONTAL
+            card.setOnClickListener {
+                sharedPreferences.edit()
+                    .putString(io.github.mackdex.desktop.ShellLayout.PREFERENCE, layout.id)
+                    .putBoolean(key, true).apply()
+                dialog.dismiss()
+            }
+            row.addView(card)
+        }
+        dialog = android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(R.string.choose_layout_title)
+            .setMessage(R.string.choose_layout_message)
+            .setView(row)
+            .setOnCancelListener { sharedPreferences.edit().putBoolean(key, true).apply() }
+            .create()
+        layoutDialog = dialog
+        dialog.show()
+        dialog.window?.setLayout((860 * density).toInt().coerceAtMost(resources.displayMetrics.widthPixels - (32 * density).toInt()), android.view.WindowManager.LayoutParams.WRAP_CONTENT)
+    }
+
     override fun onResume() {
         isShowing = true
         super.onResume()
@@ -179,6 +243,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
 
         serviceBtn.visibility =
             if (DeviceUtils.isAccessibilityServiceEnabled(this)) View.GONE else View.VISIBLE
+        askForLayout(intent.getBooleanExtra("choose_layout", false))
 
         loadDesktopApps()
 
