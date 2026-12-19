@@ -126,6 +126,28 @@ The same switches (Wi-Fi, Bluetooth, Night Light, Dark Style, Airplane Mode, Do 
 
 <p align="center"><img src="docs/screenshots/control-panels.jpg" alt="Control panels of macOS, Windows 11, Windows 10 and ChromeOS side by side" width="100%"></p>
 
+### Switching between windows
+
+Every layout has its own way to see all your open windows and jump between them, with live pictures of each one.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/macos-mission-control.jpg" alt="macOS Mission Control"><br><sub><b>macOS: Mission Control.</b> F3, Ctrl + Up or Window, Show All Windows. Every window large over the dimmed wallpaper with its name and a close dot, and a Desktop 1 pill at the top.</sub></td>
+<td width="50%"><img src="docs/screenshots/macos-app-switcher.jpg" alt="macOS App Switcher"><br><sub><b>macOS: App Switcher.</b> Cmd + Tab (or Window, App Switcher). A floating strip of app icons with the chosen app named underneath.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/win11-task-view.jpg" alt="Windows 11 Task View"><br><sub><b>Windows 11: Task View.</b> Win + Tab or the taskbar button. Rounded window cards with a live picture, app name and close button.</sub></td>
+<td width="50%"><img src="docs/screenshots/win11-alt-tab.jpg" alt="Windows 11 Alt+Tab"><br><sub><b>Windows 11: Alt + Tab.</b> A rounded dark panel with window pictures and a white outline on the chosen one.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/win10-task-view.jpg" alt="Windows 10 Task View"><br><sub><b>Windows 10: Task View.</b> The same idea in square, flat cards.</sub></td>
+<td width="50%"><img src="docs/screenshots/win10-alt-tab.jpg" alt="Windows 10 Alt+Tab"><br><sub><b>Windows 10: Alt + Tab.</b> A dimmed screen with flat window pictures and a white frame on the selection.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/chromeos-overview.jpg" alt="ChromeOS overview"><br><sub><b>ChromeOS: Overview.</b> Shift + Esc, F5 or a long-press on the launcher button. Windows sit centred on the screen, like on a Chromebook.</sub></td>
+</tr>
+</table>
+
 ---
 
 ## What you get
@@ -194,7 +216,11 @@ You need **Android 11 or newer** and the APK from the [Releases page](https://gi
 - The first time the desktop starts it asks: macOS, Windows 11, Windows 10 or ChromeOS. You can change it later in Appearance.
 
 **4. Switch to desktop mode**
-- Add the **MackDex desktop** tile to Quick Settings. Tap it to make MackDex your home screen. Tap it again to return to your phone's normal launcher.
+- Pull down your phone's Quick Settings and add the **MackDex desktop** tile (edit the panel, then drag the tile in). Tap it to make MackDex your home screen. Tap it again to return to your phone's normal launcher.
+
+<p align="center"><img src="docs/screenshots/hyperos-desktop-tile.jpg" alt="The MackDex desktop tile in the HyperOS Quick Settings panel" width="70%"></p>
+
+<sub>Shown on HyperOS 3. The panel looks different on other Android versions, but the tile is the same.</sub>
 
 **5. Recommended: pair once for the full experience**
 - Open **Settings, Developer options** and turn on **Wireless debugging**. (To show Developer options, tap Build number seven times.)
