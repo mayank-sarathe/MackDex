@@ -29,7 +29,9 @@ enum class SystemToggle(
     NIGHT_LIGHT(R.string.toggle_night_light, R.drawable.ic_night_light, Settings.ACTION_NIGHT_DISPLAY_SETTINGS),
     DARK_STYLE(R.string.toggle_dark_style, R.drawable.ic_dark_style, Settings.ACTION_DISPLAY_SETTINGS),
     AIRPLANE(R.string.toggle_airplane, R.drawable.ic_airplane, Settings.ACTION_AIRPLANE_MODE_SETTINGS),
-    DO_NOT_DISTURB(R.string.toggle_dnd, R.drawable.ic_dnd, Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS);
+    DO_NOT_DISTURB(R.string.toggle_dnd, R.drawable.ic_dnd, Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS),
+    BATTERY_SAVER(R.string.toggle_battery_saver, R.drawable.ic_battery_saver, Settings.ACTION_BATTERY_SAVER_SETTINGS),
+    ROTATION_LOCK(R.string.toggle_rotation_lock, R.drawable.ic_rotation_lock, Settings.ACTION_DISPLAY_SETTINGS);
 
     fun settingsIntent() = Intent(settingsAction).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
@@ -58,6 +60,11 @@ object SystemToggles {
                 Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
             SystemToggle.DO_NOT_DISTURB ->
                 Settings.Global.getInt(context.contentResolver, "zen_mode", 0) != 0
+            SystemToggle.BATTERY_SAVER ->
+                context.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode
+            // On means rotation is locked, so auto-rotate is off.
+            SystemToggle.ROTATION_LOCK ->
+                Settings.System.getInt(context.contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1) == 0
         }
     } catch (e: Exception) {
         Log.w(TAG, "Could not read $toggle", e)
@@ -84,6 +91,8 @@ object SystemToggles {
         SystemToggle.DARK_STYLE -> "cmd uimode night " + if (on) "yes" else "no"
         SystemToggle.AIRPLANE -> "cmd connectivity airplane-mode " + if (on) "enable" else "disable"
         SystemToggle.DO_NOT_DISTURB -> "cmd notification set_dnd " + if (on) "on" else "off"
+        SystemToggle.BATTERY_SAVER -> "settings put global low_power " + if (on) 1 else 0
+        SystemToggle.ROTATION_LOCK -> "settings put system accelerometer_rotation " + if (on) 0 else 1
     }
 
     /** Night Light only needs WRITE_SECURE_SETTINGS, so try without Shizuku first. */

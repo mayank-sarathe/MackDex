@@ -59,6 +59,17 @@
                 android:progressDrawable="@drawable/cc_slider"
                 android:splitTrack="false"
                 android:thumb="@drawable/cc_slider_thumb" />
+
+            <ImageView
+                android:id="@+id/panel_auto_brightness"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/cc_icon_off"
+                android:contentDescription="@string/cc_auto_brightness"
+                android:padding="5dp"
+                android:src="@drawable/ic_auto_brightness"
+                app:tint="@android:color/white" />
         </LinearLayout>
     </LinearLayout>
 
@@ -116,6 +127,31 @@
                 android:padding="7dp"
                 android:src="@drawable/ic_arrow_right"
                 app:tint="@android:color/white" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/panel_ring_normal"
+                style="@style/ControlSegment"
+                android:drawableTop="@drawable/ic_volume"
+                android:text="@string/cc_sound_normal" />
+
+            <TextView
+                android:id="@+id/panel_ring_vibrate"
+                style="@style/ControlSegment"
+                android:drawableTop="@drawable/ic_vibrate"
+                android:text="@string/cc_sound_vibrate" />
+
+            <TextView
+                android:id="@+id/panel_ring_silent"
+                style="@style/ControlSegment"
+                android:drawableTop="@drawable/ic_volume_off"
+                android:text="@string/cc_sound_silent" />
         </LinearLayout>
     </LinearLayout>
 

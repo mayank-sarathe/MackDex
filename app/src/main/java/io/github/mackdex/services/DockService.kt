@@ -2620,6 +2620,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val tick = object : Runnable {
             override fun run() {
                 if (!bar.isAttachedToWindow) return
+                updateTray(bar)
+                val airplaneNow = Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
+                if (airplaneNow) {
+                    bar.postDelayed(this, 1000)
+                    return
+                }
+                speed.isVisible = true
                 val now = SystemClock.elapsedRealtime()
                 val rx = android.net.TrafficStats.getTotalRxBytes()
                 val tx = android.net.TrafficStats.getTotalTxBytes()
@@ -2658,10 +2665,48 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         bar.post(tick)
     }
 
+    /**
+     * The right side of the macOS menu bar follows the system: an icon shows only while its switch
+     * is on (Bluetooth, Wi-Fi, Do Not Disturb, Night Light, Dark Style, Battery Saver, Rotation Lock),
+     * the sound icon only when the ringer is on vibrate or silent, and airplane mode swaps Wi-Fi,
+     * SIM and speed for an aeroplane.
+     */
+    private fun updateTray(bar: View) {
+        fun icon(id: Int) = bar.findViewById<ImageView>(id)
+        fun show(id: Int, on: Boolean) = icon(id).apply {
+            isVisible = on
+            setColorFilter(android.graphics.Color.WHITE)
+        }
+        val global = { key: String -> Settings.Global.getInt(contentResolver, key, 0) }
+        val airplane = global(Settings.Global.AIRPLANE_MODE_ON) == 1
+        show(R.id.tray_airplane, airplane)
+        show(R.id.tray_dnd, global("zen_mode") != 0)
+        show(R.id.tray_night, Settings.Secure.getInt(contentResolver, "night_display_activated", 0) == 1)
+        val nightMode = Settings.Secure.getInt(contentResolver, "ui_night_mode", 0)
+        val dark = when (nightMode) {
+            2 -> true
+            1 -> false
+            else -> resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+        show(R.id.tray_dark, dark)
+        show(R.id.tray_saver, (getSystemService(POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode)
+        show(R.id.tray_rotation, Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1) == 0)
+        show(R.id.bluetooth_btn, global(Settings.Global.BLUETOOTH_ON) == 1).setImageResource(R.drawable.ic_bluetooth)
+        show(R.id.wifi_btn, !airplane && wifiManager.isWifiEnabled)
+        for (id in listOf(R.id.net_speed, R.id.sim_signal, R.id.sim_type)) {
+            if (airplane) bar.findViewById<View>(id).visibility = View.GONE
+        }
+        val ringer = (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).ringerMode
+        show(R.id.volume_btn, ringer != android.media.AudioManager.RINGER_MODE_NORMAL).setImageResource(
+            if (ringer == android.media.AudioManager.RINGER_MODE_VIBRATE) R.drawable.ic_vibrate else R.drawable.ic_volume_off
+        )
+    }
+
     private fun updateQuickSettings() {
         if (barDockLayout) {
             // The top bar always shows the full tray; the dock's own tray is hidden.
-            listOf(bluetoothBtn, batteryBtn, wifiBtn, volumeBtn, dateTv, statusArea)
+            listOf(batteryBtn, dateTv, statusArea)
                 .forEach { it.isVisible = true }
             notificationBtn.visibility = View.GONE
             pinBtn.isVisible = false

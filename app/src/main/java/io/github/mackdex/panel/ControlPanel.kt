@@ -98,6 +98,7 @@ class ControlPanel(
         scope = newScope
         bindActions(view)
         bindSliders(view)
+        bindSoundAndBrightness(view, newScope)
         cards = buildCards(view.findViewById(R.id.panel_cards), newScope)
 
         windowManager.addView(view, params)
@@ -154,6 +155,74 @@ class ControlPanel(
         view.findViewById<View>(R.id.panel_volume_more).setOnClickListener {
             hide()
             actions.launch(Intent(Settings.ACTION_SOUND_SETTINGS))
+        }
+    }
+
+    private fun bindSoundAndBrightness(view: View, scope: CoroutineScope) {
+        val auto = view.findViewById<ImageView>(R.id.panel_auto_brightness)
+        auto.setOnClickListener {
+            val wanted = !autoBrightness()
+            try {
+                Settings.System.putInt(
+                    context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE,
+                    if (wanted) Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+                    else Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                )
+            } catch (e: SecurityException) {
+                scope.launch {
+                    io.github.mackdex.privileged.ShizukuManager.exec(
+                        "settings put system screen_brightness_mode " + if (wanted) 1 else 0
+                    )
+                }
+            }
+            paintSoundAndBrightness(view)
+        }
+        val modes = mapOf(
+            R.id.panel_ring_normal to AudioManager.RINGER_MODE_NORMAL,
+            R.id.panel_ring_vibrate to AudioManager.RINGER_MODE_VIBRATE,
+            R.id.panel_ring_silent to AudioManager.RINGER_MODE_SILENT
+        )
+        val audio = context.getSystemService(AudioManager::class.java)
+        modes.forEach { (id, mode) ->
+            view.findViewById<View>(id).setOnClickListener {
+                try {
+                    audio.ringerMode = mode
+                } catch (e: SecurityException) {
+                    // Silent flips Do Not Disturb on some builds, which needs policy access.
+                    scope.launch {
+                        io.github.mackdex.privileged.ShizukuManager.exec(
+                            "cmd audio set-ringer-mode " + when (mode) {
+                                AudioManager.RINGER_MODE_SILENT -> "SILENT"
+                                AudioManager.RINGER_MODE_VIBRATE -> "VIBRATE"
+                                else -> "NORMAL"
+                            }
+                        )
+                        paintSoundAndBrightness(view)
+                    }
+                }
+                paintSoundAndBrightness(view)
+            }
+        }
+    }
+
+    private fun autoBrightness() = Settings.System.getInt(
+        context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE,
+        Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+    ) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+
+    private fun paintSoundAndBrightness(view: View) {
+        view.findViewById<View>(R.id.panel_auto_brightness).setBackgroundResource(
+            if (autoBrightness()) R.drawable.cc_icon_on else R.drawable.cc_icon_off
+        )
+        val ringer = context.getSystemService(AudioManager::class.java).ringerMode
+        mapOf(
+            R.id.panel_ring_normal to AudioManager.RINGER_MODE_NORMAL,
+            R.id.panel_ring_vibrate to AudioManager.RINGER_MODE_VIBRATE,
+            R.id.panel_ring_silent to AudioManager.RINGER_MODE_SILENT
+        ).forEach { (id, mode) ->
+            view.findViewById<View>(id).setBackgroundResource(
+                if (ringer == mode) R.drawable.cc_seg_on else R.drawable.cc_seg_off
+            )
         }
     }
 
@@ -232,6 +301,7 @@ class ControlPanel(
     }
 
     private fun refresh(view: View) {
+        paintSoundAndBrightness(view)
         cards.filterNot { it.busy }.forEach { paint(it, SystemToggles.isOn(context, it.toggle)) }
         val batteryManager = context.getSystemService(BatteryManager::class.java)
         val battery = batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)

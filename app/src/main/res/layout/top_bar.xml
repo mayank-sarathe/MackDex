@@ -227,6 +227,60 @@
             android:textSize="10sp" />
 
         <ImageView
+            android:id="@+id/tray_airplane"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="5dp"
+            android:layout_marginEnd="5dp"
+            android:src="@drawable/ic_airplane"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/tray_dnd"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="5dp"
+            android:layout_marginEnd="5dp"
+            android:src="@drawable/ic_dnd"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/tray_night"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="5dp"
+            android:layout_marginEnd="5dp"
+            android:src="@drawable/ic_night_light"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/tray_dark"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="5dp"
+            android:layout_marginEnd="5dp"
+            android:src="@drawable/ic_dark_style"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/tray_saver"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="5dp"
+            android:layout_marginEnd="5dp"
+            android:src="@drawable/ic_battery_saver"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/tray_rotation"
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:layout_marginStart="5dp"
+            android:layout_marginEnd="5dp"
+            android:src="@drawable/ic_rotation_lock"
+            android:visibility="gone" />
+
+        <ImageView
             android:id="@+id/volume_btn"
             android:layout_width="18dp"
             android:layout_height="18dp"

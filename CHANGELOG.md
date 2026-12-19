@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Menu-bar tray follows the system (macOS layout): Bluetooth, Wi-Fi, Do Not Disturb, Night Light, Dark Style, Battery Saver and Rotation Lock icons appear only while on; the sound icon appears only on vibrate or silent; airplane mode replaces Wi-Fi, SIM signal and speed with an aeroplane. Updates within a second of a change from the control panel, the system shade or Settings.
+- Control panel: Battery Saver and Rotation Lock cards, an auto-brightness button beside the brightness slider, and Sound / Vibrate / Silent buttons under the volume slider.
+
 - Top bar: the round notification counter is gone; a small red dot beside the clock shows when notifications are waiting.
 - Touch: a slow tap on a Launchpad icon (held under about a second without moving) now opens the app instead of being ignored; Launchpad is rebuilt whenever the layout or screen size changed since it was last opened, which fixes pages drawn on top of each other. The desktop right-click menu no longer stays on screen after an app opens.
 

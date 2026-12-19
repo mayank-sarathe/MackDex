@@ -508,4 +508,10 @@
         <item>4G</item>
         <item>LTE</item>
     </string-array>
+    <string name="toggle_battery_saver">Battery Saver</string>
+    <string name="toggle_rotation_lock">Rotation Lock</string>
+    <string name="cc_auto_brightness">Auto brightness</string>
+    <string name="cc_sound_normal">Sound</string>
+    <string name="cc_sound_vibrate">Vibrate</string>
+    <string name="cc_sound_silent">Silent</string>
 </resources>
