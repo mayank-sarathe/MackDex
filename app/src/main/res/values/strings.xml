@@ -443,6 +443,8 @@
     <string name="about_support">Support the project</string>
     <string name="about_star">Star MackDex on GitHub</string>
     <string name="about_donate">Donate</string>
+    <string name="about_discord">Join the Discord community</string>
+    <string name="about_discord_sub">Chat with other MackDex users and the developer</string>
     <string name="about_credit">Based on Smart Dock by axel358 and contributors, used under the GNU GPL v3.</string>
     <string name="about_version">Version %1$s</string>
     <string name="contact_intro">Found a bug or have an idea? Write it here and it opens as a new issue on the MackDex GitHub page, where the developer reads it. You need a free GitHub account, and no email address is involved.</string>

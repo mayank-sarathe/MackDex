@@ -250,6 +250,20 @@ class AccountActivity : AppCompatActivity() {
         if (DONATE_URL.isNotEmpty()) support.addView(button(getString(R.string.about_donate), false) { open(DONATE_URL) },
             LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
         content.addView(support)
+        if (DISCORD_URL.isNotEmpty()) {
+            val join = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL; isClickable = true
+                setPadding(dp(18), dp(14), dp(18), dp(14))
+                background = GradientDrawable().apply { setColor(0xFF5865F2.toInt()); cornerRadius = dp(14).toFloat() }
+                setOnClickListener { open(DISCORD_URL) }
+            }
+            join.addView(ImageView(this).apply { setImageResource(R.drawable.ic_discord) }, LinearLayout.LayoutParams(dp(28), dp(28)))
+            val label = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
+            label.addView(text(getString(R.string.about_discord), 15f, bold = true))
+            label.addView(text(getString(R.string.about_discord_sub), 12f, 0xFFE3E5FF.toInt()))
+            join.addView(label)
+            content.addView(join, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        }
         content.addView(text(getString(R.string.about_credit), 11f, 0xFF77777C.toInt()).apply { setPadding(dp(4), dp(26), dp(4), 0) })
     }
 
@@ -313,6 +327,8 @@ class AccountActivity : AppCompatActivity() {
         const val EXTRA_TAB = "tab"
         /** Set to a donation page (GitHub Sponsors, Buy Me a Coffee, Ko-fi, a UPI link) to show the Donate button. */
         const val DONATE_URL = ""
+        /** The Discord community invite. Invites expire unless made with "Never" in Discord, so replace it with a permanent one. */
+        const val DISCORD_URL = "https://discord.gg/vjtzgQWX"
 
         fun intent(context: Context, tab: Int) = Intent(context, AccountActivity::class.java).putExtra(EXTRA_TAB, tab)
     }

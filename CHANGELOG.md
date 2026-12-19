@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- About page: Join the Discord community button under Support the project.
+
 - Account page: tap your name in the Start menu (Windows 11/10), the round picture in the Chrome OS launcher, or choose Account... in the MackDex menu on macOS. Set a profile picture, display name, email and your GitHub, Instagram and LinkedIn handles; they stay on the device and show up in the Start menus.
 - About page with the creator's name and links (GitHub, Instagram, LinkedIn), also under Settings, Help and about, and a Contact page that opens a pre-filled GitHub issue, so no email address is shown or needed.
 
