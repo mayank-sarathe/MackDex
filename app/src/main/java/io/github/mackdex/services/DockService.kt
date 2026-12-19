@@ -1247,16 +1247,26 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         })
     }
 
-    /** Windows Task View, or HyperOS's own overview on the other layouts. */
+    /** Task View of the layout: Windows cards, Mac Mission Control, or HyperOS's overview on the Shelf. */
     private fun toggleMissionControl() {
         if (appMenuVisible) hideAppMenu()
-        if (shellLayout.isWindows) {
-            controlPanel?.hide()
-            notificationCenter?.hide()
-            val bounds = screenBounds()
-            taskView.toggle(dockHeight, bounds.width(), bounds.height(), rounded = shellLayout == ShellLayout.CENTERED,
-                accent = io.github.mackdex.desktop.WinStyle(shellLayout).accent)
-        } else performGlobalAction(GLOBAL_ACTION_RECENTS)
+        val bounds = screenBounds()
+        when {
+            shellLayout.isWindows -> {
+                controlPanel?.hide()
+                notificationCenter?.hide()
+                taskView.toggle(0, dockHeight, bounds.width(), bounds.height(),
+                    io.github.mackdex.desktop.TaskView.Style.WINDOWS, shellLayout == ShellLayout.CENTERED,
+                    io.github.mackdex.desktop.WinStyle(shellLayout).accent)
+            }
+            barDockLayout -> {
+                controlPanel?.hide()
+                notificationCenter?.hide()
+                taskView.toggle(topBarHeight, 0, bounds.width(), bounds.height(),
+                    io.github.mackdex.desktop.TaskView.Style.MAC, true, 0xFFFFFFFF.toInt())
+            }
+            else -> performGlobalAction(GLOBAL_ACTION_RECENTS)
+        }
     }
 
     /** Tiles the front window to a side of the screen, first making it a floating window if it is full screen. */
@@ -3728,9 +3738,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         bar.findViewById<View>(R.id.top_forward_btn).setOnClickListener { goForward() }
         bar.findViewById<View>(R.id.top_spotlight_btn).setOnClickListener { toggleSpotlight() }
-        bar.findViewById<View>(R.id.top_recents_btn).setOnClickListener {
-            performGlobalAction(GLOBAL_ACTION_RECENTS)
-        }
+        bar.findViewById<View>(R.id.top_recents_btn).setOnClickListener { toggleMissionControl() }
         bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener { minimizeFrontApp() }
         bar.findViewById<View>(R.id.top_maximize_btn).setOnClickListener { toggleMaximize() }
         bar.findViewById<View>(R.id.top_maximize_btn).setOnLongClickListener { showBarMenu(it, windowTileEntries()); true }

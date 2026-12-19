@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- macOS: Mission Control of MackDex's own (Window ▸ Show All Windows, F3, Ctrl+Up): the dimmed desktop with every open window as a rounded picture with a close dot and its app name below, and a "Desktop 1" pill at the top; click a window to switch to it. Replaces HyperOS's overview on the Bar + Dock layout. Spaces are not included.
+
 - Windows 10 and 11: a Task View of MackDex's own (Task View button, Win+Tab): every open window as a card with its live picture (through Shizuku), app icon and name, a close button and a hover outline; tap a card to switch, tap the empty area or press Esc to leave. Rounded cards on Windows 11, square on Windows 10. Virtual desktops are not included.
 
 - Windows 10 and 11: the live download/upload speed is back in the taskbar tray, beside the SIM signal (it had been hidden in the Windows layouts).

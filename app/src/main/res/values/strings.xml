@@ -544,4 +544,5 @@
     <string name="win10_weather_off">Turn on in MackDex settings</string>
     <string name="win10_weather_failed">Unavailable</string>
     <string name="task_view_empty">No open windows</string>
+    <string name="mission_desktop">Desktop 1</string>
 </resources>
