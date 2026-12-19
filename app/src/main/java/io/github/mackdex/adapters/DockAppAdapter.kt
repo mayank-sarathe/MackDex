@@ -81,6 +81,7 @@ class DockAppAdapter(
                 topMargin = Utils.dpToPx(context, 2)
             }
         }
+        if (indicator == INDICATOR_LINE) itemLayoutView.setBackgroundResource(R.drawable.win_hover_bg)
         return ViewHolder(itemLayoutView)
     }
 

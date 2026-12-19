@@ -258,7 +258,7 @@ class StartMenu(
         })
         column.addView(RecyclerView(context).apply {
             layoutManager = LinearLayoutManager(context)
-            adapter = ListAdapter(list)
+            adapter = ListAdapter(list, withBack)
             setPadding(dp(24), 0, dp(24), dp(8))
             clipToPadding = false
         }, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -410,13 +410,13 @@ class StartMenu(
     }
 
     /** The all-apps list: letter headings with the apps under them. */
-    private inner class ListAdapter(apps: List<App>) : RecyclerView.Adapter<Holder>() {
+    private inner class ListAdapter(apps: List<App>, letters: Boolean) : RecyclerView.Adapter<Holder>() {
         private val rows: List<Any> = buildList {
             var letter = ' '
             apps.forEach {
                 val first = it.name.firstOrNull()?.uppercaseChar() ?: '#'
                 val key = if (first.isLetter()) first else '#'
-                if (key != letter) {
+                if (letters && key != letter) {
                     letter = key
                     add(key.toString())
                 }

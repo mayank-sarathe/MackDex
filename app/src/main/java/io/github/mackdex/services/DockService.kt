@@ -2596,7 +2596,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     /** Live download/upload speed and mobile signal for the menu bar, refreshed every second. */
-    private fun startNetworkIndicators(bar: View) {
+    private fun startNetworkIndicators(bar: View, showSpeed: Boolean = true) {
         val speed = bar.findViewById<TextView>(R.id.net_speed)
         val signal = bar.findViewById<ImageView>(R.id.sim_signal)
         val type = bar.findViewById<TextView>(R.id.sim_type)
@@ -2664,13 +2664,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val tick = object : Runnable {
             override fun run() {
                 if (!bar.isAttachedToWindow) return
-                updateTray(bar)
+                updateTray(bar, extrasOnly = !showSpeed)
                 val airplaneNow = Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
                 if (airplaneNow) {
                     bar.postDelayed(this, 1000)
                     return
                 }
-                speed.isVisible = true
+                speed.isVisible = showSpeed
                 val now = SystemClock.elapsedRealtime()
                 val rx = android.net.TrafficStats.getTotalRxBytes()
                 val tx = android.net.TrafficStats.getTotalTxBytes()
@@ -2715,7 +2715,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      * the sound icon only when the ringer is on vibrate or silent, and airplane mode swaps Wi-Fi,
      * SIM and speed for an aeroplane.
      */
-    private fun updateTray(bar: View) {
+    private fun updateTray(bar: View, extrasOnly: Boolean = false) {
         fun icon(id: Int) = bar.findViewById<ImageView>(id)
         fun show(id: Int, on: Boolean) = icon(id).apply {
             isVisible = on
@@ -2736,6 +2736,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         show(R.id.tray_dark, dark)
         show(R.id.tray_saver, (getSystemService(POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode)
         show(R.id.tray_rotation, Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1) == 0)
+        if (extrasOnly) return
         show(R.id.bluetooth_btn, global(Settings.Global.BLUETOOTH_ON) == 1).setImageResource(R.drawable.ic_bluetooth)
         show(R.id.wifi_btn, !airplane && wifiManager.isWifiEnabled)
         for (id in listOf(R.id.net_speed, R.id.sim_signal, R.id.sim_type)) {
@@ -2748,6 +2749,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun updateQuickSettings() {
+        if (shellLayout == ShellLayout.CENTERED) dock?.let { updateTray(it, extrasOnly = true) }
         if (barDockLayout) {
             // The top bar always shows the full tray; the dock's own tray is hidden.
             listOf(batteryBtn, dateTv, statusArea)
@@ -3532,6 +3534,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             dockLayoutParams.gravity = Gravity.BOTTOM or Gravity.START
         }
         dockWindowManager().addView(dock, dockLayoutParams)
+        if (shellLayout == ShellLayout.CENTERED) {
+            startNetworkIndicators(dock!!, showSpeed = false)
+            listOf(appsBtn, statusArea, dateTv).forEach { it.setBackgroundResource(R.drawable.win_hover_bg) }
+        }
 
         //Dock handle
         handleLayoutParams = Utils.makeWindowParams(
@@ -4010,8 +4016,21 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 created.findViewById<View>(R.id.float_forward_btn).setOnClickListener { goForward() }
                 created.findViewById<View>(R.id.float_minimize_btn)
                     .setOnClickListener { minimizeFrontApp() }
-                created.findViewById<View>(R.id.float_maximize_btn)
-                    .setOnClickListener { toggleMaximize() }
+                created.findViewById<View>(R.id.float_maximize_btn).apply {
+                    setOnClickListener { toggleMaximize() }
+                    // Windows 11: the snap layouts open on long press or after hovering the button.
+                    setOnLongClickListener { showBarMenu(it, windowTileEntries()); true }
+                    if (shellLayout == ShellLayout.CENTERED) {
+                        val open = Runnable { showBarMenu(this, windowTileEntries()) }
+                        setOnHoverListener { v, event ->
+                            when (event.actionMasked) {
+                                MotionEvent.ACTION_HOVER_ENTER -> v.postDelayed(open, 600)
+                                MotionEvent.ACTION_HOVER_EXIT -> v.removeCallbacks(open)
+                            }
+                            false
+                        }
+                    }
+                }
                 created.findViewById<View>(R.id.float_close_btn).setOnClickListener { closeFrontApp() }
                 created.findViewById<View>(R.id.float_title).setOnTouchListener(FloatingBarDrag())
                 val params = Utils.makeWindowParams(bounds.width(), height, context)

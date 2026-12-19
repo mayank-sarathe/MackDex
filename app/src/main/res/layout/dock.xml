@@ -99,6 +99,94 @@
                     android:textSize="12sp" />
 
                 <ImageView
+                    android:id="@+id/tray_chevron"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_margin="4dp"
+                    android:src="@drawable/ic_chevron_left"
+                    android:rotation="-90"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:id="@+id/tray_airplane"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_margin="4dp"
+                    android:src="@drawable/ic_airplane"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:id="@+id/tray_dnd"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_margin="4dp"
+                    android:src="@drawable/ic_dnd"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:id="@+id/tray_night"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_margin="4dp"
+                    android:src="@drawable/ic_night_light"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:id="@+id/tray_dark"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_margin="4dp"
+                    android:src="@drawable/ic_dark_style"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:id="@+id/tray_saver"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_margin="4dp"
+                    android:src="@drawable/ic_battery_saver"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:id="@+id/tray_rotation"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_margin="4dp"
+                    android:src="@drawable/ic_rotation_lock"
+                    android:visibility="gone" />
+
+                <ImageView
+                    android:id="@+id/sim_signal"
+                    android:layout_width="16dp"
+                    android:layout_height="13dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_margin="3dp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/sim_type"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical"
+                    android:textColor="@android:color/white"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/net_speed"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone" />
+
+                <ImageView
                     android:id="@+id/volume_btn"
                     android:layout_width="22dp"
                     android:layout_height="22dp"
