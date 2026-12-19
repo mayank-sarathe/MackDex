@@ -138,13 +138,14 @@ class DockAppAdapter(
         if (dragStarter != null) {
             val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop * 2
             var downX = 0f
+            var downY = 0f
             var started = false
             viewHolder.itemView.setOnTouchListener { _, event ->
                 when (event.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> { downX = event.rawX; started = false
+                    android.view.MotionEvent.ACTION_DOWN -> { downX = event.rawX; downY = event.rawY; started = false
                     }
                     android.view.MotionEvent.ACTION_MOVE ->
-                        if (!started && kotlin.math.abs(event.rawX - downX) > slop &&
+                        if (!started && (kotlin.math.abs(event.rawX - downX) > slop || kotlin.math.abs(event.rawY - downY) > slop) &&
                             dragStarter.canDrag(viewHolder.adapterPosition)
                         ) {
                             started = true

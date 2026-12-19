@@ -157,6 +157,7 @@ import java.net.URLEncoder
 const val DOCK_SERVICE_CONNECTED = "service_connected"
 const val ACTION_BIND_NOTIFICATION_SERVICE = "bind_notification_service"
 const val ACTION_LAUNCH_APP = "launch_app"
+const val DRAG_OFF_DP = 70
 const val DESKTOP_APP_PINNED = "desktop_app_pinned"
 const val DOCK_SERVICE_ACTION = "dock_service_action"
 
@@ -227,6 +228,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var menuAnchor: View? = null
     private var dockLabel: TextView? = null
     private var draggingDockIcon = false
+    private var dockDragDy = 0f
 
     private val dockDragHelper by lazy {
         ItemTouchHelper(object : ItemTouchHelper.Callback() {
@@ -235,7 +237,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             override fun getMovementFlags(rv: RecyclerView, vh: RecyclerView.ViewHolder) =
                 makeMovementFlags(
                     if (vh.adapterPosition in 0 until pinnedApps.size)
-                        ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT else 0, 0
+                        ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT or ItemTouchHelper.UP else 0, 0
                 )
 
             override fun onMove(
@@ -248,19 +250,50 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
             override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) {}
 
+            override fun onChildDraw(
+                c: android.graphics.Canvas, rv: RecyclerView, vh: RecyclerView.ViewHolder,
+                dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean
+            ) {
+                super.onChildDraw(c, rv, vh, dX, dY, actionState, isCurrentlyActive)
+                if (!isCurrentlyActive) return
+                dockDragDy = dY
+                if (dY < -Utils.dpToPx(context, DRAG_OFF_DP)) {
+                    val spot = IntArray(2)
+                    vh.itemView.getLocationOnScreen(spot)
+                    showDockLabel(getString(R.string.dock_remove), spot[0] + vh.itemView.width / 2)
+                } else hideDockLabel()
+            }
+
             override fun onSelectedChanged(vh: RecyclerView.ViewHolder?, actionState: Int) {
                 super.onSelectedChanged(vh, actionState)
                 if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
                     draggingDockIcon = true
+                    dockDragDy = 0f
                     hideDockLabel()
                     magnifier.clear(immediate = true)
                 }
             }
 
             override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
+                // Read the icon while it is still where it was dropped.
+                val droppedOff = draggingDockIcon && dockDragDy < -Utils.dpToPx(context, DRAG_OFF_DP)
+                val dropped = vh.itemView.findViewById<ImageView>(R.id.icon_iv)
+                val leaving = if (droppedOff) (rv.adapter as? DockAppAdapter)?.appAt(vh.adapterPosition) else null
+                if (leaving != null && dropped != null) magnifier.poof(dropped)
                 super.clearView(rv, vh)
                 if (!draggingDockIcon) return
                 draggingDockIcon = false
+                hideDockLabel()
+                if (leaving != null) {
+                    AppUtils.unpinApp(context, leaving.packageName, AppUtils.DOCK_PINNED_LIST)
+                    (rv.adapter as? DockAppAdapter)?.let { ad ->
+                        AppUtils.reorderPinned(context, AppUtils.DOCK_PINNED_LIST,
+                            ad.packageNames(pinnedApps.size).filter { it != leaving.packageName })
+                    }
+                    loadPinnedApps()
+                    updateRunningTasks(true)
+                    return
+                }
                 val order = (rv.adapter as? DockAppAdapter)?.packageNames(pinnedApps.size) ?: return
                 AppUtils.reorderPinned(context, AppUtils.DOCK_PINNED_LIST, order)
                 loadPinnedApps()

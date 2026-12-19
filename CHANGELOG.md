@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dock: drag a pinned app up and off the dock to unpin it. A "Remove" label shows once it is far enough, and the icon fades away with a poof on release.
+
 - Dock: magnification now eases in and out, and pinned apps can be dragged sideways to reorder them. The order is saved.
 
 - Dock: icons swell under a mouse pointer (switch under Appearance > Dock), and an app that is not running bounces three times as it opens.

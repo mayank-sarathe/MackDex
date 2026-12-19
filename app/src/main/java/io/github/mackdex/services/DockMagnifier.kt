@@ -174,6 +174,24 @@ class DockMagnifier(
         }
     }
 
+    /** The "poof" of an icon dragged off the dock: it swells and fades away where it was dropped. */
+    fun poof(icon: ImageView) {
+        if (icon.drawable == null) return
+        finish()
+        val layer = ensureOverlay()
+        val rect = screenRect(icon)
+        val copy = ImageView(context).apply {
+            setImageDrawable(icon.drawable.constantState?.newDrawable()?.mutate() ?: icon.drawable)
+            scaleType = icon.scaleType
+            setPadding(icon.paddingLeft, icon.paddingTop, icon.paddingRight, icon.paddingBottom)
+        }
+        layer.addView(copy, FrameLayout.LayoutParams(rect.width(), rect.height()).apply {
+            leftMargin = rect.left; topMargin = rect.top
+        })
+        copy.animate().alpha(0f).scaleX(1.7f).scaleY(1.7f).setDuration(260)
+            .withEndAction { if (overlay === layer) finish() }.start()
+    }
+
     /** The launch bounce: [icon] hops three times, as an app does in the dock while it opens. */
     fun bounce(icon: ImageView) {
         if (!icon.isShown || icon.drawable == null) return
