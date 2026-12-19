@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows layouts: Windows keyboard shortcuts (Win+D desktop, Win+E files, Win+L lock, Win+Tab Task View, Win+S search, Win+I settings, Win+A quick settings, Win+N notifications, Win+arrows snap/minimise, Alt+F4 close); the Mac shortcuts now apply only to the macOS layout. Notification banners now appear in every layout (bottom-right toast above the taskbar outside macOS). Taskbar apps can be dragged to reorder in every layout and bounce on launch. Windows desktop menu wording (Personalise, Display settings). Wider title-bar buttons with a red close on hover.
+
 - Windows 11 taskbar tray now follows the system like the macOS bar: Do Not Disturb, Night Light, Dark Style, Battery Saver, Rotation Lock and airplane icons appear only while on, plus the SIM signal with its 5G/4G label. Taskbar buttons get a hover and press highlight, and the maximise button opens the snap layouts menu on long press or hover. Start-menu search results no longer show a letter heading.
 
 - Windows 11 layout (Centred Taskbar): a real Start menu (search, Pinned grid, All apps with letter headings, Recommended recent apps, user and power along the bottom, slide-up animation); quick settings with three-per-row tiles that light up in the accent colour; notification panel in one dark rounded panel; a small accent badge for waiting notifications instead of a permanent icon. Opening one flyout closes the Start menu.

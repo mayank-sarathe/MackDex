@@ -523,4 +523,6 @@
     <string name="start_recommended">Recommended</string>
     <string name="start_recently_used">Recently used</string>
     <string name="start_no_recent">Apps you use will show up here.</string>
+    <string name="win_personalise">Personalise</string>
+    <string name="win_display_settings">Display settings</string>
 </resources>

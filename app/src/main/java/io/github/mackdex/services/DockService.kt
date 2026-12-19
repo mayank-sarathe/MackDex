@@ -1030,7 +1030,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     override fun onDockAppClicked(app: DockApp, anchor: View) {
         if (minimizeIfInFront(app.packageName)) return
-        if (barDockLayout && app.tasks.isEmpty()) {
+        if (app.tasks.isEmpty()) {
             magnifier.clear(immediate = true)
             anchor.findViewById<ImageView>(R.id.icon_iv)?.let { magnifier.bounce(it) }
         }
@@ -1161,7 +1161,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     /** The banner a Mac slides in at the top right when a notification arrives. */
     private fun showNotificationBanner(sbn: StatusBarNotification) {
-        if (!barDockLayout || !sharedPreferences.getBoolean("notification_banners", true)) return
+        if (shellLayout == ShellLayout.SHELF && false) return
+        if (!sharedPreferences.getBoolean("notification_banners", true)) return
         val n = sbn.notification
         if (sbn.packageName == packageName || keyguardManager.isKeyguardLocked) return
         if (n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY) != 0) return
@@ -1184,11 +1185,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         val params = Utils.makeWindowParams(Utils.dpToPx(context, 360), -2, context, preferSecondaryDisplay)
         params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-        params.gravity = Gravity.TOP or Gravity.END
+        // A Mac slides it in under the top bar; Windows and ChromeOS toast it above the taskbar.
+        params.gravity = (if (barDockLayout) Gravity.TOP else Gravity.BOTTOM) or Gravity.END
         params.x = Utils.dpToPx(context, 12)
-        params.y = topBarHeight + Utils.dpToPx(context, 8)
+        params.y = (if (barDockLayout) topBarHeight else dockHeight) + Utils.dpToPx(context, 8)
         card.translationX = Utils.dpToPx(context, 380).toFloat()
         card.elevation = Utils.dpToPx(context, 6).toFloat()
+        if (shellLayout == ShellLayout.CENTERED) card.setBackgroundResource(R.drawable.win_panel_bg)
         windowManager.addView(card, params)
         card.animate().translationX(0f).setDuration(280).setInterpolator(AccelerateDecelerateInterpolator()).start()
         banner = card
@@ -1244,6 +1247,30 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     /** The shortcuts of a Mac keyboard, with Meta (the Windows key) as Command. True when used. */
+    /** Windows keys: Win+D/E/L/A/N/S/I/Tab, Win+arrows to snap, Alt+F4 to close. */
+    private fun handleWindowsKeys(event: KeyEvent): Boolean {
+        val key = event.keyCode
+        if (event.repeatCount != 0) return false
+        if (event.isAltPressed && key == KeyEvent.KEYCODE_F4) { closeFrontApp(); return true }
+        if (!event.isMetaPressed || event.isCtrlPressed) return false
+        when (key) {
+            KeyEvent.KEYCODE_D -> performGlobalAction(GLOBAL_ACTION_HOME)
+            KeyEvent.KEYCODE_E -> openFiles()
+            KeyEvent.KEYCODE_L -> lockScreen()
+            KeyEvent.KEYCODE_TAB -> toggleMissionControl()
+            KeyEvent.KEYCODE_S -> toggleAppMenu()
+            KeyEvent.KEYCODE_I -> launchApp(null, packageName)
+            KeyEvent.KEYCODE_A -> { if (appMenuVisible) hideAppMenu(); controlPanel?.toggle(panelOffset(), fromBottom = true) }
+            KeyEvent.KEYCODE_N -> { if (appMenuVisible) hideAppMenu(); notificationCenter?.toggle(panelOffset(), fromBottom = true) }
+            KeyEvent.KEYCODE_DPAD_LEFT -> tileFrontApp("tiled-left")
+            KeyEvent.KEYCODE_DPAD_RIGHT -> tileFrontApp("tiled-right")
+            KeyEvent.KEYCODE_DPAD_UP -> tileFrontApp("maximized")
+            KeyEvent.KEYCODE_DPAD_DOWN -> minimizeFrontApp()
+            else -> return false
+        }
+        return true
+    }
+
     private fun handleMacKeys(event: KeyEvent): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
         val key = event.keyCode
@@ -1256,6 +1283,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             toggleMissionControl()
             return true
         }
+        if (!barDockLayout) return handleWindowsKeys(event)
         if (event.repeatCount != 0 || !event.isMetaPressed) return false
         if (event.isCtrlPressed) when (key) {
             KeyEvent.KEYCODE_DPAD_LEFT -> { tileFrontApp("tiled-left"); return true }
@@ -1276,7 +1304,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     //Handle keyboard shortcuts
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        if (handleMacKeys(event)) return true
+        if (event.action == KeyEvent.ACTION_DOWN && handleMacKeys(event)) return true
         // Ctrl+Space or Meta+Space: Spotlight, as Cmd+Space is on a Mac. It acts on the key
         // going down, so it works however the keyboard releases the modifier.
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
@@ -2527,7 +2555,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     ShellLayout.CENTERED, ShellLayout.CLASSIC -> DockAppAdapter.INDICATOR_LINE
                     else -> DockAppAdapter.INDICATOR_DOT
                 },
-                dragStarter = if (!barDockLayout) null else object : DockAppAdapter.DragStarter {
+                dragStarter = object : DockAppAdapter.DragStarter {
                     override fun canDrag(position: Int) = position in 0 until pinnedApps.size
                     override fun startDrag(holder: RecyclerView.ViewHolder) = dockDragHelper.startDrag(holder)
                 }
@@ -3325,7 +3353,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             override fun canScrollHorizontally() = !keepStill && super.canScrollHorizontally()
         }
         tasksGv.layoutManager = layoutManager
-        if (barDockLayout) dockDragHelper.attachToRecyclerView(tasksGv)
+        dockDragHelper.attachToRecyclerView(tasksGv)
         backBtn = dock!!.findViewById(R.id.back_btn)
         homeBtn = dock!!.findViewById(R.id.home_btn)
         recentBtn = dock!!.findViewById(R.id.recents_btn)

@@ -102,20 +102,25 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
             }
             val actionsLv = view.findViewById<ListView>(R.id.tasks_lv)
             val actions = ArrayList<Action>()
-            actions.add(Action(R.drawable.ic_wallpaper, getString(R.string.change_wallpaper)))
-            actions.add(Action(R.drawable.ic_fullscreen, getString(R.string.display_settings)))
+            val windows = io.github.mackdex.desktop.ShellLayout.from(sharedPreferences).let {
+                it == io.github.mackdex.desktop.ShellLayout.CENTERED || it == io.github.mackdex.desktop.ShellLayout.CLASSIC
+            }
+            val wallpaperText = getString(if (windows) R.string.win_personalise else R.string.change_wallpaper)
+            val displayText = getString(if (windows) R.string.win_display_settings else R.string.display_settings)
+            actions.add(Action(R.drawable.ic_wallpaper, wallpaperText))
+            actions.add(Action(R.drawable.ic_fullscreen, displayText))
             actions.add(Action(R.drawable.ic_fullscreen, getString(R.string.mackdex_settings_entry)))
             actionsLv.adapter = AppActionsAdapter(this, actions)
             actionsLv.setOnItemClickListener { adapterView, _, position, _ ->
                 val action = adapterView.getItemAtPosition(position) as Action
                 if (action.text == getString(R.string.mackdex_settings_entry)) startActivity(
                     Intent(this, MainActivity::class.java)
-                ) else if (action.text == getString(R.string.change_wallpaper)) startActivityForResult(
+                ) else if (action.text == wallpaperText) startActivityForResult(
                     Intent.createChooser(
                         Intent(Intent.ACTION_SET_WALLPAPER),
                         getString(R.string.change_wallpaper)
                     ), 18
-                ) else if (action.text == getString(R.string.display_settings)) startActivity(
+                ) else if (action.text == displayText) startActivity(
                     Intent(
                         Settings.ACTION_DISPLAY_SETTINGS
                     )

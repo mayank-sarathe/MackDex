@@ -42,7 +42,7 @@
 
     <ImageView
         android:id="@+id/float_minimize_btn"
-        android:layout_width="30dp"
+        android:layout_width="46dp"
         android:layout_height="match_parent"
         android:background="@drawable/win_btn_bg"
         android:contentDescription="@string/win_minimize"
@@ -51,7 +51,7 @@
 
     <ImageView
         android:id="@+id/float_maximize_btn"
-        android:layout_width="30dp"
+        android:layout_width="46dp"
         android:layout_height="match_parent"
         android:background="@drawable/win_btn_bg"
         android:contentDescription="@string/win_maximize"
@@ -60,9 +60,9 @@
 
     <ImageView
         android:id="@+id/float_close_btn"
-        android:layout_width="30dp"
+        android:layout_width="46dp"
         android:layout_height="match_parent"
-        android:background="@drawable/win_btn_bg"
+        android:background="@drawable/win_close_bg"
         android:contentDescription="@string/win_close"
         android:padding="5dp"
         android:src="@drawable/ic_win_close" />
