@@ -1433,7 +1433,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         appSwitcher.show(bounds.width(), bounds.height(), backwards, look)
     }
 
-    /** Task View of the layout: Windows cards, Mac Mission Control, or HyperOS's overview on the Shelf. */
+    /** Task View of the layout: Windows cards, Mac Mission Control, or the system's recents on the Shelf. */
     private fun toggleMissionControl() {
         if (appMenuVisible) hideAppMenu()
         val bounds = screenBounds()
@@ -1595,7 +1595,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
         }
         if (!down) return false
-        // Cmd+Tab and Alt+Tab are handled by HyperOS itself, with live pictures of the windows.
+        // Cmd+Tab and Alt+Tab were handled above by MackDex's own App Switcher.
         // Ctrl+Up and F3: Mission Control.
         if ((key == KeyEvent.KEYCODE_DPAD_UP && event.isCtrlPressed && !event.isMetaPressed) ||
             key == KeyEvent.KEYCODE_F3
@@ -4423,8 +4423,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // Xiaomi draws a floating app a little smaller than its task (about 89%), anchored at
         // the top left. The window is what the user sees, so once the two agree on where the
         // top left is, the window's size is the one to wrap the bar and frame around.
+        // Standard Android draws the window at its task's size, so the task bounds are used as they are.
         val window = front.second
-        if (kotlin.math.abs(window.left - task.left) <= 4 && kotlin.math.abs(window.top - task.top) <= 4 &&
+        if (io.github.mackdex.utils.DeviceProfile.isXiaomi && kotlin.math.abs(window.left - task.left) <= 4 && kotlin.math.abs(window.top - task.top) <= 4 &&
             window.width() in 1..task.width() && window.height() in 1..task.height()
         ) return front.first to Rect(task.left, task.top, task.left + window.width(), task.top + window.height())
         return front.first to task
@@ -4977,7 +4978,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private val finderPackage: String? by lazy {
         val chosen = sharedPreferences.getString("app_files", "").orEmpty()
         listOf(
-            chosen, "com.mi.android.globalFileexplorer", "com.google.android.documentsui",
+            chosen, "com.mi.android.globalFileexplorer", "com.sec.android.app.myfiles",
+            "com.motorola.files", "com.oplus.filemanager", "com.coloros.filemanager",
+            "com.oneplus.filemanager", "com.google.android.documentsui",
             "com.android.documentsui", "com.google.android.apps.nbu.files"
         ).firstOrNull { it.isNotEmpty() && packageManager.getLaunchIntentForPackage(it) != null }
     }

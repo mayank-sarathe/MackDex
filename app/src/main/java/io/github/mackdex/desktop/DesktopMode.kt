@@ -11,6 +11,7 @@ import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import io.github.mackdex.activities.LauncherActivity
 import io.github.mackdex.privileged.ShizukuManager
+import io.github.mackdex.utils.DeviceProfile
 import io.github.mackdex.utils.DeviceUtils
 import kotlinx.coroutines.delay
 
@@ -22,6 +23,7 @@ object DesktopMode {
     private const val TAG = "MackDex/DesktopMode"
     private const val KEY_PREVIOUS_HOME = "desktop_mode_previous_home"
     private const val KEY_PREVIOUS_GESTURES = "desktop_mode_previous_gestures"
+    private const val KEY_PREVIOUS_NAV_MODE = "desktop_mode_previous_nav_mode"
 
     // Xiaomi turns full-screen gestures off when a third-party launcher becomes the default
     // and does not turn them back on afterwards, so the value is saved and put back.
@@ -29,6 +31,16 @@ object DesktopMode {
     private const val KEY_RESERVE_DOCK = "reserve_dock_space"
     private const val GESTURE_SETTLE_MS = 1_500L
     private const val GESTURE_ATTEMPTS = 3
+
+    // Standard Android (Pixel, Motorola, Nothing, OnePlus, custom ROMs): the navigation style is
+    // Settings.Secure "navigation_mode" and is changed by switching the system's navbar overlay.
+    private const val NAV_MODE = "navigation_mode"
+    private const val NAV_THREE_BUTTON = 0
+    private const val NAV_TWO_BUTTON = 1
+    private const val NAV_GESTURE = 2
+    private const val OVERLAY_THREE_BUTTON = "com.android.internal.systemui.navbar.threebutton"
+    private const val OVERLAY_TWO_BUTTON = "com.android.internal.systemui.navbar.twobutton"
+    private const val OVERLAY_GESTURE = "com.android.internal.systemui.navbar.gestural"
 
     sealed class Result {
         object Success : Result()
@@ -46,15 +58,19 @@ object DesktopMode {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         val previous = currentHome(context)?.takeIf { it.packageName != context.packageName }
         val gestures = readGestures(context)
+        val navMode = if (gestures == null) readNavMode(context) else null
         prefs.edit {
             if (previous != null) putString(KEY_PREVIOUS_HOME, previous.flattenToString())
             if (gestures != null) putInt(KEY_PREVIOUS_GESTURES, gestures)
+            if (navMode != null) putInt(KEY_PREVIOUS_NAV_MODE, navMode)
         }
 
         val mine = ComponentName(context, LauncherActivity::class.java)
         setHome(context, mine)?.let { return it }
-        if (prefs.getBoolean(KEY_RESERVE_DOCK, true)) useButtonNavigation(context, gestures)
-        else keepGestures(context, gestures)
+        if (prefs.getBoolean(KEY_RESERVE_DOCK, true)) {
+            if (gestures != null) useButtonNavigation(context, gestures)
+            else if (navMode != null) useStockButtonNavigation(context, navMode)
+        } else keepGestures(context, gestures)
         try {
             DeviceUtils.enableService(context)
         } catch (e: SecurityException) {
@@ -76,6 +92,7 @@ object DesktopMode {
 
         setHome(context, previous)?.let { return it }
         restoreGestures(prefs.getInt(KEY_PREVIOUS_GESTURES, -1).takeIf { it >= 0 })
+        restoreStockNavigation(prefs.getInt(KEY_PREVIOUS_NAV_MODE, -1).takeIf { it >= 0 })
         try {
             DeviceUtils.disableService(context)
         } catch (e: SecurityException) {
@@ -94,8 +111,43 @@ object DesktopMode {
         return Result.Failure("The system refused to change the home screen")
     }
 
+    /** Xiaomi's own full-screen-gesture switch. Null on every other device. */
     private fun readGestures(context: Context): Int? =
-        Settings.Global.getInt(context.contentResolver, XIAOMI_GESTURES, -1).takeIf { it >= 0 }
+        if (!DeviceProfile.isXiaomi) null
+        else Settings.Global.getInt(context.contentResolver, XIAOMI_GESTURES, -1).takeIf { it >= 0 }
+
+    /** The standard Android navigation style (0 buttons, 1 two buttons, 2 gestures), or null if unreadable. */
+    private fun readNavMode(context: Context): Int? =
+        Settings.Secure.getInt(context.contentResolver, NAV_MODE, -1).takeIf { it >= 0 }
+
+    /**
+     * Standard Android counterpart of [useButtonNavigation]: with gestures on, apps run to the
+     * bottom edge, so switch to three-button navigation, which keeps the strip for the dock.
+     * A device whose maker manages navigation itself may ignore this; that is logged and the
+     * dock simply draws over the bottom edge.
+     */
+    private suspend fun useStockButtonNavigation(context: Context, previous: Int) {
+        if (previous != NAV_GESTURE) return
+        setNavigationOverlay(OVERLAY_THREE_BUTTON)
+        delay(GESTURE_SETTLE_MS / 3)
+        if (readNavMode(context) != NAV_THREE_BUTTON)
+            Log.w(TAG, "This system did not switch to button navigation; the dock will overlap the bottom edge")
+    }
+
+    private suspend fun restoreStockNavigation(previous: Int?) {
+        val overlay = when (previous) {
+            NAV_GESTURE -> OVERLAY_GESTURE
+            NAV_TWO_BUTTON -> OVERLAY_TWO_BUTTON
+            NAV_THREE_BUTTON -> OVERLAY_THREE_BUTTON
+            else -> return
+        }
+        setNavigationOverlay(overlay)
+    }
+
+    private suspend fun setNavigationOverlay(overlay: String) {
+        val result = ShizukuManager.exec("cmd overlay enable-exclusive --category $overlay")
+        if (!result.ok) Log.w(TAG, "Could not change the navigation style: ${result.describeFailure()}")
+    }
 
     /**
      * Xiaomi switches gestures off a moment after the home screen changes, and a value

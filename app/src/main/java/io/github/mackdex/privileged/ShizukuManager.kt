@@ -64,6 +64,9 @@ object ShizukuManager {
         add("pm grant $pkg android.permission.BLUETOOTH_SCAN")
         add("cmd notification allow_listener $pkg/${NotificationService::class.java.name}")
         add("settings put global enable_freeform_support 1")
+        // Standard Android only offers freeform windows to apps that allow resizing, so let them
+        // all be resized. Left alone on Xiaomi, where the system already handles it.
+        if (!io.github.mackdex.utils.DeviceProfile.isXiaomi) add("settings put global force_resizable_activities 1")
     }
 
     /** Grants MackDex its permissions and turns on freeform windows. Reports every failure. */
@@ -83,7 +86,9 @@ object ShizukuManager {
         ) add(
             CommandResult(
                 "verify WRITE_SECURE_SETTINGS", -1, "", "",
-                "not granted. On Xiaomi devices turn on \"USB debugging (Security settings)\" in Developer options."
+                if (io.github.mackdex.utils.DeviceProfile.isXiaomi)
+                    "not granted. On Xiaomi devices turn on \"USB debugging (Security settings)\" in Developer options."
+                else "not granted. Check that Wireless debugging is on and MackDex is paired."
             )
         )
         val listeners = Settings.Secure.getString(

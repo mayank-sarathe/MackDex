@@ -2,6 +2,10 @@
 
 ## 0.2.0 (2026-12-20)
 
+- Works on standard Android, not only Xiaomi: the Xiaomi-only handling (the full-screen-gesture switch, the 89% window size correction, the setup hint about "USB debugging (Security settings)") now runs on Xiaomi, Redmi and POCO only. On Pixel, Motorola, Nothing, OnePlus, Samsung and custom ROMs MackDex uses standard Android: it switches the navigation style through the system's navbar overlay so the dock keeps its strip and restores it afterwards, lets apps be resized for freeform windows, uses the window size the system reports, and finds each maker's file manager for Finder. The Xiaomi code is unchanged for the Redmi Pad Pro.
+- A fresh install starts with the profile "Mayank Sarathe" and his photo; email and social handles start empty. Everything can be changed or removed on the Account page. Updates never touch an existing profile.
+
+
 - Desktop widgets: right-click a widget (mouse) to open its menu with Remove, and the desktop menu has a new Remove all widgets entry. Long-press and release still opens the menu on touch.
 
 - Account, About and Contact pages redesigned in the look of each desktop: macOS System Settings (grouped lists, segmented tabs), Windows 11 Settings, flat Windows 10 Settings and rounded ChromeOS. They restyle themselves when you switch layout. The Discord invite is a permanent one.

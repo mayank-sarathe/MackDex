@@ -268,7 +268,7 @@ If your phone supports a separate desktop display, you can also use that. MackDe
 
 - Redmi Pad Pro 5G, Android 16, HyperOS 3, 2560 x 1600 screen.
 
-Other devices should work on Android 11 and newer, but they have not been tried yet. If you try one, please tell us on [Discord](https://discord.gg/jEbw6UYEkN) or in an [issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose).
+MackDex also has a standard-Android path for everything that was first built for the Xiaomi tablet (navigation style, window sizing, setup hints, file manager lookup), so Pixel, Motorola, Nothing, OnePlus, Samsung, Realme, Oppo and custom ROM devices on Android 11 or newer are meant to work. That path has not been tried on those devices yet. If you try one, please tell us on [Discord](https://discord.gg/jEbw6UYEkN) or in an [issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose).
 
 Known limits:
 - Android apps do not expose menus, so the macOS global menus offer the actions that work for any app.

@@ -14,7 +14,7 @@ android {
     namespace "io.github.mackdex"
 	
     defaultConfig {
-        applicationId "io.github.mackdex"
+        applicationId "io.github.mackdex" + (project.findProperty("appIdSuffix") ?: "")
         minSdk 30
         targetSdk 36
         versionCode 2
