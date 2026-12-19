@@ -29,3 +29,7 @@ local.properties
 /MackDex Icon/
 /MackDex Icon.zip
 termux-app-master.zip
+
+/terminal-emulator/build
+/terminal-emulator/.cxx
+/terminal-view/build

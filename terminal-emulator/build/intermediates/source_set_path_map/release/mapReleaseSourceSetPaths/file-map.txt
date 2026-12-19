@@ -1,7 +1,0 @@
-com.termux.emulator.terminal-emulator-pngs-0 /home/mayank/Development/projects/MackDex/terminal-emulator/build/generated/res/pngs/release
-com.termux.emulator.terminal-emulator-resValues-1 /home/mayank/Development/projects/MackDex/terminal-emulator/build/generated/res/resValues/release
-com.termux.emulator.terminal-emulator-mergeReleaseResources-2 /home/mayank/Development/projects/MackDex/terminal-emulator/build/intermediates/incremental/release/mergeReleaseResources/merged.dir
-com.termux.emulator.terminal-emulator-mergeReleaseResources-3 /home/mayank/Development/projects/MackDex/terminal-emulator/build/intermediates/incremental/release/mergeReleaseResources/stripped.dir
-com.termux.emulator.terminal-emulator-release-4 /home/mayank/Development/projects/MackDex/terminal-emulator/build/intermediates/merged_res/release/mergeReleaseResources
-com.termux.emulator.terminal-emulator-main-5 /home/mayank/Development/projects/MackDex/terminal-emulator/src/main/res
-com.termux.emulator.terminal-emulator-release-6 /home/mayank/Development/projects/MackDex/terminal-emulator/src/release/res

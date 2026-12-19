@@ -1,8 +1,0 @@
-com.termux.view.terminal-view-release-0 /home/mayank/Development/projects/MackDex/terminal-emulator/build/intermediates/packaged_res/release/packageReleaseResources
-com.termux.view.terminal-view-pngs-1 /home/mayank/Development/projects/MackDex/terminal-view/build/generated/res/pngs/release
-com.termux.view.terminal-view-resValues-2 /home/mayank/Development/projects/MackDex/terminal-view/build/generated/res/resValues/release
-com.termux.view.terminal-view-mergeReleaseResources-3 /home/mayank/Development/projects/MackDex/terminal-view/build/intermediates/incremental/release/mergeReleaseResources/merged.dir
-com.termux.view.terminal-view-mergeReleaseResources-4 /home/mayank/Development/projects/MackDex/terminal-view/build/intermediates/incremental/release/mergeReleaseResources/stripped.dir
-com.termux.view.terminal-view-release-5 /home/mayank/Development/projects/MackDex/terminal-view/build/intermediates/merged_res/release/mergeReleaseResources
-com.termux.view.terminal-view-main-6 /home/mayank/Development/projects/MackDex/terminal-view/src/main/res
-com.termux.view.terminal-view-release-7 /home/mayank/Development/projects/MackDex/terminal-view/src/release/res
