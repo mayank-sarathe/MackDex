@@ -69,10 +69,15 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         STORAGE("storage", R.string.widget_storage, 260, 140),
         NOTES("notes", R.string.widget_notes, 230, 230),
         REMINDERS("reminders", R.string.widget_reminders, 250, 240),
-        NOW_PLAYING("now_playing", R.string.widget_now_playing, 320, 130);
+        NOW_PLAYING("now_playing", R.string.widget_now_playing, 320, 130),
+        FOCUS("focus_timer", R.string.widget_focus, 220, 170),
+        CLIPBOARD("clipboard", R.string.widget_clipboard, 280, 190),
+        CALCULATOR("calculator", R.string.widget_calculator, 220, 280);
 
         companion object { fun of(key: String) = entries.firstOrNull { it.key == key } }
     }
+
+    private companion object { const val FOCUS_MS = 25 * 60_000L; const val BREAK_MS = 5 * 60_000L }
 
     private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
     private val main = Handler(Looper.getMainLooper())
@@ -110,10 +115,13 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         Kind.NOTES -> notes(id)
         Kind.REMINDERS -> reminders(id)
         Kind.NOW_PLAYING -> nowPlaying()
+        Kind.FOCUS -> focusTimer(id)
+        Kind.CLIPBOARD -> clipboard()
+        Kind.CALCULATOR -> calculator()
     }
 
     /** Forgets what a removed widget saved. */
-    fun forget(id: Int) { prefs.edit().remove("widget_note_$id").remove("widget_todo_$id").apply() }
+    fun forget(id: Int) { prefs.edit().remove("widget_note_$id").remove("widget_todo_$id").remove("widget_focus_$id").apply() }
 
     // Clock ---------------------------------------------------------------------------------------------
 
@@ -432,6 +440,116 @@ class WidgetCards(private val context: Context, private val accent: Int) {
                 true
             }
         })
+    }
+
+
+    // Focus timer, clipboard and calculator ------------------------------------------------------------
+
+    /** A pomodoro timer: 25 minutes of focus, then 5 of break. It keeps counting when the widget is redrawn. */
+    private fun focusTimer(id: Int): View = column().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        val key = "widget_focus_$id"
+        // mode|running(0/1)|endMillis or remaining millis
+        fun state(): Triple<Int, Boolean, Long> = prefs.getString(key, null)?.split('|')?.let {
+            Triple(it[0].toInt(), it[1] == "1", it[2].toLong())
+        } ?: Triple(0, false, FOCUS_MS)
+        fun put(mode: Int, running: Boolean, value: Long) = prefs.edit().putString(key, "$mode|${if (running) 1 else 0}|$value").apply()
+        val label = title(R.string.widget_focus)
+        val time = text("", 40f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
+        addView(label); addView(time, LinearLayout.LayoutParams(-1, 0, 1f))
+        val buttons = LinearLayout(context).apply { gravity = Gravity.CENTER }
+        var redraw: () -> Unit = {}
+        fun pill(textRes: Int, primary: Boolean, action: () -> Unit) = text(context.getString(textRes), 13f, if (primary) Color.BLACK else Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; setPadding(dp(14), dp(7), dp(14), dp(7))
+            background = GradientDrawable().apply { setColor(if (primary) accent else 0x33FFFFFF); cornerRadius = dp(16).toFloat() }
+            setOnClickListener { action(); redraw() }
+        }
+        val start = pill(R.string.widget_start, true) {
+            val (mode, running, value) = state()
+            if (running) put(mode, false, (value - System.currentTimeMillis()).coerceAtLeast(0))
+            else put(mode, true, System.currentTimeMillis() + value)
+        }
+        val reset = pill(R.string.widget_reset, false) { put(0, false, FOCUS_MS) }
+        val skip = pill(R.string.widget_skip, false) { val (m, _, _) = state(); put(1 - m, false, if (m == 0) BREAK_MS else FOCUS_MS) }
+        buttons.addView(start); buttons.addView(reset, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) }); buttons.addView(skip, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+        addView(buttons)
+        fun refresh() {
+            var (mode, running, value) = state()
+            var left = if (running) value - System.currentTimeMillis() else value
+            if (running && left <= 0) { // the period ended: sound once, move to the other one and wait
+                try { android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80).startTone(android.media.ToneGenerator.TONE_PROP_ACK, 600) } catch (_: Exception) {}
+                mode = 1 - mode; running = false; left = if (mode == 0) FOCUS_MS else BREAK_MS; put(mode, false, left)
+            }
+            label.text = context.getString(if (mode == 0) R.string.widget_focus else R.string.widget_break).uppercase()
+            label.setTextColor(if (mode == 0) accent else 0xFF30D158.toInt())
+            val secs = (left.coerceAtLeast(0) + 999) / 1000
+            time.text = String.format("%02d:%02d", secs / 60, secs % 60)
+            (start as TextView).text = context.getString(if (running) R.string.widget_pause else R.string.widget_start)
+        }
+        redraw = { refresh() }
+        refresh()
+        refreshWhileShown(this, 1000) { refresh() }
+    }
+
+    private fun clipboard(): View = column().apply {
+        addView(title(R.string.widget_clipboard))
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        addView(ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) })
+        fun fill() {
+            list.removeAllViews()
+            val items = try { JSONArray(prefs.getString("clipboard_history", "[]")).let { a -> (0 until a.length()).map { a.getString(it) } } } catch (_: Exception) { emptyList() }
+            if (items.isEmpty()) list.addView(text(context.getString(R.string.widget_clipboard_empty), 13f, 0xFFA0A0A0.toInt()))
+            items.take(8).forEach { item ->
+                list.addView(text(item.trim().replace('\n', ' '), 13f, Color.WHITE).apply {
+                    maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(dp(10), dp(6), dp(10), dp(6))
+                    background = GradientDrawable().apply { setColor(0x22FFFFFF); cornerRadius = dp(8).toFloat() }
+                    setOnClickListener {
+                        context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("MackDex", item))
+                        android.widget.Toast.makeText(context, R.string.widget_copied, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
+            }
+        }
+        fill()
+        refreshWhileShown(this, 2_000) { fill() }
+    }
+
+    /** A four-function calculator for quick sums. */
+    private fun calculator(): View = column(10).apply {
+        var acc = 0.0; var op = ""; var entry = "0"; var fresh = true
+        val display = text("0", 30f, Color.WHITE).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL; maxLines = 1; setPadding(dp(6), 0, dp(6), dp(4)) }
+        addView(display, LinearLayout.LayoutParams(-1, dp(52)))
+        fun show(v: Double) { entry = if (v == Math.floor(v) && Math.abs(v) < 1e12) v.toLong().toString() else v.toString().take(12); display.text = entry }
+        fun apply() {
+            val v = entry.toDoubleOrNull() ?: 0.0
+            acc = when (op) { "+" -> acc + v; "−" -> acc - v; "×" -> acc * v; "÷" -> if (v == 0.0) Double.NaN else acc / v; else -> v }
+            if (acc.isNaN()) { entry = "Error"; display.text = entry; acc = 0.0; op = ""; fresh = true } else show(acc)
+        }
+        fun press(k: String) {
+            when (k) {
+                "C" -> { acc = 0.0; op = ""; entry = "0"; fresh = true; display.text = "0" }
+                "±" -> { entry = if (entry.startsWith("-")) entry.drop(1) else if (entry != "0") "-$entry" else entry; display.text = entry }
+                "%" -> show((entry.toDoubleOrNull() ?: 0.0) / 100)
+                "+", "−", "×", "÷" -> { if (!fresh) apply(); op = k; fresh = true; acc = entry.toDoubleOrNull() ?: acc }
+                "=" -> { if (op.isNotEmpty()) { apply(); op = "" }; fresh = true }
+                "." -> { if (fresh) { entry = "0."; fresh = false } else if (!entry.contains('.')) entry += "."; display.text = entry }
+                else -> { if (fresh || entry == "0") entry = k else if (entry.length < 12) entry += k; fresh = false; display.text = entry }
+            }
+        }
+        val rows = listOf("C ± % ÷", "7 8 9 ×", "4 5 6 −", "1 2 3 +", "0 . =")
+        rows.forEach { row ->
+            val line = LinearLayout(context)
+            row.split(' ').forEach { k ->
+                val isOp = k in listOf("÷", "×", "−", "+", "=")
+                line.addView(text(k, 17f, if (isOp) Color.BLACK else Color.WHITE, true).apply {
+                    gravity = Gravity.CENTER
+                    background = GradientDrawable().apply { setColor(if (isOp) accent else if (k in listOf("C", "±", "%")) 0x44FFFFFF else 0x22FFFFFF); cornerRadius = dp(10).toFloat() }
+                    setOnClickListener { press(k) }
+                }, LinearLayout.LayoutParams(0, -1, if (k == "0") 2f else 1f).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+            }
+            addView(line, LinearLayout.LayoutParams(-1, 0, 1f))
+        }
     }
 
     // Now playing ---------------------------------------------------------------------------------------

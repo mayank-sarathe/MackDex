@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Three more desktop widgets for work: a focus timer (25 minutes of focus, 5 of break, keeps counting while the desktop is redrawn), a clipboard widget (tap an entry to copy it again) and a calculator.
+- Long-pressing a widget now opens its menu even over a button or list row (before, the press clicked it).
+
 - Desktop widgets in the style of the macOS gallery, for all four layouts: analog clock, world clock, calendar, up next (your calendar events), weather, battery, storage and memory, notes, reminders and now playing, next to the existing clock. The Add widget gallery shows a live preview of each. Accent colours follow the layout.
 - The Home key closes the snip overlay.
 

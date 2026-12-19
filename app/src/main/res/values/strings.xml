@@ -596,6 +596,16 @@
     <string name="widget_note_hint">Write a note</string>
     <string name="widget_new_reminder">New reminder</string>
     <string name="widget_nothing_playing">Nothing playing</string>
+    <string name="widget_focus">Focus</string>
+    <string name="widget_break">Break</string>
+    <string name="widget_start">Start</string>
+    <string name="widget_pause">Pause</string>
+    <string name="widget_reset">Reset</string>
+    <string name="widget_skip">Skip</string>
+    <string name="widget_clipboard">Clipboard</string>
+    <string name="widget_clipboard_empty">Nothing copied yet. Text you copy shows up here.</string>
+    <string name="widget_copied">Copied</string>
+    <string name="widget_calculator">Calculator</string>
     <string name="widget_from_apps">From your apps</string>
     <string name="pair_title">Set up MackDex access</string>
     <string name="pair_intro">MackDex can give itself the permissions it needs through Wireless debugging, without any other app or a computer. You do this once. After a restart MackDex reconnects by itself.</string>

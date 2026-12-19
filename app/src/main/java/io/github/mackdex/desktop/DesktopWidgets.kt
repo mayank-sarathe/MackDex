@@ -254,7 +254,11 @@ class DesktopWidgets(private val activity: Activity, private val layer: FrameLay
                     if (!longPressed && (Math.abs(e.rawX - downX) > slop || Math.abs(e.rawY - downY) > slop)) removeCallbacks(longPress)
                     if (longPressed) return true
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    removeCallbacks(longPress)
+                    // A long-press on a button or a list row must open the widget menu, not click it.
+                    if (longPressed) return true
+                }
             }
             return false
         }
