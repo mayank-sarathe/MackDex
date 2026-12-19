@@ -105,7 +105,7 @@
                     android:layout_gravity="center_vertical"
                     android:layout_margin="4dp"
                     android:src="@drawable/ic_chevron_left"
-                    android:rotation="-90"
+                    android:rotation="90"
                     android:visibility="gone" />
 
                 <ImageView

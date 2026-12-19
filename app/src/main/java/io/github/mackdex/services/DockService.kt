@@ -729,8 +729,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             appsBtn.setImageResource(
                 if (windows) R.drawable.ic_start_tiles else R.drawable.ic_launcher_circle
             )
-            if (layout == ShellLayout.CENTERED) appsBtn.setColorFilter(WINDOWS_11_ACCENT)
-            else appsBtn.clearColorFilter()
+            if (layout == ShellLayout.CENTERED) {
+                // Windows 11: the MackDex M in place of the four-pane logo.
+                appsBtn.setImageResource(R.drawable.ic_mackdex_logo)
+                appsBtn.clearColorFilter()
+                appsBtn.setPadding(0, 0, 0, 0)
+                appsBtn.scaleType = ImageView.ScaleType.FIT_CENTER
+            } else appsBtn.clearColorFilter()
         }
         searchBtn.isVisible = layout == ShellLayout.CENTERED
         searchBox.isVisible = layout == ShellLayout.CLASSIC
@@ -1724,6 +1729,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private var startMenu: io.github.mackdex.desktop.StartMenu? = null
+    private val trayOverflow by lazy { io.github.mackdex.desktop.TrayOverflow(context, windowManager) }
 
     /** Windows 11's Start menu, which has its own layout instead of the shared drawer. */
     private fun showStartMenu() {
@@ -3563,6 +3569,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         dockWindowManager().addView(dock, dockLayoutParams)
         if (shellLayout == ShellLayout.CENTERED) {
+            dock!!.findViewById<View>(R.id.tray_chevron).apply {
+                isVisible = true
+                setOnClickListener {
+                    if (trayOverflow.isShowing) trayOverflow.hide() else {
+                        if (appMenuVisible) hideAppMenu()
+                        trayOverflow.show(dockHeight)
+                    }
+                }
+            }
             startNetworkIndicators(dock!!, showSpeed = false)
             listOf(appsBtn, statusArea, dateTv).forEach { it.setBackgroundResource(R.drawable.win_hover_bg) }
         }

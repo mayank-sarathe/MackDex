@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows 11: the Start button is now the MackDex M instead of the four-pane logo; the tray has a hidden-icons chevron that opens a flyout of the eight system switches (tap to flip, lit when on).
+
 - Windows layouts: Windows keyboard shortcuts (Win+D desktop, Win+E files, Win+L lock, Win+Tab Task View, Win+S search, Win+I settings, Win+A quick settings, Win+N notifications, Win+arrows snap/minimise, Alt+F4 close); the Mac shortcuts now apply only to the macOS layout. Notification banners now appear in every layout (bottom-right toast above the taskbar outside macOS). Taskbar apps can be dragged to reorder in every layout and bounce on launch. Windows desktop menu wording (Personalise, Display settings). Wider title-bar buttons with a red close on hover.
 
 - Windows 11 taskbar tray now follows the system like the macOS bar: Do Not Disturb, Night Light, Dark Style, Battery Saver, Rotation Lock and airplane icons appear only while on, plus the SIM signal with its 5G/4G label. Taskbar buttons get a hover and press highlight, and the maximise button opens the snap layouts menu on long press or hover. Start-menu search results no longer show a letter heading.
