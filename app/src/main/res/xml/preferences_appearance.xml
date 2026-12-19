@@ -19,6 +19,14 @@
         android:summary="@string/mac_window_buttons_summary"
         android:title="@string/mac_window_buttons_title" />
 
+    <PreferenceCategory android:title="@string/dock_effects_category">
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="dock_magnification"
+            android:summary="@string/dock_magnification_summary"
+            android:title="@string/dock_magnification_title" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/spotlight_category">
         <SwitchPreferenceCompat
             android:defaultValue="false"

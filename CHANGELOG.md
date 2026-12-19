@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dock: icons swell under a mouse pointer (switch under Appearance > Dock), and an app that is not running bounces three times as it opens.
+
 - Menu bar shows live download/upload speed and, with a SIM, mobile signal bars and network type (5G/4G). The bar is opaque again so the system status bar no longer shows through it.
 
 - Logo menu follows macOS order: About, System Settings, App Store, Force Quit, Sleep, Restart, Shut Down, Lock Screen. Force Quit stops the front app (needs Shizuku).

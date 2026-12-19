@@ -490,4 +490,7 @@
     <string name="gm_sleep">Sleep</string>
     <string name="gm_restart">Restart…</string>
     <string name="gm_shut_down">Shut Down…</string>
+    <string name="dock_effects_category">Dock</string>
+    <string name="dock_magnification_title">Magnification</string>
+    <string name="dock_magnification_summary">Icons swell under a mouse pointer, as on a Mac.</string>
 </resources>

@@ -225,6 +225,20 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private var menuAnchor: View? = null
     private var dockLabel: TextView? = null
+    private val magnifier by lazy {
+        DockMagnifier(context, { dockWindowManager() }, { dockInReservedStrip }, { preferSecondaryDisplay })
+    }
+
+    /** Every icon of the macOS dock: Finder, Launchpad and the apps. */
+    private fun dockIcons(): List<ImageView> {
+        val bar = dock ?: return emptyList()
+        val icons = ArrayList<ImageView>()
+        icons += bar.findViewById<ImageView>(R.id.dock_finder_btn)
+        icons += appsBtn
+        for (index in 0 until tasksGv.childCount)
+            tasksGv.getChildAt(index).findViewById<ImageView>(R.id.icon_iv)?.let { icons += it }
+        return icons
+    }
     private var dockLabelParams: WindowManager.LayoutParams? = null
     private var floatingFrame: View? = null
     private var floatingFrameBottom = 0
@@ -349,7 +363,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (label.text == name && params.x == centreX - screenBounds().width() / 2) return
         label.text = name
         params.x = centreX - screenBounds().width() / 2
-        params.y = dockHeight + Utils.dpToPx(context, 8)
+        // Clear of the swollen icons when magnification is on.
+        val lift = if (barDockLayout && sharedPreferences.getBoolean("dock_magnification", true)) 36 else 0
+        params.y = dockHeight + Utils.dpToPx(context, 8 + lift)
         windowManager.updateViewLayout(label, params)
     }
 
@@ -711,6 +727,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     override fun onDockAppClicked(app: DockApp, anchor: View) {
         if (minimizeIfInFront(app.packageName)) return
+        if (barDockLayout && app.tasks.isEmpty()) {
+            magnifier.clear()
+            anchor.findViewById<ImageView>(R.id.icon_iv)?.let { magnifier.bounce(it) }
+        }
         restoreMinimized(app.packageName)
         val tasks = app.tasks
         if (tasks.size == 1) {
@@ -2741,8 +2761,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
             // With a mouse, the dock names the item under the pointer.
             if (barDockLayout) {
-                if (event.action == MotionEvent.ACTION_HOVER_EXIT) hideDockLabel()
-                else updateDockLabel(event.rawX.toInt())
+                if (event.action == MotionEvent.ACTION_HOVER_EXIT) {
+                    hideDockLabel()
+                    magnifier.clear()
+                } else {
+                    updateDockLabel(event.rawX.toInt())
+                    if (sharedPreferences.getBoolean("dock_magnification", true))
+                        magnifier.hover(event.rawX.toInt(), dockIcons())
+                }
             }
             false
         }
