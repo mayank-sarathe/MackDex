@@ -61,4 +61,4 @@ The APK is written to `app/build/outputs/apk/debug/`.
 
 ## Credits and licence
 
-MackDex is a modified version of [Smart Dock](https://github.com/axel358/smartdock) by axel358 and contributors. Smart Dock is licensed under the [GNU GPL v3](LICENSE), and so is MackDex. See [NOTICE](NOTICE) and [Contributors.md](Contributors.md).
+MackDex is inspired by [Smart Dock](https://github.com/axel358/smartdock) by axel358 and contributors. Smart Dock is licensed under the [GNU GPL v3](LICENSE), and so is MackDex. See [NOTICE](NOTICE) and [Contributors.md](Contributors.md).
