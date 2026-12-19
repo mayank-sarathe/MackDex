@@ -74,29 +74,38 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
 
         val home = filesDir.absolutePath
         val who = termUser() + "@" + Build.MODEL.replace(' ', '-')
-        // \u0001 wraps the invisible title sequence so the shell does not count it as prompt width.
+        val zsh = io.github.mackdex.utils.ZshSetup.binary(this)?.takeIf { io.github.mackdex.utils.ZshSetup.prepare(this) }
+        session = if (zsh != null) startZsh(zsh, home) else startSh(home, who)
+        view.attachSession(session)
+        view.post { view.requestFocus(); showKeyboard() }
+    }
+
+    /** zsh, the default shell where the app carries it (arm64). */
+    private fun startZsh(zsh: java.io.File, home: String): TerminalSession {
+        val host = Build.MODEL.replace(' ', '-')
+        val zdot = io.github.mackdex.utils.ZshSetup.writeConfig(this, mac, termUser(), host)
+        val env = arrayOf(
+            "HOME=$home", "ZDOTDIR=${zdot.absolutePath}", "TERM=xterm-256color", "COLORTERM=truecolor",
+            "LANG=en_US.UTF-8", "PATH=/system/bin:/system/xbin:/vendor/bin", "TMPDIR=${cacheDir.absolutePath}",
+            "SHELL=${zsh.absolutePath}"
+        )
+        return TerminalSession(zsh.absolutePath, home, arrayOf("-zsh"), env, 2000, this)
+    }
+
+    /** Android's own sh, for phones that cannot run the bundled zsh. */
+    private fun startSh(home: String, who: String): TerminalSession {
+        val rc = java.io.File(filesDir, ".mkshrc")
+        rc.writeText(
+            "set -o emacs\nHISTFILE=$home/.sh_history\nHISTSIZE=2000\n" +
+                "alias ll='ls -la'\nalias la='ls -A'\nalias ..='cd ..'\nalias ...='cd ../..'\n"
+        )
         val title = "\u0001\u001b]0;$who:\$PWD\u0007\u0001"
         val prompt = title + if (mac) "$who \${PWD##*/} % " else "\$PWD \$ "
-        // Android has no zsh, so the shell is dressed a little like one: friendly aliases, history
-        // and Tab completion, read from this file when the shell starts.
-        val rc = java.io.File(filesDir, ".mkshrc")
-        rc.writeText("""
-            set -o emacs
-            HISTFILE=$home/.sh_history
-            HISTSIZE=2000
-            alias ll='ls -la'
-            alias la='ls -A'
-            alias ..='cd ..'
-            alias ...='cd ../..'
-            alias cls=clear
-            alias h=history
-        """.trimIndent() + "\n")
-        val env = arrayOf("ENV=${rc.absolutePath}", 
-            "HOME=$home", "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=en_US.UTF-8",
+        val env = arrayOf(
+            "ENV=${rc.absolutePath}", "HOME=$home", "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=en_US.UTF-8",
             "PATH=/system/bin:/system/xbin:/vendor/bin", "PS1=$prompt", "TMPDIR=${cacheDir.absolutePath}"
         )
-        session = TerminalSession("/system/bin/sh", home, arrayOf("sh"), env, 2000, this).also { view.attachSession(it) }
-        view.post { view.requestFocus(); showKeyboard() }
+        return TerminalSession("/system/bin/sh", home, arrayOf("sh"), env, 2000, this)
     }
 
     private fun termUser() = PreferenceManager.getDefaultSharedPreferences(this).getString("user_name", "")
