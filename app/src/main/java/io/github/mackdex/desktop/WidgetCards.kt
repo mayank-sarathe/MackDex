@@ -72,7 +72,8 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         NOW_PLAYING("now_playing", R.string.widget_now_playing, 320, 130),
         FOCUS("focus_timer", R.string.widget_focus, 220, 170),
         CLIPBOARD("clipboard", R.string.widget_clipboard, 280, 190),
-        CALCULATOR("calculator", R.string.widget_calculator, 220, 280);
+        CALCULATOR("calculator", R.string.widget_calculator, 220, 280),
+        NETWORK("network", R.string.widget_network, 320, 190);
 
         companion object { fun of(key: String) = entries.firstOrNull { it.key == key } }
     }
@@ -82,6 +83,8 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         const val BREAK_MS = 5 * 60_000L
         /** How often a card that is not being looked at checks whether it is shown again. */
         const val HIDDEN_PERIOD_MS = 15_000L
+        /** Samples the network graph keeps: one a second, so a minute. */
+        const val POINTS = 60
     }
 
     private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
@@ -123,6 +126,7 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         Kind.FOCUS -> focusTimer(id)
         Kind.CLIPBOARD -> clipboard()
         Kind.CALCULATOR -> calculator()
+        Kind.NETWORK -> network()
     }
 
     /** Forgets what a removed widget saved. */
@@ -614,6 +618,144 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         refreshCard = { refresh() }
         refresh()
         refreshWhileShown(this, 2_000) { refresh() }
+    }
+
+    // Network and SIM -----------------------------------------------------------------------------------
+
+    /** The last minute of speed, as a filled curve for download and a line for upload. */
+    private inner class SpeedGraph : View(context) {
+        private val down = FloatArray(POINTS); private val up = FloatArray(POINTS)
+        private var color = accent
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dpf(1.6f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        private val area = android.graphics.Path(); private val stroke = android.graphics.Path()
+
+        fun push(downBps: Double, upBps: Double, tint: Int) {
+            System.arraycopy(down, 1, down, 0, POINTS - 1); System.arraycopy(up, 1, up, 0, POINTS - 1)
+            down[POINTS - 1] = downBps.toFloat(); up[POINTS - 1] = upBps.toFloat(); color = tint
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            // One scale for both, never below 100 KB/s so that a trickle does not fill the graph.
+            val peak = maxOf(down.max(), up.max(), 100_000f)
+            val w = width.toFloat(); val h = height.toFloat() - dpf(2f)
+            fun y(v: Float) = h - (v / peak) * h * 0.92f
+            fun x(i: Int) = w * i / (POINTS - 1)
+            area.reset(); area.moveTo(0f, h)
+            for (i in 0 until POINTS) area.lineTo(x(i), y(down[i]))
+            area.lineTo(w, h); area.close()
+            fill.color = (color and 0x00FFFFFF) or 0x33000000
+            canvas.drawPath(area, fill)
+            line.color = color
+            stroke.reset(); stroke.moveTo(0f, y(down[0]))
+            for (i in 1 until POINTS) stroke.lineTo(x(i), y(down[i]))
+            canvas.drawPath(stroke, line)
+            line.color = 0xFFFF9F0A.toInt()
+            stroke.reset(); stroke.moveTo(0f, y(up[0]))
+            for (i in 1 until POINTS) stroke.lineTo(x(i), y(up[i]))
+            canvas.drawPath(stroke, line)
+        }
+    }
+
+    /**
+     * Connection and SIM at a glance. It follows the state of the device: speeds while data moves
+     * (dimmed while idle), "No connection" with no link, a warning with a link that reaches
+     * nothing, the aeroplane in airplane mode, and the SIM's own state (none, not ready, no
+     * service, roaming) beside the carrier and signal.
+     */
+    private fun network(): View = column().apply {
+        val good = 0xFF30D158.toInt(); val warn = 0xFFFF9F0A.toInt(); val bad = 0xFFFF453A.toInt()
+        val header = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(title(R.string.widget_network), LinearLayout.LayoutParams(0, -2, 1f))
+        val dot = View(context)
+        header.addView(dot, LinearLayout.LayoutParams(dp(9), dp(9)))
+        addView(header)
+
+        val speeds = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        fun block(arrow: String, color: Int): Pair<TextView, TextView> {
+            val value = text("0", 24f, Color.WHITE, true)
+            val unit = text("B/s", 11f, 0xFFA0A0A0.toInt())
+            speeds.addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(text(arrow, 12f, color, true)); addView(value); addView(unit)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            return value to unit
+        }
+        val (downValue, downUnit) = block("↓ DOWNLOAD", accent)
+        val (upValue, upUnit) = block("↑ UPLOAD", warn)
+        addView(speeds, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+
+        val graph = SpeedGraph()
+        addView(graph, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6); bottomMargin = dp(6) })
+
+        val linkText = text("", 12f, Color.WHITE, true).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END }
+        val simRow = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        val bars = io.github.mackdex.utils.SignalDrawable(0)
+        simRow.addView(ImageView(context).apply { setImageDrawable(bars) }, LinearLayout.LayoutParams(dp(16), dp(13)).apply { marginEnd = dp(6) })
+        val simText = text("", 12f, 0xFFA0A0A0.toInt()).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END }
+        simRow.addView(simText, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(linkText); addView(simRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
+
+        val status = io.github.mackdex.utils.NetworkStatus(context) { prefs.getString("sim_lte_label", "4G") ?: "4G" }
+        var wifiName: String? = null; var wifiAt = 0L
+        val scope = scopeFor(this)
+
+        fun split(bps: Double): Pair<String, String> {
+            val text = io.github.mackdex.utils.NetworkStatus.format(bps)
+            return text.substringBefore(' ') to text.substringAfter(' ')
+        }
+
+        fun refresh() {
+            val now = status.sample()
+            val offline = now.link == io.github.mackdex.utils.NetworkStatus.Link.OFFLINE
+            val tint = when { offline -> bad; now.noInternet -> warn; else -> good }
+            dot.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(tint) }
+            if (offline || now.airplane && now.link == io.github.mackdex.utils.NetworkStatus.Link.OFFLINE) {
+                downValue.text = "–"; upValue.text = "–"; downUnit.text = ""; upUnit.text = ""
+            } else {
+                split(now.downBytesPerSecond).let { downValue.text = it.first; downUnit.text = it.second }
+                split(now.upBytesPerSecond).let { upValue.text = it.first; upUnit.text = it.second }
+            }
+            val dim = if (offline || now.idle) 0.55f else 1f
+            downValue.alpha = dim; upValue.alpha = dim
+            graph.push(if (offline) 0.0 else now.downBytesPerSecond, if (offline) 0.0 else now.upBytesPerSecond, accent)
+
+            // The Wi-Fi name is only known to the shell; ask now and then, and only while on Wi-Fi.
+            val onWifi = now.link == io.github.mackdex.utils.NetworkStatus.Link.WIFI
+            if (onWifi && System.currentTimeMillis() - wifiAt > 20_000) {
+                wifiAt = System.currentTimeMillis()
+                scope.launch { wifiName = io.github.mackdex.panel.ConnectionNames.wifi(context) }
+            }
+            if (!onWifi) wifiName = null
+            linkText.text = when {
+                now.airplane && offline -> context.getString(R.string.widget_net_airplane)
+                offline -> context.getString(R.string.widget_net_offline)
+                onWifi -> listOfNotNull(context.getString(R.string.widget_net_wifi), wifiName).joinToString(" · ")
+                now.link == io.github.mackdex.utils.NetworkStatus.Link.ETHERNET -> context.getString(R.string.widget_net_ethernet)
+                else -> context.getString(R.string.widget_net_mobile) + if (now.type.isNotEmpty()) " · ${now.type}" else ""
+            } + (if (now.vpn) " · " + context.getString(R.string.widget_net_vpn) else "")
+            linkText.setTextColor(if (now.noInternet && !offline) warn else if (offline) bad else Color.WHITE)
+            if (now.noInternet && !offline) linkText.text = context.getString(R.string.widget_net_no_internet)
+
+            bars.crossed = !now.inService; bars.bars = now.bars; bars.invalidateSelf()
+            simText.text = when {
+                now.airplane -> context.getString(R.string.widget_net_radios_off)
+                !now.simReady && now.carrier.isEmpty() -> context.getString(R.string.widget_net_sim_none)
+                !now.simReady -> context.getString(R.string.widget_net_sim_locked)
+                !now.inService -> context.getString(R.string.widget_net_sim_no_service, now.carrier.ifEmpty { "SIM" })
+                now.roaming -> context.getString(R.string.widget_net_roaming, now.carrier)
+                else -> listOf(now.carrier, now.type).filter { it.isNotEmpty() }.joinToString(" · ")
+            }
+        }
+        refresh()
+        // Samples run only while the card is attached, and a hidden card checks back slowly.
+        addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { status.start() }
+            override fun onViewDetachedFromWindow(v: View) { status.stop() }
+        })
+        if (isAttachedToWindow) status.start()
+        refreshWhileShown(this, 1_000) { refresh() }
     }
 
     // Lifecycle -----------------------------------------------------------------------------------------

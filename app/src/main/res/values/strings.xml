@@ -764,4 +764,26 @@
     <string name="launch_failed">Could not open that.</string>
     <string name="adb_keep_tcp">Keep window control when Wi-Fi is off</string>
     <string name="adb_keep_tcp_summary">MackDex controls windows through Android\'s debug link. On: the link stays up without Wi-Fi, by opening the debug port (5555) on the network until the next restart; a device that is not already trusted still needs you to tap Allow on this tablet. Off: the port is not opened, and window control stops whenever Wi-Fi or Wireless debugging drops. Takes effect after a restart.</string>
+    <string name="net_offline">Offline</string>
+    <string name="net_no_sim">No SIM</string>
+    <string name="net_no_service">No service</string>
+    <string name="net_signal_description">%1$s signal, %2$d of 4 bars</string>
+    <string name="net_unpin">Unpin network speed and SIM</string>
+    <string name="net_pin">Pin network speed and SIM</string>
+    <string name="net_menu_entry">Network speed and SIM</string>
+    <string name="net_pin_setting">Network speed and SIM in the bar</string>
+    <string name="net_pin_setting_summary">Shows live download and upload speed and the SIM signal next to the clock. You can also press and hold it in the bar to unpin it, and pin it again from the bar\'s menu.</string>
+    <string name="widget_network">Network and SIM</string>
+    <string name="widget_net_wifi">Wi-Fi</string>
+    <string name="widget_net_mobile">Mobile data</string>
+    <string name="widget_net_ethernet">Ethernet</string>
+    <string name="widget_net_offline">No connection</string>
+    <string name="widget_net_airplane">Airplane mode</string>
+    <string name="widget_net_no_internet">Connected, no internet</string>
+    <string name="widget_net_vpn">VPN on</string>
+    <string name="widget_net_radios_off">Radios off</string>
+    <string name="widget_net_sim_none">No SIM card</string>
+    <string name="widget_net_sim_locked">SIM not ready</string>
+    <string name="widget_net_sim_no_service">%1$s · no service</string>
+    <string name="widget_net_roaming">%1$s · roaming</string>
 </resources>

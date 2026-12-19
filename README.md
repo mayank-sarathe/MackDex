@@ -174,7 +174,7 @@ Every layout has its own way to see all your open windows and jump between them,
 - Keyboard shortcuts for each desktop: Win + D, E, L, S, I, A, N and Tab and arrows on Windows; Cmd + H, M, Q, W, comma, Space and Tab on macOS; Shift + Esc and F5 on ChromeOS.
 
 **Desktop widgets**
-- Analog clock, world clock, calendar, up next, weather, battery, storage and memory, notes, reminders, now playing, focus timer, clipboard and calculator, plus any widget from your apps.
+- Analog clock, world clock, calendar, up next, weather, battery, storage and memory, notes, reminders, now playing, focus timer, clipboard, calculator and network and SIM (live speed, connection and SIM state), plus any widget from your apps.
 - Move them by pressing and holding, resize them, and remove one with right-click (or a long press) and **Remove widget**. **Remove all widgets** is in the desktop menu.
 
 **Tools**

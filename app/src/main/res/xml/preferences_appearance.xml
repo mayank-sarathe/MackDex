@@ -19,6 +19,12 @@
         android:summary="@string/mac_window_buttons_summary"
         android:title="@string/mac_window_buttons_title" />
 
+    <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="show_network_widget"
+        android:summary="@string/net_pin_setting_summary"
+        android:title="@string/net_pin_setting" />
+
     <ListPreference
         android:defaultValue="4G"
         android:entries="@array/sim_lte_labels"

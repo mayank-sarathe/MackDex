@@ -4,6 +4,9 @@
 
 A line-by-line audit of the whole codebase; the full list of what was found, fixed and left open is in `docs/AUDIT.md`.
 
+- **Gemini button removed** from the macOS menu bar and from the Windows 11 and Windows 10 taskbars (ChromeOS already had the support heart in that place). The assistant is still on Ctrl+Alt+G and Win+C.
+- **Network and SIM widget.** A new desktop widget (long-press the desktop, Add widget, Network and SIM) shows live download and upload speed with a one-minute graph, how the device is connected (Wi-Fi with its name, mobile data with 5G/4G, Ethernet, VPN, no connection, connected but no internet, airplane mode) and the SIM (carrier, signal bars, no SIM, SIM not ready, no service, roaming). It follows the state of the device and dims while nothing moves.
+- **The speed and SIM readout beside the clock can be pinned and unpinned**, in all four layouts. Press and hold it (or right-click) and choose Unpin; pin it again from the menu on the launcher button (Windows and ChromeOS), from the logo menu (macOS), or in Settings, Appearance. It also says "Offline" with no connection and hides itself in airplane mode. Both the readout and the widget read from one shared status class, so they always agree.
 - Fixed a crash right after MackDex is restarted by the system (a configuration change arriving before the dock service was connected), which delayed the desktop coming back.
 - Fixed a crash on media notifications whose buttons use a picture instead of an icon resource.
 - Fixed windows left behind every time the shell rebuilt itself, and a stopped dock service being kept in memory by the helper, the notification listener, the clipboard and Spotlight.

@@ -135,6 +135,7 @@ import io.github.mackdex.models.WINDOWING_MODE_FULLSCREEN
 import io.github.mackdex.preferences.NAV_LONG_ACTIONS
 import io.github.mackdex.receivers.BatteryStatsReceiver
 import io.github.mackdex.receivers.SoundEventsReceiver
+import io.github.mackdex.utils.NetworkStatus
 import io.github.mackdex.utils.AppUtils
 import io.github.mackdex.utils.ColorUtils
 import io.github.mackdex.utils.ColorUtils.getMainColors
@@ -766,7 +767,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // the launcher button cover them. The pin button has no job in a reserved strip.
         listOf(backBtn, homeBtn, pinBtn).forEach { it.isVisible = false }
         // The support heart: before the start button on Windows 11, after it on Windows 10, and in
-        // ChromeOS it takes the place of the assistant button. Gemini stays on the Windows layouts.
+        // ChromeOS it takes the place of the assistant button.
         val navPanel = bar.findViewById<LinearLayout>(R.id.nav_panel)
         val heart = bar.findViewById<ImageView>(R.id.dock_heart_btn)
         navPanel.removeView(heart)
@@ -777,22 +778,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         Utils.dpToPx(context, 6).let { heart.setPadding(it, it, it, it) }
         heart.contentDescription = getString(R.string.support_mackdex)
         heart.setOnClickListener { openAccount(4) }
-        assistBtn.isVisible = true
+        // The slot that held the assistant button: the support heart on ChromeOS, empty elsewhere.
+        // (The assistant itself is still on Ctrl+Alt+G and Win+C.)
+        assistBtn.isVisible = layout == ShellLayout.SHELF
         if (layout == ShellLayout.SHELF) {
             assistBtn.setImageResource(R.drawable.ic_support_heart)
             assistBtn.contentDescription = getString(R.string.support_mackdex)
-        } else {
-            assistBtn.setImageResource(R.drawable.ic_gemini)
-            assistBtn.contentDescription = getString(R.string.ask_gemini)
-        }
-        assistBtn.clearColorFilter()
-        val geminiPad = Utils.dpToPx(context, 9)
-        if (layout == ShellLayout.SHELF) {
+            assistBtn.clearColorFilter()
             assistBtn.setBackgroundResource(R.drawable.support_circle_bg)
             Utils.dpToPx(context, 8).let { assistBtn.setPadding(it, it, it, it) }
-        } else {
-            assistBtn.setBackgroundResource(if (layout == ShellLayout.CLASSIC) R.drawable.win10_hover_bg else R.drawable.win_hover_bg)
-            assistBtn.setPadding(geminiPad, geminiPad, geminiPad, geminiPad)
         }
         recentBtn.isVisible = windows
         if (sharedPreferences.getString("menu_icon_uri", "default") == "default") {
@@ -3001,6 +2995,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             updateDockTrigger()
         else if (preference.startsWith("enable_corner_"))
             updateCorners()
+        else if (preference == NetworkStatus.PREF_PINNED || preference == "sim_lte_label")
+            networkRefresh?.invoke()
         else if (preference.startsWith("enable_nav_")) {
             updateNavigationBar()
         } else if (preference.startsWith("enable_qs_")) {
@@ -3247,127 +3243,106 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         } else if (gestureNavigation) {
             listOf(backBtn, homeBtn, recentBtn).forEach { it.visibility = View.GONE }
         }
+        // The Windows taskbars have no assistant button; ChromeOS keeps the heart in that slot.
+        if (shellLayout.isWindows) assistBtn.visibility = View.GONE
     }
 
-    /** Live download/upload speed and mobile signal for the menu bar, refreshed every second. */
+    /** Set while a bar shows the network readout; runs it again at once, for when the pin changes. */
+    private var networkRefresh: (() -> Unit)? = null
+
+    private fun networkPinned() = sharedPreferences.getBoolean(NetworkStatus.PREF_PINNED, true)
+
+    /**
+     * Live download/upload speed and mobile signal for the bar, refreshed every second. It follows
+     * the connection: it shows "Offline" with no link, the speed with a link, a crossed signal icon
+     * with no SIM or no service, and nothing at all in airplane mode or once it has been unpinned.
+     * Press and hold (or right-click) it to unpin; pin it again from the bar's menu or Appearance.
+     */
     private fun startNetworkIndicators(bar: View, windowsTray: Boolean = false) {
         val speed = bar.findViewById<TextView>(R.id.net_speed)
         val signal = bar.findViewById<ImageView>(R.id.sim_signal)
         val type = bar.findViewById<TextView>(R.id.sim_type)
         val drawable = io.github.mackdex.utils.SignalDrawable(0)
         signal.setImageDrawable(drawable)
-        val telephony = getSystemService(TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
-        var lastRx = android.net.TrafficStats.getTotalRxBytes()
-        var lastTx = android.net.TrafficStats.getTotalTxBytes()
-        var lastAt = SystemClock.elapsedRealtime()
-
-        fun format(bytesPerSecond: Double): String = when {
-            bytesPerSecond >= 1_000_000 -> String.format(java.util.Locale.US, "%.1f MB/s", bytesPerSecond / 1_000_000)
-            bytesPerSecond >= 1_000 -> String.format(java.util.Locale.US, "%.0f KB/s", bytesPerSecond / 1_000)
-            else -> String.format(java.util.Locale.US, "%.0f B/s", bytesPerSecond)
+        val status = NetworkStatus(this) { sharedPreferences.getString("sim_lte_label", "4G") ?: "4G" }
+        status.start()
+        val pieces = listOf<View>(speed, signal, type)
+        pieces.forEach { piece ->
+            piece.setOnLongClickListener { showNetworkMenu(speed); true }
+            piece.setOnContextClickListener { showNetworkMenu(speed); true }
         }
 
-        // The "5G" of a 4G tower with a 5G carrier (non-standalone) is only in the display info.
-        var overrideType = android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NONE
-        val displayCallback = object : android.telephony.TelephonyCallback(),
-            android.telephony.TelephonyCallback.DisplayInfoListener {
-            override fun onDisplayInfoChanged(info: android.telephony.TelephonyDisplayInfo) {
-                overrideType = info.overrideNetworkType
+        lateinit var tick: Runnable
+        tick = Runnable {
+            if (!bar.isAttachedToWindow || serviceStopped) return@Runnable
+            // Nobody can see the tray while the screen is off or the bar is hidden (lock
+            // screen): look again in a while instead of polling the radios every second.
+            if (!bar.isShown || bar.display?.state != Display.STATE_ON) {
+                bar.postDelayed(tick, 5000)
+                return@Runnable
             }
+            updateTray(bar, extrasOnly = windowsTray)
+            if (!networkPinned()) {
+                pieces.forEach { it.isVisible = false }
+                bar.postDelayed(tick, 3000)
+                return@Runnable
+            }
+            val now = status.sample()
+            if (now.airplane) {
+                // The aeroplane (from updateTray) stands in for the readout.
+                pieces.forEach { it.isVisible = false }
+                bar.postDelayed(tick, 2000)
+                return@Runnable
+            }
+            speed.isVisible = true
+            if (now.link == NetworkStatus.Link.OFFLINE) {
+                speed.text = getString(R.string.net_offline)
+                speed.alpha = 0.6f
+            } else {
+                speed.text = "↓ ${NetworkStatus.format(now.downBytesPerSecond)}\n↑ ${NetworkStatus.format(now.upBytesPerSecond)}"
+                // Dim while nothing moves, so activity stands out at a glance.
+                speed.alpha = if (now.idle) 0.65f else 1f
+            }
+
+            // No SIM (or one that is locked): a greyed-out, crossed icon and no label.
+            // A SIM without service (out of range): the same icon, no label.
+            signal.isVisible = true
+            drawable.crossed = !now.inService
+            drawable.bars = now.bars
+            type.text = now.type
+            type.isVisible = now.type.isNotEmpty()
+            signal.contentDescription = when {
+                !now.simReady -> getString(R.string.net_no_sim)
+                !now.inService -> getString(R.string.net_no_service)
+                else -> getString(R.string.net_signal_description, now.type, now.bars)
+            }
+            drawable.invalidateSelf()
+            bar.postDelayed(tick, 1000)
         }
-        try {
-            telephony?.registerTelephonyCallback(mainExecutor, displayCallback)
-        } catch (_: SecurityException) {
-        }
+        networkRefresh = { bar.removeCallbacks(tick); bar.post(tick) }
         bar.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {}
             override fun onViewDetachedFromWindow(v: View) {
-                try { telephony?.unregisterTelephonyCallback(displayCallback) } catch (_: Exception) {}
+                status.stop()
+                bar.removeCallbacks(tick)
+                if (networkRefresh != null && bar.isAttachedToWindow.not()) networkRefresh = null
             }
         })
-
-        /** What the carrier calls the connection: 5G, 4G or LTE, 3G, 2G; empty when there is no data link. */
-        fun networkType(): String = try {
-            val lteLabel = sharedPreferences.getString("sim_lte_label", "4G") ?: "4G"
-            val nsa5g = overrideType == android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA ||
-                    overrideType == android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED
-            // With Wi-Fi calling the data link reports IWLAN: show the radio the SIM is camped on.
-            var radio = telephony?.dataNetworkType ?: android.telephony.TelephonyManager.NETWORK_TYPE_UNKNOWN
-            if (radio == android.telephony.TelephonyManager.NETWORK_TYPE_IWLAN ||
-                radio == android.telephony.TelephonyManager.NETWORK_TYPE_UNKNOWN
-            ) radio = telephony?.voiceNetworkType ?: android.telephony.TelephonyManager.NETWORK_TYPE_UNKNOWN
-            when (radio) {
-                android.telephony.TelephonyManager.NETWORK_TYPE_NR -> "5G"
-                android.telephony.TelephonyManager.NETWORK_TYPE_LTE ->
-                    if (nsa5g) "5G"
-                    else if (overrideType == android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_CA ||
-                        overrideType == android.telephony.TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_LTE_ADVANCED_PRO
-                    ) "$lteLabel+" else lteLabel
-                android.telephony.TelephonyManager.NETWORK_TYPE_UNKNOWN -> ""
-                android.telephony.TelephonyManager.NETWORK_TYPE_GPRS,
-                android.telephony.TelephonyManager.NETWORK_TYPE_EDGE,
-                android.telephony.TelephonyManager.NETWORK_TYPE_CDMA,
-                android.telephony.TelephonyManager.NETWORK_TYPE_1xRTT,
-                android.telephony.TelephonyManager.NETWORK_TYPE_IDEN -> "2G"
-                android.telephony.TelephonyManager.NETWORK_TYPE_HSPAP -> "3G+"
-                android.telephony.TelephonyManager.NETWORK_TYPE_IWLAN -> ""
-                else -> "3G"
-            }
-        } catch (_: SecurityException) { "" }
-
-        val tick = object : Runnable {
-            override fun run() {
-                if (!bar.isAttachedToWindow || serviceStopped) return
-                // Nobody can see the tray while the screen is off or the bar is hidden (lock
-                // screen): look again in a while instead of polling the radios every second.
-                if (!bar.isShown || bar.display?.state != Display.STATE_ON) {
-                    bar.postDelayed(this, 5000)
-                    return
-                }
-                updateTray(bar, extrasOnly = windowsTray)
-                val airplaneNow = Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
-                if (airplaneNow) {
-                    bar.postDelayed(this, 1000)
-                    return
-                }
-                speed.isVisible = true
-                val now = SystemClock.elapsedRealtime()
-                val rx = android.net.TrafficStats.getTotalRxBytes()
-                val tx = android.net.TrafficStats.getTotalTxBytes()
-                val seconds = ((now - lastAt) / 1000.0).coerceAtLeast(0.2)
-                if (rx >= 0 && tx >= 0) speed.text = "↓ ${format((rx - lastRx) / seconds)}\n↑ ${format((tx - lastTx) / seconds)}"
-                lastRx = rx; lastTx = tx; lastAt = now
-
-                // No SIM (or one that is locked): a greyed-out, crossed icon and no label.
-                // A SIM without service (out of range, airplane mode): the same icon, no label.
-                signal.isVisible = true
-                val simReady = telephony?.simState == android.telephony.TelephonyManager.SIM_STATE_READY
-                val inService = try {
-                    simReady && telephony?.serviceState?.state ==
-                            android.telephony.ServiceState.STATE_IN_SERVICE
-                } catch (_: SecurityException) { simReady }
-                drawable.crossed = !inService
-                if (inService) {
-                    val level = try { telephony?.signalStrength?.level ?: 0 } catch (_: SecurityException) { 0 }
-                    drawable.bars = level.coerceIn(0, 4)
-                    val label = networkType()
-                    type.text = label
-                    type.isVisible = label.isNotEmpty()
-                } else {
-                    drawable.bars = 0
-                    type.isVisible = false
-                }
-                signal.contentDescription = when {
-                    !simReady -> "No SIM"
-                    !inService -> "No service"
-                    else -> "${type.text} signal ${drawable.bars} of 4"
-                }
-                drawable.invalidateSelf()
-                bar.postDelayed(this, 1000)
-            }
-        }
         bar.post(tick)
     }
+
+    /** Unpin (or pin) the speed and SIM readout, from a press and hold on it. */
+    private fun showNetworkMenu(anchor: View) {
+        val pinned = networkPinned()
+        val label = getString(if (pinned) R.string.net_unpin else R.string.net_pin)
+        if (barDockLayout) showBarMenu(anchor, listOf(MenuEntry(label) { setNetworkPinned(!pinned) }))
+        else showTaskbarPopup(anchor, 250) { entry(label) { setNetworkPinned(!pinned) } }
+    }
+
+    private fun setNetworkPinned(pinned: Boolean) {
+        sharedPreferences.edit { putBoolean(NetworkStatus.PREF_PINNED, pinned) }
+    }
+
 
     /**
      * The right side of the macOS menu bar follows the system: an icon shows only while its switch
@@ -4331,7 +4306,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
         bar.findViewById<View>(R.id.top_forward_btn).setOnClickListener { goForward() }
-        bar.findViewById<View>(R.id.top_assist_btn).setOnClickListener { launchAssistant() }
         bar.findViewById<View>(R.id.top_spotlight_btn).setOnClickListener { toggleSpotlight() }
         bar.findViewById<View>(R.id.tray_clipboard).setOnClickListener { toggleClipboard() }
         bar.findViewById<View>(R.id.top_recents_btn).setOnClickListener { toggleMissionControl() }
@@ -5322,6 +5296,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         separator(),
         item(R.string.menu_lock) { lockScreen() },
         separator(),
+        MenuEntry((if (networkPinned()) "✓ " else "    ") + getString(R.string.net_menu_entry)) { setNetworkPinned(!networkPinned()) },
         item(R.string.gm_mackdex_settings) { launchApp(null, packageName) },
         MenuEntry(getString(R.string.shell_layout_title), enabled = false)
     ) + listOf(
@@ -5547,8 +5522,52 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         systemMenu = menu
     }
 
+    /** What a taskbar popup is filled with: rows, rules and headings, drawn in the layout's style. */
+    private inner class TaskbarMenu(val menu: LinearLayout, val rowHeight: Int) {
+        private fun dp(v: Int) = Utils.dpToPx(context, v)
+        fun heading(text: String) = menu.addView(TextView(context).apply {
+            this.text = text; textSize = 11.5f; setTextColor(0x99FFFFFF.toInt()); setPadding(dp(12), dp(8), dp(12), dp(4))
+        })
+        fun rule() = menu.addView(View(context).apply { setBackgroundColor(0x22FFFFFF) },
+            LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(dp(8), dp(4), dp(8), dp(4)) })
+        fun entry(label: String, mark: Boolean = false, action: () -> Unit) {
+            val row = LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(12), 0)
+                setBackgroundResource(R.drawable.menu_item_bg); isClickable = true
+                setOnClickListener { hideSystemMenu(); action() }
+            }
+            row.addView(TextView(context).apply { text = label; textSize = 14f; setTextColor(0xF2FFFFFF.toInt()); isSingleLine = true },
+                LinearLayout.LayoutParams(0, -2, 1f))
+            if (mark) row.addView(TextView(context).apply { text = "✓"; textSize = 14f; setTextColor(0xFF4CC2FF.toInt()) })
+            menu.addView(row, LinearLayout.LayoutParams(-1, dp(rowHeight)))
+        }
+    }
+
     /** The layout switcher and system shortcuts for the Windows and ChromeOS layouts, drawn in their style. */
-    private fun showTaskbarMenu(anchor: View) {
+    private fun showTaskbarMenu(anchor: View) = showTaskbarPopup(anchor, 250) {
+        val layout = shellLayout
+        entry(getString(R.string.menu_about_mackdex)) { openAccount(1) }
+        entry(getString(R.string.menu_account)) { openAccount(0) }
+        if (layout == ShellLayout.SHELF) entry(getString(R.string.menu_overview)) { toggleMissionControl() }
+        rule()
+        heading(getString(R.string.menu_switch_layout))
+        listOf(ShellLayout.BAR_DOCK to R.string.layout_name_bar_dock, ShellLayout.CENTERED to R.string.layout_name_centered,
+            ShellLayout.CLASSIC to R.string.layout_name_classic, ShellLayout.SHELF to R.string.layout_name_shelf
+        ).forEach { (l, name) ->
+            entry(getString(name), l == layout) { sharedPreferences.edit { putString(ShellLayout.PREFERENCE, l.id) } }
+        }
+        rule()
+        entry(getString(R.string.net_menu_entry), networkPinned()) { setNetworkPinned(!networkPinned()) }
+        entry(getString(R.string.gm_system_settings)) { launchApp(null, null, Intent(Settings.ACTION_SETTINGS)) }
+        entry(getString(R.string.gm_mackdex_settings)) { launchApp(null, packageName) }
+        entry(getString(R.string.menu_tablet_mode)) { switchToTabletMode() }
+        entry(getString(R.string.menu_screenshot)) { dockHandler.postDelayed({ takeScreenshot() }, 350) }
+        rule()
+        entry(getString(R.string.menu_lock)) { lockScreen() }
+        entry(getString(R.string.menu_power)) { showPowerMenu() }
+    }
+
+    private fun showTaskbarPopup(anchor: View, widthDp: Int, content: TaskbarMenu.() -> Unit) {
         val reopening = menuAnchor === anchor && SystemClock.uptimeMillis() - systemMenuHiddenAt < QS_REOPEN_GUARD_MS
         hideSystemMenu()
         if (reopening) return
@@ -5566,46 +5585,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
             setPadding(dp(6), dp(6), dp(6), dp(6)); elevation = dp(10).toFloat()
         }
-        val rowHeight = if (chrome) 44 else if (win10) 38 else 40
-        fun heading(text: String) = menu.addView(TextView(context).apply {
-            this.text = text; textSize = 11.5f; setTextColor(0x99FFFFFF.toInt()); setPadding(dp(12), dp(8), dp(12), dp(4))
-        })
-        fun rule() = menu.addView(View(context).apply { setBackgroundColor(0x22FFFFFF) },
-            LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(dp(8), dp(4), dp(8), dp(4)) })
-        fun entry(label: String, mark: Boolean = false, action: () -> Unit) {
-            val row = LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(12), 0)
-                setBackgroundResource(R.drawable.menu_item_bg); isClickable = true
-                setOnClickListener { hideSystemMenu(); action() }
-            }
-            row.addView(TextView(context).apply { text = label; textSize = 14f; setTextColor(0xF2FFFFFF.toInt()); isSingleLine = true },
-                LinearLayout.LayoutParams(0, -2, 1f))
-            if (mark) row.addView(TextView(context).apply { text = "✓"; textSize = 14f; setTextColor(0xFF4CC2FF.toInt()) })
-            menu.addView(row, LinearLayout.LayoutParams(-1, dp(rowHeight)))
-        }
-        entry(getString(R.string.menu_about_mackdex)) { openAccount(1) }
-        entry(getString(R.string.menu_account)) { openAccount(0) }
-        if (chrome) entry(getString(R.string.menu_overview)) { toggleMissionControl() }
-        rule()
-        heading(getString(R.string.menu_switch_layout))
-        listOf(ShellLayout.BAR_DOCK to R.string.layout_name_bar_dock, ShellLayout.CENTERED to R.string.layout_name_centered,
-            ShellLayout.CLASSIC to R.string.layout_name_classic, ShellLayout.SHELF to R.string.layout_name_shelf
-        ).forEach { (l, name) ->
-            entry(getString(name), l == layout) { sharedPreferences.edit { putString(ShellLayout.PREFERENCE, l.id) } }
-        }
-        rule()
-        entry(getString(R.string.gm_system_settings)) { launchApp(null, null, Intent(Settings.ACTION_SETTINGS)) }
-        entry(getString(R.string.gm_mackdex_settings)) { launchApp(null, packageName) }
-        entry(getString(R.string.menu_tablet_mode)) { switchToTabletMode() }
-        entry(getString(R.string.menu_screenshot)) { dockHandler.postDelayed({ takeScreenshot() }, 350) }
-        rule()
-        entry(getString(R.string.menu_lock)) { lockScreen() }
-        entry(getString(R.string.menu_power)) { showPowerMenu() }
-        val lp = Utils.makeWindowParams(dp(250), -2, context, preferSecondaryDisplay)
+        TaskbarMenu(menu, if (chrome) 44 else if (win10) 38 else 40).content()
+        val lp = Utils.makeWindowParams(dp(widthDp), -2, context, preferSecondaryDisplay)
         lp.gravity = Gravity.BOTTOM or Gravity.START
         lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
         val at = IntArray(2); anchor.getLocationOnScreen(at)
-        lp.x = at[0]; lp.y = dockHeight + dp(8)
+        // Kept on screen: the readout it opens from sits at the right-hand end of the bar.
+        lp.x = at[0].coerceAtMost(screenBounds().width() - dp(widthDp) - dp(8)).coerceAtLeast(0); lp.y = dockHeight + dp(8)
         menu.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) hideSystemMenu(); false }
         windowManager.addView(menu, lp)
         systemMenu = menu
