@@ -17,26 +17,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** The Windows 11 "hidden icons" flyout: one small button per system switch, lit while it is on. */
-class TrayOverflow(private val context: Context, private val windowManager: WindowManager) {
+class TrayOverflow(private val context: Context, private val windowManager: WindowManager, private val layout: () -> ShellLayout) {
     private var view: GridLayout? = null
     val isShowing get() = view != null
 
     @SuppressLint("ClickableViewAccessibility")
     fun show(taskbarHeight: Int) {
         if (view != null) return
+        val style = WinStyle(layout())
         val dp = { v: Int -> Utils.dpToPx(context, v) }
         val grid = GridLayout(context).apply {
             columnCount = 4
             setPadding(dp(8), dp(8), dp(8), dp(8))
             background = GradientDrawable().apply {
-                setColor(0xF2202020.toInt()); cornerRadius = dp(8).toFloat(); setStroke(dp(1).coerceAtLeast(1), 0xFF3A3A3A.toInt())
+                setColor(0xF2202020.toInt()); cornerRadius = if (layout() == ShellLayout.CLASSIC) 0f else dp(8).toFloat(); setStroke(dp(1).coerceAtLeast(1), 0xFF3A3A3A.toInt())
             }
         }
         fun paint(button: ImageView, toggle: SystemToggle) {
             val on = SystemToggles.isOn(context, toggle)
-            button.setColorFilter(if (on) Color.BLACK else Color.WHITE)
+            button.setColorFilter(if (on) style.onTile else Color.WHITE)
             button.background = GradientDrawable().apply {
-                setColor(if (on) 0xFF4CC2FF.toInt() else 0xFF3B3B3B.toInt()); cornerRadius = dp(6).toFloat()
+                setColor(if (on) style.accent else 0xFF3B3B3B.toInt()); cornerRadius = if (layout() == ShellLayout.CLASSIC) 0f else dp(6).toFloat()
             }
         }
         SystemToggle.values().forEach { toggle ->

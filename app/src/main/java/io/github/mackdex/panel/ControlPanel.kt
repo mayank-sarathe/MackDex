@@ -66,6 +66,7 @@ class ControlPanel(
     private var cards: List<Card> = emptyList()
     private var hiddenAt = 0L
     private var win11 = false
+    private var style = io.github.mackdex.desktop.WinStyle(io.github.mackdex.desktop.ShellLayout.CENTERED)
 
     val isShowing: Boolean get() = panel != null
 
@@ -83,9 +84,11 @@ class ControlPanel(
     @SuppressLint("ClickableViewAccessibility", "InflateParams")
     fun show(edgeOffset: Int, fromBottom: Boolean = false) {
         if (isShowing) return
-        win11 = io.github.mackdex.desktop.ShellLayout.from(
+        val layout = io.github.mackdex.desktop.ShellLayout.from(
             androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
-        ) == io.github.mackdex.desktop.ShellLayout.CENTERED
+        )
+        win11 = layout.isWindows
+        style = io.github.mackdex.desktop.WinStyle(layout)
         val view = LayoutInflater.from(ContextThemeWrapper(context, R.style.AppTheme_Dock))
             .inflate(R.layout.control_panel, null)
         if (win11) styleWindows(view)
@@ -218,7 +221,7 @@ class ControlPanel(
 
     private fun paintSoundAndBrightness(view: View) {
         view.findViewById<View>(R.id.panel_auto_brightness).setBackgroundResource(
-            if (win11) (if (autoBrightness()) R.drawable.win_tile_on else R.drawable.win_tile_off)
+            if (win11) (if (autoBrightness()) style.tileOn else style.tileOff)
             else if (autoBrightness()) R.drawable.cc_icon_on else R.drawable.cc_icon_off
         )
         val ringer = context.getSystemService(AudioManager::class.java).ringerMode
@@ -228,7 +231,7 @@ class ControlPanel(
             R.id.panel_ring_silent to AudioManager.RINGER_MODE_SILENT
         ).forEach { (id, mode) ->
             view.findViewById<View>(id).setBackgroundResource(
-                if (ringer == mode) (if (win11) R.drawable.win_tile_on else R.drawable.cc_seg_on) else (if (win11) R.drawable.win_tile_off else R.drawable.cc_seg_off)
+                if (ringer == mode) (if (win11) style.tileOn else R.drawable.cc_seg_on) else (if (win11) style.tileOff else R.drawable.cc_seg_off)
             )
         }
     }
@@ -325,10 +328,10 @@ class ControlPanel(
     private fun paint(card: Card, on: Boolean) {
         if (win11) {
             // Windows 11: the whole tile lights up in the accent colour, with dark text on it.
-            val text = if (on) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-            card.view.setBackgroundResource(if (on) R.drawable.win_tile_on else R.drawable.win_tile_off)
+            val text = if (on) style.onTile else 0xFFFFFFFF.toInt()
+            card.view.setBackgroundResource(if (on) style.tileOn else style.tileOff)
             card.title.setTextColor(text)
-            card.subtitle.setTextColor(if (on) 0xCC000000.toInt() else 0xB3FFFFFF.toInt())
+            card.subtitle.setTextColor(if (on) style.onTileSub else 0xB3FFFFFF.toInt())
             card.icon.setColorFilter(text)
             card.icon.background = null
             card.subtitle.text = context.getString(if (on) R.string.toggle_on else R.string.toggle_off)
@@ -353,8 +356,8 @@ class ControlPanel(
 
     /** Windows 11 look for the panel's frame, slider cards and buttons. */
     private fun styleWindows(view: View) {
-        view.setBackgroundResource(R.drawable.win_panel_bg)
-        val accent = 0xFF4CC2FF.toInt()
+        view.setBackgroundResource(style.panel)
+        val accent = style.accent
         for (id in listOf(R.id.panel_brightness, R.id.panel_volume)) {
             view.findViewById<SeekBar>(id).apply {
                 progressTintList = android.content.res.ColorStateList.valueOf(accent)
@@ -370,11 +373,11 @@ class ControlPanel(
         val frame = view as ViewGroup
         for (i in 0 until frame.childCount) {
             val child = frame.getChildAt(i)
-            if (child is LinearLayout && child.id != R.id.panel_cards) child.setBackgroundResource(R.drawable.win_card_bg)
+            if (child is LinearLayout && child.id != R.id.panel_cards) child.setBackgroundResource(style.card)
         }
-        view.findViewById<View>(R.id.panel_battery).setBackgroundResource(R.drawable.win_card_bg)
+        view.findViewById<View>(R.id.panel_battery).setBackgroundResource(style.card)
         listOf(R.id.panel_screenshot, R.id.panel_settings, R.id.panel_lock, R.id.panel_power).forEach {
-            view.findViewById<View>(it).setBackgroundResource(R.drawable.win_card_bg)
+            view.findViewById<View>(it).setBackgroundResource(style.card)
         }
     }
 

@@ -525,4 +525,9 @@
     <string name="start_no_recent">Apps you use will show up here.</string>
     <string name="win_personalise">Personalise</string>
     <string name="win_display_settings">Display settings</string>
+    <string name="win10_search_hint">Type here to search</string>
+    <string name="win10_life">Life at a glance</string>
+    <string name="win10_files">Documents</string>
+    <string name="win10_settings">Settings</string>
+    <string name="win10_power">Power</string>
 </resources>

@@ -82,15 +82,15 @@ class NotificationCenter(
         if (isShowing) return
         val view = LayoutInflater.from(ContextThemeWrapper(context, R.style.AppTheme_Dock))
             .inflate(R.layout.notification_center, null)
-        if (io.github.mackdex.desktop.ShellLayout.from(PreferenceManager.getDefaultSharedPreferences(context)) ==
-            io.github.mackdex.desktop.ShellLayout.CENTERED
-        ) {
+        val shell = io.github.mackdex.desktop.ShellLayout.from(PreferenceManager.getDefaultSharedPreferences(context))
+        val winStyle = io.github.mackdex.desktop.WinStyle(shell)
+        if (shell.isWindows) {
             // Windows 11: one dark panel holding the tiles, instead of tiles floating on the desktop.
-            view.setBackgroundResource(R.drawable.win_panel_bg)
+            view.setBackgroundResource(winStyle.panel)
             val column = (view as android.view.ViewGroup).getChildAt(0) as android.view.ViewGroup
             val pad = Utils.dpToPx(context, 8)
             column.setPadding(pad, pad, pad, pad)
-            for (i in 0 until column.childCount) column.getChildAt(i).setBackgroundResource(R.drawable.win_card_bg)
+            for (i in 0 until column.childCount) column.getChildAt(i).setBackgroundResource(winStyle.card)
         }
         // A column down the right edge, from the bar it hangs off to near the far edge.
         val gap = Utils.dpToPx(context, 8)

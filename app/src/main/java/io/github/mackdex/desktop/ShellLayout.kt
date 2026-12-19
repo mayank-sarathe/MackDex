@@ -19,6 +19,9 @@ enum class ShellLayout(val id: String) {
     /** One bottom bar with the launcher button on the left and apps in the middle. */
     SHELF("shelf");
 
+    /** Windows 11 and Windows 10: one bottom taskbar with the Windows tray and flyouts. */
+    val isWindows get() = this == CENTERED || this == CLASSIC
+
     val hasTopBar get() = this == BAR_DOCK
 
     /** Whether the launcher button sits right next to the apps instead of at the screen edge. */

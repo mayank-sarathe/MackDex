@@ -47,6 +47,8 @@ class StartMenu(
         /** Closes the menu (the owner also tracks that it is closed). */
         fun dismiss()
         fun power()
+        fun files() {}
+        fun settings() {}
     }
 
     private enum class Page { HOME, ALL }

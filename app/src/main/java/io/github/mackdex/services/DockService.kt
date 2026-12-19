@@ -729,7 +729,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             appsBtn.setImageResource(
                 if (windows) R.drawable.ic_start_tiles else R.drawable.ic_launcher_circle
             )
-            if (layout == ShellLayout.CENTERED) {
+            if (layout.isWindows) {
                 // Windows 11: the MackDex M in place of the four-pane logo.
                 appsBtn.setImageResource(R.drawable.ic_mackdex_logo)
                 appsBtn.clearColorFilter()
@@ -1196,7 +1196,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         params.y = (if (barDockLayout) topBarHeight else dockHeight) + Utils.dpToPx(context, 8)
         card.translationX = Utils.dpToPx(context, 380).toFloat()
         card.elevation = Utils.dpToPx(context, 6).toFloat()
-        if (shellLayout == ShellLayout.CENTERED) card.setBackgroundResource(R.drawable.win_panel_bg)
+        if (shellLayout.isWindows) card.setBackgroundResource(io.github.mackdex.desktop.WinStyle(shellLayout).panel)
         windowManager.addView(card, params)
         card.animate().translationX(0f).setDuration(280).setInterpolator(AccelerateDecelerateInterpolator()).start()
         banner = card
@@ -1729,10 +1729,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private var startMenu: io.github.mackdex.desktop.StartMenu? = null
-    private val trayOverflow by lazy { io.github.mackdex.desktop.TrayOverflow(context, windowManager) }
+    private val trayOverflow by lazy { io.github.mackdex.desktop.TrayOverflow(context, windowManager) { shellLayout } }
 
     /** Windows 11's Start menu, which has its own layout instead of the shared drawer. */
     private fun showStartMenu() {
+        controlPanel?.hide()
+        notificationCenter?.hide()
         val menu = startMenu ?: io.github.mackdex.desktop.StartMenu(
             context, windowManager, this,
             object : io.github.mackdex.desktop.StartMenu.Callbacks {
@@ -1764,9 +1766,47 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         appMenuVisible = true
     }
 
+    private var win10Menu: io.github.mackdex.desktop.Win10StartMenu? = null
+
+    private fun showWin10Menu() {
+        controlPanel?.hide()
+        notificationCenter?.hide()
+        val menu = win10Menu ?: io.github.mackdex.desktop.Win10StartMenu(
+            context, windowManager, this,
+            object : io.github.mackdex.desktop.StartMenu.Callbacks {
+                override fun dismiss() = hideAppMenu()
+                override fun power() { hideAppMenu(); showPowerMenu() }
+                override fun files() { hideAppMenu(); openFiles() }
+                override fun settings() { hideAppMenu(); launchApp(null, packageName) }
+            }
+        ).also { win10Menu = it }
+        val displayId =
+            if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(context).displayId else Display.DEFAULT_DISPLAY
+        val bounds = DeviceUtils.getDisplayBounds(context, displayId)
+        if (AppUtils.isSystemApp(context, packageName)) {
+            menu.setUser(DeviceUtils.getUserName(context), DeviceUtils.getUserIcon(context))
+        } else {
+            val iconUri = sharedPreferences.getString("user_icon_uri", "default")
+            val icon = if (iconUri != "default")
+                Utils.getCircularBitmap(Utils.getBitmapFromUri(context, Uri.parse(iconUri))) else null
+            menu.setUser(null, icon)
+        }
+        CoroutineScope(Dispatchers.Default).launch {
+            val hidden = sharedPreferences.getStringSet("hidden_apps_grid", setOf())!!
+            val apps = fetchInstalledApps().filterNot { hidden.contains(it.packageName) }
+            withContext(Dispatchers.Main) { menu.setApps(apps) }
+        }
+        menu.show(dockHeight, bounds.width(), bounds.height())
+        appMenuVisible = true
+    }
+
     fun showAppMenu() {
         if (shellLayout == ShellLayout.CENTERED) {
             showStartMenu()
+            return
+        }
+        if (shellLayout == ShellLayout.CLASSIC) {
+            showWin10Menu()
             return
         }
         val layoutParams: WindowManager.LayoutParams?
@@ -1898,6 +1938,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     fun hideAppMenu() {
         if (startMenu?.isShowing == true) {
             startMenu?.hide()
+            appMenuVisible = false
+            return
+        }
+        if (win10Menu?.isShowing == true) {
+            win10Menu?.hide()
             appMenuVisible = false
             return
         }
@@ -2068,7 +2113,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val layoutParams = Utils.makeWindowParams(-2, -2, context, preferSecondaryDisplay)
         view.setBackgroundResource(R.drawable.round_rect)
         ColorUtils.applyMainColor(context, sharedPreferences, view)
-        if (shellLayout == ShellLayout.CENTERED) view.setBackgroundResource(R.drawable.win_panel_bg)
+        if (shellLayout.isWindows) view.setBackgroundResource(io.github.mackdex.desktop.WinStyle(shellLayout).panel)
         layoutParams.gravity = Gravity.BOTTOM or Gravity.START
         layoutParams.flags =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
@@ -2788,7 +2833,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun updateQuickSettings() {
-        if (shellLayout == ShellLayout.CENTERED) dock?.let { updateTray(it, extrasOnly = true) }
+        if (shellLayout.isWindows) dock?.let { updateTray(it, extrasOnly = true) }
         if (barDockLayout) {
             // The top bar always shows the full tray; the dock's own tray is hidden.
             listOf(batteryBtn, dateTv, statusArea)
@@ -2798,7 +2843,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             return
         }
         val notifEnabled = sharedPreferences.getBoolean("enable_qs_notif$orientationValue", true)
-        if (shellLayout == ShellLayout.CENTERED) updateNotificationCount() else notificationBtn.isVisible = notifEnabled
+        if (shellLayout.isWindows) updateNotificationCount() else notificationBtn.isVisible = notifEnabled
 
         val bluetoothEnabled =
             sharedPreferences.getBoolean("enable_qs_bluetooth$orientationValue", true)
@@ -3485,6 +3530,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             dateTv.setOnClickListener {
                 if (DeviceUtils.isServiceRunning(this, NotificationService::class.java)) {
                     if (appMenuVisible) hideAppMenu()
+                    controlPanel?.hide()
                     center.toggle(panelOffset(), fromBottom = !barDockLayout)
                 } else
                     NotificationPermissionDialog(this, true)
@@ -3500,6 +3546,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             controlPanel = panel
             statusArea.setOnClickListener {
                 if (appMenuVisible) hideAppMenu()
+                notificationCenter?.hide()
                 panel.toggle(panelOffset(), fromBottom = !barDockLayout)
             }
             statusArea.setOnLongClickListener {
@@ -3573,7 +3620,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             dockLayoutParams.gravity = Gravity.BOTTOM or Gravity.START
         }
         dockWindowManager().addView(dock, dockLayoutParams)
-        if (shellLayout == ShellLayout.CENTERED) {
+        if (shellLayout.isWindows) {
             dock!!.findViewById<View>(R.id.tray_chevron).apply {
                 isVisible = true
                 setOnClickListener {
@@ -4068,7 +4115,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     setOnClickListener { toggleMaximize() }
                     // Windows 11: the snap layouts open on long press or after hovering the button.
                     setOnLongClickListener { showBarMenu(it, windowTileEntries()); true }
-                    if (shellLayout == ShellLayout.CENTERED) {
+                    if (shellLayout.isWindows) {
                         val open = Runnable { showBarMenu(this, windowTileEntries()) }
                         setOnHoverListener { v, event ->
                             when (event.actionMasked) {
@@ -5041,7 +5088,23 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             topBar?.findViewById<View>(R.id.notification_dot)?.isVisible = count > 0
             return
         }
-        if (shellLayout == ShellLayout.CENTERED) {
+        if (shellLayout == ShellLayout.CLASSIC) {
+            // Windows 10: the Action Center icon at the end of the tray, with the count in a blue bubble.
+            notificationBtn.visibility = View.VISIBLE
+            notificationBtn.setTextColor(android.graphics.Color.WHITE)
+            if (count > 0) {
+                notificationBtn.setBackgroundResource(R.drawable.circle)
+                notificationBtn.backgroundTintList = android.content.res.ColorStateList.valueOf(0xFF0078D7.toInt())
+                notificationBtn.text = count.toString()
+            } else {
+                notificationBtn.setBackgroundResource(R.drawable.ic_notifications)
+                notificationBtn.backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+                notificationBtn.text = ""
+            }
+            dock?.findViewById<View>(R.id.notification_dot)?.isVisible = false
+            return
+        }
+        if (shellLayout.isWindows) {
             // Windows 11: no counter in the tray; the notification panel lists what is waiting.
             notificationBtn.visibility = View.GONE
             dock?.findViewById<View>(R.id.notification_dot)?.isVisible = count > 0
