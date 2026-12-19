@@ -537,6 +537,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun dockIcons(): List<ImageView> {
         val bar = dock ?: return emptyList()
         val icons = ArrayList<ImageView>()
+        icons += bar.findViewById<ImageView>(R.id.dock_heart_btn)
         icons += bar.findViewById<ImageView>(R.id.dock_finder_btn)
         icons += appsBtn
         for (index in 0 until tasksGv.childCount)
@@ -628,9 +629,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             return pointerX >= spot[0] && pointerX < spot[0] + view.width
         }
         val finder = bar.findViewById<View>(R.id.dock_finder_btn)
+        val heart = bar.findViewById<View>(R.id.dock_heart_btn)
         var name: CharSequence? = null
         var target: View? = null
-        if (covers(finder)) {
+        if (covers(heart)) {
+            name = getString(R.string.support_mackdex); target = heart
+        } else if (covers(finder)) {
             name = getString(R.string.desktop_title); target = finder
         } else if (covers(appsBtn)) {
             name = getString(R.string.dock_launchpad); target = appsBtn
@@ -691,6 +695,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (!barDockLayout) return
         val bar = dock ?: return
         val finder = bar.findViewById<ImageView>(R.id.dock_finder_btn)
+        // The heart comes first, before Finder, as a white app tile with a red heart.
+        bar.findViewById<ImageView>(R.id.dock_heart_btn).apply {
+            (parent as? LinearLayout)?.let { it.removeView(this); it.addView(this, 0) }
+            isVisible = true
+            setBackgroundResource(R.drawable.support_tile_bg)
+            val pad = Utils.dpToPx(context, 9); setPadding(pad, pad, pad, pad)
+            contentDescription = getString(R.string.support_mackdex)
+            setOnClickListener { openAccount(4) }
+        }
         val target = finderPackage
         finder.isVisible = target != null
         if (target != null) {
@@ -727,14 +740,30 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // None of these desktops has Back and Home buttons in its bar; the title bar and
         // the launcher button cover them. The pin button has no job in a reserved strip.
         listOf(backBtn, homeBtn, pinBtn).forEach { it.isVisible = false }
-        // Gemini sits where Windows keeps Copilot / Cortana and ChromeOS keeps its Assistant.
+        // The support heart: before the start button on Windows 11, after it on Windows 10, and in
+        // ChromeOS it takes the place of the assistant button. Gemini stays on the Windows layouts.
+        val navPanel = bar.findViewById<LinearLayout>(R.id.nav_panel)
+        val heart = bar.findViewById<ImageView>(R.id.dock_heart_btn)
+        navPanel.removeView(heart)
+        navPanel.addView(heart, if (layout == ShellLayout.CLASSIC) navPanel.indexOfChild(appsBtn) + 1 else 0)
+        heart.isVisible = layout != ShellLayout.SHELF
+        heart.background = null
+        heart.setBackgroundResource(if (layout == ShellLayout.CLASSIC) R.drawable.win10_hover_bg else R.drawable.win_hover_bg)
+        heart.setPadding(Utils.dpToPx(context, 9), Utils.dpToPx(context, 9), Utils.dpToPx(context, 9), Utils.dpToPx(context, 9))
+        heart.contentDescription = getString(R.string.support_mackdex)
+        heart.setOnClickListener { openAccount(4) }
         assistBtn.isVisible = true
-        assistBtn.setImageResource(R.drawable.ic_gemini)
+        if (layout == ShellLayout.SHELF) {
+            assistBtn.setImageResource(R.drawable.ic_support_heart)
+            assistBtn.contentDescription = getString(R.string.support_mackdex)
+        } else {
+            assistBtn.setImageResource(R.drawable.ic_gemini)
+            assistBtn.contentDescription = getString(R.string.ask_gemini)
+        }
         assistBtn.clearColorFilter()
         assistBtn.setBackgroundResource(if (layout == ShellLayout.CLASSIC) R.drawable.win10_hover_bg else R.drawable.win_hover_bg)
         val geminiPad = Utils.dpToPx(context, 9)
         assistBtn.setPadding(geminiPad, geminiPad, geminiPad, geminiPad)
-        assistBtn.contentDescription = getString(R.string.ask_gemini)
         recentBtn.isVisible = windows
         if (sharedPreferences.getString("menu_icon_uri", "default") == "default") {
             appsBtn.setImageResource(
@@ -1359,7 +1388,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private val weatherTick = Runnable { updateWeatherButton() }
 
-    /** Opens the account page: 0 Account, 1 About, 2 Contact. */
+    /** Opens the account page: 0 Account, 1 About, 2 Contact, 3 Guide, 4 Support. */
     private fun openAccount(tab: Int) {
         launchApp(null, null, io.github.mackdex.activities.AccountActivity.intent(context, tab))
     }
@@ -3859,7 +3888,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             )
             true
         }
-        assistBtn.setOnClickListener { launchAssistant() }
+        assistBtn.setOnClickListener { if (shellLayout == ShellLayout.SHELF) openAccount(4) else launchAssistant() }
 
         backBtn.setOnClickListener { performGlobalAction(GLOBAL_ACTION_BACK) }
         backBtn.setOnLongClickListener {
@@ -3995,7 +4024,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             // shrink to fit its height.
             val buttonSize = dockHeight - Utils.dpToPx(context, 16)
             val finderBtn = dock!!.findViewById<ImageView>(R.id.dock_finder_btn)
-            for (button in listOf(finderBtn, appsBtn, backBtn, homeBtn, recentBtn, assistBtn)) {
+            for (button in listOf(dock!!.findViewById<ImageView>(R.id.dock_heart_btn), finderBtn, appsBtn, backBtn, homeBtn, recentBtn, assistBtn)) {
                 button.layoutParams = (button.layoutParams as LinearLayout.LayoutParams).apply {
                     width = buttonSize
                     height = buttonSize

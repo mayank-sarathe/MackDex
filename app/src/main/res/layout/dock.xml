@@ -320,6 +320,14 @@
             android:orientation="horizontal">
 
             <ImageView
+                android:id="@+id/dock_heart_btn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_margin="6dp"
+                android:padding="8dp"
+                android:src="@drawable/ic_support_heart" />
+
+            <ImageView
                 android:id="@+id/dock_finder_btn"
                 android:layout_width="40dp"
                 android:layout_height="40dp"

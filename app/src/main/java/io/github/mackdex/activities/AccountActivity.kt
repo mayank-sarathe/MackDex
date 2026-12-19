@@ -73,7 +73,7 @@ class AccountActivity : AppCompatActivity() {
     private fun dp(v: Int) = Utils.dpToPx(this, v)
 
     /** The tab comes as a number from the shell and as text from the Settings entry. */
-    private fun tabOf(i: Intent) = (i.extras?.get(EXTRA_TAB)?.toString()?.toIntOrNull() ?: 0).coerceIn(0, 3)
+    private fun tabOf(i: Intent) = (i.extras?.get(EXTRA_TAB)?.toString()?.toIntOrNull() ?: 0).coerceIn(0, 4)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,7 +87,7 @@ class AccountActivity : AppCompatActivity() {
         // Keep the page a comfortable reading width, centred, however wide the window is.
         val column = object : FrameLayout(this) {
             override fun onMeasure(w: Int, h: Int) {
-                val cap = MeasureSpec.makeMeasureSpec(minOf(MeasureSpec.getSize(w), dp(640)), MeasureSpec.EXACTLY)
+                val cap = MeasureSpec.makeMeasureSpec(minOf(MeasureSpec.getSize(w), dp(if (welcome) 880 else 640)), MeasureSpec.EXACTLY)
                 super.onMeasure(cap, h)
             }
         }.apply { addView(content, FrameLayout.LayoutParams(-1, -2)) }
@@ -110,28 +110,86 @@ class AccountActivity : AppCompatActivity() {
     private lateinit var footerDots: LinearLayout
 
     private fun buildWelcomeFooter(): View {
-        val bar = FrameLayout(this).apply { setBackgroundColor(look.bg); setPadding(dp(20), dp(12), dp(20), dp(84)) }
-        val inner = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        inner.addView(button(getString(R.string.welcome_skip), false) { finish() })
+        val bar = FrameLayout(this).apply { setBackgroundColor(look.bg); setPadding(dp(24), dp(10), dp(24), dp(84)) }
         footerDots = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        inner.addView(footerDots, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(footerDots, FrameLayout.LayoutParams(-2, dp(40), Gravity.CENTER))
         footerNext = button(getString(R.string.welcome_next), true) {
             if (welcomePage == 0) { welcomePage = 1; welcomeSteps() } else finish()
         }
-        inner.addView(footerNext)
-        bar.addView(inner, FrameLayout.LayoutParams(minOf(resources.displayMetrics.widthPixels - dp(40), dp(600)), -2, Gravity.CENTER_HORIZONTAL))
+        bar.addView(footerNext, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL))
         return bar
     }
+
+    /** Two cards side by side, as many rows as needed, so a page fits on one screen. */
+    private fun grid(cards: List<View>): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        cards.chunked(2).forEach { pair ->
+            val line = LinearLayout(this@AccountActivity)
+            pair.forEachIndexed { i, c ->
+                line.addView(c, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i == 0) marginEnd = dp(5); if (i == 1) marginStart = dp(5) })
+            }
+            if (pair.size == 1) line.addView(View(this@AccountActivity), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = dp(5) })
+            addView(line, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        }
+    }
+
+    private fun card(icon: Int, tint: Int, title: String, sub: String?, onClick: (() -> Unit)? = null): View =
+        row(icon, tint, title, sub, onClick != null, onClick).apply {
+            background = shape(look.surface, look.radius, look.stroke)
+            minimumHeight = dp(64)
+        }
 
     private fun welcomeSteps() {
         content.removeAllViews()
         if (welcomePage == 0) {
-            content.addView(text(getString(R.string.welcome_title), 24f, bold = true).apply { setPadding(dp(6), dp(30), 0, 0) })
-            content.addView(text(getString(R.string.welcome_intro), 14f, 0xFFC4C4C8.toInt()).apply { setPadding(dp(6), dp(6), dp(6), 0) })
-            buildAbout()
+            content.addView(text(getString(R.string.welcome_title), 26f, bold = true).apply { setPadding(dp(4), dp(36), 0, 0) })
+            content.addView(text(getString(R.string.welcome_intro), 14f, 0xFFC4C4C8.toInt()).apply { setPadding(dp(4), dp(4), dp(4), 0) })
+            // The creator, with his photo.
+            val me = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(16))
+                background = shape(look.surface, look.radius, look.stroke)
+            }
+            me.addView(ImageView(this).apply {
+                setImageResource(R.drawable.default_profile); scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF111113.toInt()) }
+                clipToOutline = true
+            }, LinearLayout.LayoutParams(dp(84), dp(84)).apply { marginEnd = dp(18) })
+            val who = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            who.addView(text(getString(R.string.about_creator), 12f, 0xFF9A9AA0.toInt(), true))
+            who.addView(text(getString(R.string.about_creator_name), 22f, bold = true))
+            who.addView(text(getString(R.string.about_creator_alias), 12.5f, 0xFF9A9AA0.toInt()))
+            who.addView(text(getString(R.string.about_blurb), 13f, 0xFFC4C4C8.toInt()).apply { setPadding(0, dp(6), 0, 0) })
+            me.addView(who, LinearLayout.LayoutParams(0, -2, 1f))
+            content.addView(me, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+
+            content.addView(text(getString(R.string.about_support), 12f, 0xFF9A9AA0.toInt(), true).apply { setPadding(dp(6), dp(18), 0, 0) })
+            val cards = mutableListOf<View>(
+                card(R.drawable.ic_star_small, 0xFFE0A100.toInt(), getString(R.string.about_star), "github.com/mayank-sarathe/MackDex") { open("https://github.com/mayank-sarathe/MackDex") }
+            )
+            if (DISCORD_URL.isNotEmpty()) cards += card(R.drawable.ic_discord, 0xFF5865F2.toInt(), getString(R.string.about_discord), getString(R.string.about_discord_sub)) { open(DISCORD_URL) }
+            cards += card(R.drawable.ic_github, 0xFF24292F.toInt(), "GitHub", "@mayank-sarathe") { open("https://github.com/mayank-sarathe") }
+            cards += card(R.drawable.ic_instagram, 0xFFD62976.toInt(), "Instagram", "@dynamic_mack") { open("https://www.instagram.com/dynamic_mack") }
+            cards += card(R.drawable.ic_linkedin, 0xFF0A66C2.toInt(), "LinkedIn", "Mayank Sarathe") { open("https://www.linkedin.com/in/mayank-sarathe") }
+            cards += if (DONATE_URL.isNotEmpty()) card(R.drawable.ic_heart_small, 0xFFE5484D.toInt(), getString(R.string.about_donate), getString(R.string.support_donate_sub)) { open(DONATE_URL) }
+            else card(R.drawable.ic_heart_small, 0xFFE5484D.toInt(), getString(R.string.support_share), getString(R.string.support_share_sub)) { share() }
+            content.addView(grid(cards))
         } else {
-            content.addView(text(getString(R.string.welcome_guide_title), 24f, bold = true).apply { setPadding(dp(6), dp(30), 0, 0) })
-            buildGuide()
+            content.addView(text(getString(R.string.welcome_guide_title), 26f, bold = true).apply { setPadding(dp(4), dp(36), 0, 0) })
+            content.addView(text(getString(R.string.welcome_guide_intro), 14f, 0xFFC4C4C8.toInt()).apply { setPadding(dp(4), dp(4), dp(4), 0) })
+            val g = 0xFF3A3A3E.toInt()
+            content.addView(grid(listOf(
+                card(R.drawable.ic_desktop, g, getString(R.string.guide_rightclick), getString(R.string.guide_rightclick_sub)),
+                card(R.drawable.ic_apps_menu, g, getString(R.string.guide_menu), getString(R.string.guide_menu_sub)),
+                card(R.drawable.ic_layouts, g, getString(R.string.guide_layout), getString(R.string.guide_layout_sub)),
+                card(R.drawable.ic_widgets, g, getString(R.string.guide_widgets), getString(R.string.guide_widgets_sub)),
+                card(R.drawable.ic_search, g, "Ctrl / Cmd + Space", getString(R.string.guide_k_search)),
+                card(R.drawable.ic_task_view, g, "Win + Tab  or  F3", getString(R.string.guide_k_taskview)),
+                card(R.drawable.ic_recents, g, "Alt + Tab", getString(R.string.guide_k_switch)),
+                card(R.drawable.ic_control_centre, g, "Win + A  ·  Win + N", getString(R.string.guide_k_quick)),
+                card(R.drawable.ic_maximized, g, getString(R.string.guide_hold), getString(R.string.guide_k_snap)),
+                card(R.drawable.ic_support_heart, 0xFF3A3A3E.toInt(), getString(R.string.support_mackdex), getString(R.string.guide_heart_sub))
+            )))
+            content.addView(text(getString(R.string.guide_more), 12f, 0xFF77777C.toInt()).apply { setPadding(dp(6), dp(16), dp(6), 0) })
         }
         footerNext.text = getString(if (welcomePage == 0) R.string.welcome_next else R.string.welcome_done)
         footerDots.removeAllViews()
@@ -142,31 +200,42 @@ class AccountActivity : AppCompatActivity() {
         }
     }
 
-    // The page is dressed for the layout in use; rebuild it when the layout is switched while it is open.
-    private val layoutListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == ShellLayout.PREFERENCE && !isFinishing) recreate()
+    // ---------------------------------------------------------------- Support
+
+    private fun share() {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, getString(R.string.support_share_text))
+        try { startActivity(Intent.createChooser(send, getString(R.string.support_share)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 
-    override fun onStart() {
-        super.onStart()
-        prefs.registerOnSharedPreferenceChangeListener(layoutListener)
-        if (ShellLayout.from(prefs) != layoutKind) recreate()
-    }
+    private fun buildSupport() {
+        val hero = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        hero.addView(ImageView(this).apply { setImageResource(R.drawable.ic_support_heart) }, LinearLayout.LayoutParams(dp(64), dp(64)))
+        hero.addView(text(getString(R.string.support_title), 24f, bold = true).apply { setPadding(0, dp(10), 0, 0) })
+        hero.addView(text(getString(R.string.support_lead), 14f, 0xFFC4C4C8.toInt()).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(8), dp(8), 0) })
+        centerKids(hero)
+        content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
-    override fun onStop() {
-        super.onStop()
-        prefs.unregisterOnSharedPreferenceChangeListener(layoutListener)
-    }
+        val free = mutableListOf<View>(
+            row(R.drawable.ic_star_small, 0xFFE0A100.toInt(), getString(R.string.about_star), getString(R.string.support_star_sub), true) { open("https://github.com/mayank-sarathe/MackDex") }
+        )
+        if (DISCORD_URL.isNotEmpty()) free += row(R.drawable.ic_discord, 0xFF5865F2.toInt(), getString(R.string.about_discord), getString(R.string.about_discord_sub), true) { open(DISCORD_URL) }
+        free += row(R.drawable.ic_heart_small, 0xFFE5484D.toInt(), getString(R.string.support_share), getString(R.string.support_share_sub), true) { share() }
+        free += row(R.drawable.ic_info, 0xFF3A3A3E.toInt(), getString(R.string.support_feedback), getString(R.string.support_feedback_sub), true) { showTab(2) }
+        addGroup(group(*free.toTypedArray()), getString(R.string.support_free))
 
-    override fun onResume() {
-        super.onResume()
-        if (ShellLayout.from(prefs) != layoutKind) recreate()
-    }
+        addGroup(group(
+            row(R.drawable.ic_instagram, 0xFFD62976.toInt(), "Instagram", "@dynamic_mack", true) { open("https://www.instagram.com/dynamic_mack") },
+            row(R.drawable.ic_linkedin, 0xFF0A66C2.toInt(), "LinkedIn", "Mayank Sarathe", true) { open("https://www.linkedin.com/in/mayank-sarathe") }
+        ), getString(R.string.support_follow))
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        showTab(tabOf(intent))
+        val money = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(16)) }
+        money.addView(text(getString(R.string.support_money), 13.5f, 0xFFC4C4C8.toInt()))
+        if (DONATE_URL.isNotEmpty()) money.addView(button(getString(R.string.about_donate), true) { open(DONATE_URL) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(12) })
+        else money.addView(text(getString(R.string.support_soon), 12.5f, 0xFF9A9AA0.toInt()).apply { setPadding(0, dp(10), 0, 0) })
+        addGroup(group(money), getString(R.string.support_donate_title))
+        content.addView(text(getString(R.string.support_thanks), 12f, 0xFF77777C.toInt()).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(20), dp(8), 0) },
+            LinearLayout.LayoutParams(-1, -2))
     }
 
     // ---------------------------------------------------------------- building blocks
@@ -269,11 +338,12 @@ class AccountActivity : AppCompatActivity() {
     private fun showTab(index: Int) {
         tab = index
         tabs.removeAllViews()
-        val labels = listOf(R.string.acct_tab_account, R.string.acct_tab_about, R.string.acct_tab_contact, R.string.acct_tab_guide)
+        // Shown in this order; the number is the tab's id (4, Support, sits after About).
+        val labels = listOf(0 to R.string.acct_tab_account, 1 to R.string.acct_tab_about, 4 to R.string.acct_tab_support, 2 to R.string.acct_tab_contact, 3 to R.string.acct_tab_guide)
         val host: LinearLayout = if (look.tabs == Tabs.SEGMENT) LinearLayout(this).apply {
             background = shape(0xFF3A3A3C.toInt(), 9); setPadding(dp(2), dp(2), dp(2), dp(2))
         }.also { tabs.addView(it) } else tabs
-        labels.forEachIndexed { i, label ->
+        labels.forEach { (i, label) ->
             val on = i == index
             val item = TextView(this).apply {
                 setText(label); gravity = Gravity.CENTER
@@ -303,7 +373,7 @@ class AccountActivity : AppCompatActivity() {
         }
         content.removeAllViews()
         when (index) {
-            0 -> buildAccount(); 1 -> buildAbout(); 2 -> buildContact(); else -> buildGuide()
+            0 -> buildAccount(); 1 -> buildAbout(); 2 -> buildContact(); 4 -> buildSupport(); else -> buildGuide()
         }
     }
 
