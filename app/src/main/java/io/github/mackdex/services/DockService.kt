@@ -700,7 +700,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             (parent as? LinearLayout)?.let { it.removeView(this); it.addView(this, 0) }
             isVisible = true
             setBackgroundResource(R.drawable.support_tile_bg)
-            val pad = Utils.dpToPx(context, 9); setPadding(pad, pad, pad, pad)
+            val pad = Utils.dpToPx(context, 6); setPadding(pad, pad, pad, pad)
             contentDescription = getString(R.string.support_mackdex)
             setOnClickListener { openAccount(4) }
         }
@@ -747,9 +747,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         navPanel.removeView(heart)
         navPanel.addView(heart, if (layout == ShellLayout.CLASSIC) navPanel.indexOfChild(appsBtn) + 1 else 0)
         heart.isVisible = layout != ShellLayout.SHELF
-        heart.background = null
-        heart.setBackgroundResource(if (layout == ShellLayout.CLASSIC) R.drawable.win10_hover_bg else R.drawable.win_hover_bg)
-        heart.setPadding(Utils.dpToPx(context, 9), Utils.dpToPx(context, 9), Utils.dpToPx(context, 9), Utils.dpToPx(context, 9))
+        // A white app tile with a red heart, like the icons next to it, so it stands out in every layout.
+        heart.setBackgroundResource(R.drawable.support_tile_bg)
+        Utils.dpToPx(context, 6).let { heart.setPadding(it, it, it, it) }
         heart.contentDescription = getString(R.string.support_mackdex)
         heart.setOnClickListener { openAccount(4) }
         assistBtn.isVisible = true
@@ -761,9 +761,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             assistBtn.contentDescription = getString(R.string.ask_gemini)
         }
         assistBtn.clearColorFilter()
-        assistBtn.setBackgroundResource(if (layout == ShellLayout.CLASSIC) R.drawable.win10_hover_bg else R.drawable.win_hover_bg)
         val geminiPad = Utils.dpToPx(context, 9)
-        assistBtn.setPadding(geminiPad, geminiPad, geminiPad, geminiPad)
+        if (layout == ShellLayout.SHELF) {
+            assistBtn.setBackgroundResource(R.drawable.support_tile_bg)
+            Utils.dpToPx(context, 6).let { assistBtn.setPadding(it, it, it, it) }
+        } else {
+            assistBtn.setBackgroundResource(if (layout == ShellLayout.CLASSIC) R.drawable.win10_hover_bg else R.drawable.win_hover_bg)
+            assistBtn.setPadding(geminiPad, geminiPad, geminiPad, geminiPad)
+        }
         recentBtn.isVisible = windows
         if (sharedPreferences.getString("menu_icon_uri", "default") == "default") {
             appsBtn.setImageResource(
@@ -1624,6 +1629,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
         }
         if (!down) return false
+        // Ctrl+Alt+T opens the terminal.
+        if (key == KeyEvent.KEYCODE_T && event.isCtrlPressed && event.isAltPressed) {
+            launchApp(null, null, Intent(context, io.github.mackdex.activities.TerminalActivity::class.java))
+            return true
+        }
         // Cmd+Tab and Alt+Tab were handled above by MackDex's own App Switcher.
         // Ctrl+Up and F3: Mission Control.
         if ((key == KeyEvent.KEYCODE_DPAD_UP && event.isCtrlPressed && !event.isMetaPressed) ||

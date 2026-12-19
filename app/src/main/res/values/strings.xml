@@ -640,6 +640,9 @@
     <string name="choose_layout_title">Choose your desktop</string>
     <string name="choose_layout_message">Pick the style you like. You can change it later in MackDex settings under Appearance.</string>
     <string name="support_mackdex">Support MackDex</string>
+    <string name="terminal">Terminal</string>
+    <string name="terminal_hint">Type a command and press Enter</string>
+    <string name="terminal_banner">MackDex Terminal (%1$s). Android\'s own Linux shell, with MackDex\'s permissions. Type a command; clear and exit work.</string>
     <string name="ask_gemini">Ask Gemini</string>
     <string name="clipboard_title">Clipboard</string>
     <string name="clipboard_clear">Clear all</string>

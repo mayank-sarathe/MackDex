@@ -82,6 +82,7 @@
         <receiver android:name=".privileged.PairingReceiver" android:exported="false" />
         <activity android:name=".activities.DebugActivity" />
         <activity android:name=".activities.AccountActivity" android:exported="false" android:launchMode="singleTask" android:taskAffinity="io.github.mackdex.account" android:label="@string/acct_tab_account" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".activities.TerminalActivity" android:exported="false" android:label="@string/terminal" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".activities.PairingActivity" android:exported="false" />
         <activity
             android:name=".activities.ClipboardReadActivity"
