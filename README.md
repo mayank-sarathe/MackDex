@@ -66,14 +66,15 @@ A global menu bar with the app name and File, Edit, View, Go, Window and Help, a
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/macos-desktop.jpg" alt="macOS layout: menu bar, glass dock and desktop widgets"><br><sub><b>Desktop.</b> Menu bar with the MackDex M, app menus, live network speed and the system tray. Glass dock with a bounce when an app opens. Widgets sit on the wallpaper.</sub></td>
-<td width="50%"><img src="docs/screenshots/macos-launchpad.jpg" alt="Launchpad with app folders"><br><sub><b>Launchpad.</b> A full-screen grid with a search field, pages, and folders you create by dropping one icon on another.</sub></td>
+<td width="50%"><img src="docs/screenshots/macos-menu.jpg" alt="The M menu with About, Account and the layout switch"><br><sub><b>The M menu.</b> About, Account, System Settings, Force Quit, Sleep, Restart, Shut Down and Lock Screen, as on a Mac. The layout switch (Bar + Dock, Centred, Classic, Shelf) is right here.</sub></td>
 </tr>
 <tr>
+<td width="50%"><img src="docs/screenshots/macos-launchpad.jpg" alt="Launchpad with apps"><br><sub><b>Launchpad.</b> A full-screen grid with a search field and pages, and folders you create by dropping one icon on another.</sub></td>
 <td width="50%"><img src="docs/screenshots/macos-spotlight.jpg" alt="Spotlight search"><br><sub><b>Spotlight.</b> Ctrl or Cmd + Space finds apps, settings, contacts and files, does quick sums such as 12*(3+4), and searches the web.</sub></td>
-<td width="50%"><img src="docs/screenshots/macos-control-centre.jpg" alt="Control Centre"><br><sub><b>Control Centre.</b> Round toggles that turn blue when on, pill sliders for display and sound, and the notification column with calendar and clocks.</sub></td>
 </tr>
 <tr>
-<td colspan="2"><img src="docs/screenshots/macos-windows.jpg" alt="Floating windows with traffic lights"><br><sub><b>Floating windows.</b> Red, yellow and green traffic lights, back and forward, snap left or right, and Mission Control (F3 or Ctrl + Up) to see every window at once.</sub></td>
+<td width="50%"><img src="docs/screenshots/macos-control-centre.jpg" alt="macOS Control Centre"><br><sub><b>Control Centre.</b> Round toggles that turn blue when on, and pill sliders for display and sound.</sub></td>
+<td width="50%"><img src="docs/screenshots/macos-windows.jpg" alt="Floating windows with traffic lights"><br><sub><b>Floating windows.</b> Red, yellow and green traffic lights, back and forward, snap left or right, and Mission Control (F3 or Ctrl + Up) to see every window at once.</sub></td>
 </tr>
 </table>
 
@@ -100,6 +101,9 @@ A flat, square taskbar with the Start button at the left, Cortana-style search, 
 <td width="50%"><img src="docs/screenshots/win10-desktop.jpg" alt="Windows 10 layout"><br><sub><b>Desktop.</b> Flat taskbar in Windows 10 blue, with square hover highlights, running-app underlines and the Action Center bubble in the tray.</sub></td>
 <td width="50%"><img src="docs/screenshots/win10-start.jpg" alt="Windows 10 Start menu with live tiles"><br><sub><b>Start menu.</b> Left rail with user, files, settings and power. Alphabetical app list. Live tiles on the right (date, clock, weather) that you can resize, move or unpin. The Action Center bubble in the tray shows how many notifications wait.</sub></td>
 </tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/win10-control-panel.jpg" alt="Windows 10 control panel"><br><sub><b>Control panel.</b> Flat square tiles in Windows 10 blue, with brightness and volume sliders.</sub></td>
+</tr>
 </table>
 
 ### ChromeOS: Shelf
@@ -115,6 +119,12 @@ A rounded shelf with a launcher bubble that rises from the corner, the way a Chr
 <td colspan="2"><img src="docs/screenshots/chromeos-quick-settings.jpg" alt="ChromeOS quick settings"><br><sub><b>Quick settings.</b> Rounded dark panels with a light-blue accent for the toggles, sliders and notifications. Shift + Esc or F5 opens the overview.</sub></td>
 </tr>
 </table>
+
+### Four control panels
+
+The same switches (Wi-Fi, Bluetooth, Night Light, Dark Style, Airplane Mode, Do Not Disturb, Battery Saver, Rotation Lock, brightness and volume), dressed as each desktop would dress them: round blue toggles on macOS, accent tiles on Windows 11, flat blue squares on Windows 10, and tonal rounded cards on ChromeOS. Long-press Wi-Fi or Bluetooth for a full page to scan, join and pair.
+
+<p align="center"><img src="docs/screenshots/control-panels.jpg" alt="Control panels of macOS, Windows 11, Windows 10 and ChromeOS side by side" width="100%"></p>
 
 ---
 
