@@ -16,6 +16,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -31,17 +32,36 @@ import io.github.mackdex.utils.Utils
 import java.io.File
 
 /**
- * Account, About and Contact in one place. Account is the user's profile (picture, name, email,
- * social handles), kept on the device and used by the Start menus. About credits the creator.
- * Contact sends a report as a GitHub issue, so no email address is ever shown or needed.
+ * Account, About and Contact in one place, dressed in the design language of the layout in use:
+ * macOS System Settings (grouped lists, segmented tabs), Windows 11 Settings (cards, underlined
+ * pivots), Windows 10 Settings (flat squares) and ChromeOS (rounded tonal surfaces, pill tabs).
+ * Account is the user's profile, kept on the device. About credits the creator. Contact sends a
+ * report as a GitHub issue, so no email address is ever shown or needed.
  */
 class AccountActivity : AppCompatActivity() {
+    private enum class Tabs { SEGMENT, UNDERLINE, PILL }
+
+    /** The look of one desktop: surfaces, corner radii and how the tabs are drawn. */
+    private class Look(
+        val bg: Int, val surface: Int, val stroke: Int, val radius: Int, val control: Int,
+        val accent: Int, val onAccent: Int, val tabs: Tabs, val hair: Int, val flat: Boolean = false
+    )
+
     private val prefs by lazy { PreferenceManager.getDefaultSharedPreferences(this) }
-    private val accent by lazy { ShellLayout.from(prefs).let { if (it == ShellLayout.BAR_DOCK) 0xFFFF453A.toInt() else WinStyle(it).accent } }
+    private val layoutKind by lazy { ShellLayout.from(prefs) }
+    private val look by lazy {
+        val win = WinStyle(layoutKind)
+        when (layoutKind) {
+            ShellLayout.BAR_DOCK -> Look(0xFF1E1E1E.toInt(), 0xFF2C2C2E.toInt(), 0, 10, 7, 0xFFFF453A.toInt(), Color.WHITE, Tabs.SEGMENT, 0x1FFFFFFF)
+            ShellLayout.CLASSIC -> Look(0xFF1F1F1F.toInt(), 0xFF2D2D2D.toInt(), 0, 0, 0, win.accent, Color.WHITE, Tabs.UNDERLINE, 0x00000000, flat = true)
+            ShellLayout.SHELF -> Look(0xFF202124.toInt(), 0xFF303134.toInt(), 0, 22, 100, win.accent, 0xFF202124.toInt(), Tabs.PILL, 0x14FFFFFF)
+            else -> Look(0xFF202020.toInt(), 0xFF2B2B2B.toInt(), 0xFF383838.toInt(), 8, 4, win.accent, Color.BLACK, Tabs.UNDERLINE, 0x14FFFFFF)
+        }
+    }
+    private val accent get() = look.accent
     private lateinit var content: LinearLayout
     private lateinit var tabs: LinearLayout
     private var tab = 0
-    private var avatarView: ImageView? = null
     private var contactType = 0
 
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -58,13 +78,44 @@ class AccountActivity : AppCompatActivity() {
         title = getString(R.string.acct_tab_account)
         supportActionBar?.hide()
         tab = tabOf(intent)
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF1B1B1D.toInt()) }
-        tabs = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(30), dp(16), dp(8)) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(look.bg) }
+        tabs = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(dp(16), dp(30), dp(16), dp(10)) }
         root.addView(tabs, LinearLayout.LayoutParams(-1, -2))
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(8), dp(24), dp(32)) }
-        root.addView(ScrollView(this).apply { addView(content); isFillViewport = true }, LinearLayout.LayoutParams(-1, 0, 1f))
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(32)) }
+        // Keep the page a comfortable reading width, centred, however wide the window is.
+        val column = object : FrameLayout(this) {
+            override fun onMeasure(w: Int, h: Int) {
+                val cap = MeasureSpec.makeMeasureSpec(minOf(MeasureSpec.getSize(w), dp(640)), MeasureSpec.EXACTLY)
+                super.onMeasure(cap, h)
+            }
+        }.apply { addView(content, FrameLayout.LayoutParams(-1, -2)) }
+        root.addView(ScrollView(this).apply {
+            isFillViewport = true; isVerticalScrollBarEnabled = false
+            addView(column, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         showTab(tab)
+    }
+
+    // The page is dressed for the layout in use; rebuild it when the layout is switched while it is open.
+    private val layoutListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == ShellLayout.PREFERENCE && !isFinishing) recreate()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        prefs.registerOnSharedPreferenceChangeListener(layoutListener)
+        if (ShellLayout.from(prefs) != layoutKind) recreate()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        prefs.unregisterOnSharedPreferenceChangeListener(layoutListener)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (ShellLayout.from(prefs) != layoutKind) recreate()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -73,44 +124,97 @@ class AccountActivity : AppCompatActivity() {
         showTab(tabOf(intent))
     }
 
-    // ---------------------------------------------------------------- shared pieces
+    // ---------------------------------------------------------------- building blocks
 
     private fun text(s: String, size: Float, color: Int = Color.WHITE, bold: Boolean = false) = TextView(this).apply {
         text = s; setTextColor(color); setTextSize(TypedValue.COMPLEX_UNIT_SP, size)
         if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
     }
 
-    private fun card(radius: Int = 14) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(18), dp(16), dp(18), dp(16))
-        background = GradientDrawable().apply { setColor(0xFF27272A.toInt()); cornerRadius = dp(radius).toFloat() }
+    private fun shape(color: Int, radius: Int, stroke: Int = 0) = GradientDrawable().apply {
+        setColor(color); cornerRadius = dp(radius).toFloat(); if (stroke != 0) setStroke(dp(1), stroke)
     }
+
+    /** A rounded group of rows, the building block of every page. */
+    private fun group(vararg rows: View): LinearLayout {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = shape(look.surface, look.radius, look.stroke)
+            clipToOutline = true
+            if (look.flat) setPadding(0, 0, 0, 0)
+        }
+        rows.forEachIndexed { i, row ->
+            if (i > 0 && !look.flat) box.addView(View(this).apply { setBackgroundColor(look.hair) },
+                LinearLayout.LayoutParams(-1, dp(1)).apply { marginStart = dp(16) })
+            if (i > 0 && look.flat) box.addView(View(this).apply { setBackgroundColor(look.bg) }, LinearLayout.LayoutParams(-1, dp(2)))
+            box.addView(row)
+        }
+        return box
+    }
+
+    private fun addGroup(g: View, label: String? = null) {
+        if (label != null) content.addView(text(label, 12f, 0xFF9A9AA0.toInt(), true).apply {
+            setPadding(dp(6), dp(22), 0, dp(8))
+            if (layoutKind == ShellLayout.BAR_DOCK) isAllCaps = false
+        })
+        content.addView(g, LinearLayout.LayoutParams(-1, -2).apply { if (label == null) topMargin = dp(16) })
+    }
+
+    private fun tile(icon: Int, color: Int): View = FrameLayout(this).apply {
+        val flatTile = layoutKind == ShellLayout.CENTERED || layoutKind == ShellLayout.CLASSIC
+        background = if (flatTile) null else shape(color, if (layoutKind == ShellLayout.SHELF) 17 else 8)
+        addView(ImageView(this@AccountActivity).apply {
+            setImageResource(icon)
+            if (flatTile) setColorFilter(Color.WHITE)
+            val p = if (flatTile) dp(4) else dp(7); setPadding(p, p, p, p)
+        }, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    /** One line of a group: icon tile, title and subtitle, and a chevron when it opens something. */
+    private fun row(icon: Int? = null, tint: Int = 0, title: String, sub: String? = null, chevron: Boolean = false, onClick: (() -> Unit)? = null): LinearLayout =
+        LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(14), dp(12))
+            minimumHeight = dp(56)
+            if (icon != null) addView(tile(icon, tint), LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(14) })
+            val label = LinearLayout(this@AccountActivity).apply { orientation = LinearLayout.VERTICAL }
+            label.addView(text(title, 15f))
+            if (sub != null) label.addView(text(sub, 12.5f, 0xFF9A9AA0.toInt()).apply { setPadding(0, dp(1), 0, 0) })
+            addView(label, LinearLayout.LayoutParams(0, -2, 1f))
+            if (chevron) addView(ImageView(this@AccountActivity).apply {
+                setImageResource(R.drawable.ic_chevron_right); setColorFilter(0xFF8A8A8E.toInt())
+            }, LinearLayout.LayoutParams(dp(18), dp(18)))
+            if (onClick != null) { isClickable = true; setOnClickListener { onClick() }
+                foreground = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x22FFFFFF), null, android.graphics.drawable.ColorDrawable(Color.WHITE)) }
+        }
 
     private fun button(label: String, filled: Boolean, onClick: () -> Unit) = TextView(this).apply {
         text = label; gravity = Gravity.CENTER
-        setTextColor(if (filled) Color.WHITE else accent); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        setTextColor(if (filled) look.onAccent else accent); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         setTypeface(typeface, android.graphics.Typeface.BOLD)
-        setPadding(dp(18), dp(10), dp(18), dp(10))
+        setPadding(dp(20), dp(10), dp(20), dp(10))
         background = GradientDrawable().apply {
-            cornerRadius = dp(10).toFloat()
-            if (filled) setColor(accent) else { setColor(0x00000000); setStroke(dp(1), accent) }
+            cornerRadius = dp(look.control).toFloat()
+            if (filled) setColor(accent) else { setColor(0x00000000); setStroke(dp(1), if (look.flat) 0xFF8A8A8E.toInt() else accent) }
         }
         isClickable = true
         setOnClickListener { onClick() }
     }
 
-    private fun field(hint: String, value: String, type: Int = InputType.TYPE_CLASS_TEXT, lines: Int = 1, onChange: (String) -> Unit) =
-        EditText(this).apply {
-            setText(value); this.hint = hint; inputType = type
-            if (lines > 1) { minLines = lines; gravity = Gravity.TOP or Gravity.START; inputType = type or InputType.TYPE_TEXT_FLAG_MULTI_LINE }
-            setTextColor(Color.WHITE); setHintTextColor(0xFF8A8A8E.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = GradientDrawable().apply { setColor(0xFF1B1B1D.toInt()); cornerRadius = dp(10).toFloat(); setStroke(dp(1), 0xFF3A3A3E.toInt()) }
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun afterTextChanged(s: Editable?) = onChange(s.toString())
-            })
+    /** A settings line with the label on the left and an input on the right. */
+    private fun fieldRow(label: String, hint: String, value: String, type: Int = InputType.TYPE_CLASS_TEXT, icon: Int? = null, onChange: (String) -> Unit): LinearLayout =
+        row(icon, 0xFF3A3A3E.toInt(), label).apply {
+            addView(EditText(this@AccountActivity).apply {
+                setText(value); this.hint = hint; inputType = type; maxLines = 1; isSingleLine = true
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                setTextColor(Color.WHITE); setHintTextColor(0xFF6E6E73.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+                background = null; setPadding(dp(8), dp(8), 0, dp(8))
+                addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                    override fun afterTextChanged(s: Editable?) = onChange(s.toString())
+                })
+            }, LinearLayout.LayoutParams(dp(240), -2))
         }
 
     private fun open(url: String) {
@@ -120,14 +224,37 @@ class AccountActivity : AppCompatActivity() {
     private fun showTab(index: Int) {
         tab = index
         tabs.removeAllViews()
-        listOf(R.string.acct_tab_account, R.string.acct_tab_about, R.string.acct_tab_contact).forEachIndexed { i, label ->
-            tabs.addView(TextView(this).apply {
+        val labels = listOf(R.string.acct_tab_account, R.string.acct_tab_about, R.string.acct_tab_contact)
+        val host: LinearLayout = if (look.tabs == Tabs.SEGMENT) LinearLayout(this).apply {
+            background = shape(0xFF3A3A3C.toInt(), 9); setPadding(dp(2), dp(2), dp(2), dp(2))
+        }.also { tabs.addView(it) } else tabs
+        labels.forEachIndexed { i, label ->
+            val on = i == index
+            val item = TextView(this).apply {
                 setText(label); gravity = Gravity.CENTER
-                setTextColor(if (i == index) Color.WHITE else 0xFFB0B0B5.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                setPadding(dp(22), dp(8), dp(22), dp(8))
-                background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(if (i == index) accent else 0x00000000) }
-                setOnClickListener { showTab(i) }
-            }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                isClickable = true; setOnClickListener { showTab(i) }
+                when (look.tabs) {
+                    Tabs.SEGMENT -> {
+                        setTextColor(Color.WHITE); setPadding(dp(26), dp(6), dp(26), dp(6))
+                        background = if (on) shape(0xFF636366.toInt(), 7) else null
+                    }
+                    Tabs.PILL -> {
+                        setTextColor(if (on) 0xFFE8EAED.toInt() else 0xFFBDC1C6.toInt()); setPadding(dp(22), dp(9), dp(22), dp(9))
+                        background = if (on) shape(0xFF394457.toInt(), 100) else null
+                    }
+                    Tabs.UNDERLINE -> {
+                        setTextColor(if (on) Color.WHITE else 0xFFA0A0A5.toInt()); setPadding(dp(18), dp(8), dp(18), dp(10))
+                        background = android.graphics.drawable.LayerDrawable(arrayOf(
+                            android.graphics.drawable.ColorDrawable(if (on) accent else 0x00000000))).apply {
+                            setLayerGravity(0, Gravity.BOTTOM)
+                            setLayerHeight(0, dp(3))
+                            if (!look.flat) { setLayerInsetLeft(0, dp(14)); setLayerInsetRight(0, dp(14)) }
+                        }
+                    }
+                }
+            }
+            host.addView(item, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = if (look.tabs == Tabs.SEGMENT) 0 else dp(4) })
         }
         content.removeAllViews()
         when (index) { 0 -> buildAccount(); 1 -> buildAbout(); else -> buildContact() }
@@ -136,53 +263,49 @@ class AccountActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- Account
 
     private fun buildAccount() {
-        val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val name = prefs.getString("user_name", "").orEmpty()
+        val hero = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         val avatar = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             clipToOutline = true
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF3A3A3E.toInt()) }
+            background = GradientDrawable().apply {
+                shape = if (layoutKind == ShellLayout.CLASSIC) GradientDrawable.RECTANGLE else GradientDrawable.OVAL
+                setColor(0xFF3A3A3E.toInt())
+            }
             setOnClickListener { picker.launch("image/*") }
             contentDescription = getString(R.string.acct_photo)
         }
-        avatarView = avatar
         loadAvatar(avatar)
-        head.addView(avatar, LinearLayout.LayoutParams(dp(96), dp(96)))
-        val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), 0, 0, 0) }
-        side.addView(text(prefs.getString("user_name", "").orEmpty().ifEmpty { getString(R.string.user) }, 20f, bold = true))
-        val buttons = LinearLayout(this).apply { setPadding(0, dp(10), 0, 0) }
+        hero.addView(avatar, LinearLayout.LayoutParams(dp(104), dp(104)))
+        hero.addView(text(name.ifEmpty { getString(R.string.user) }, 22f, bold = true).apply { setPadding(0, dp(12), 0, 0) })
+        // (centred below)
+        val buttons = LinearLayout(this).apply { setPadding(0, dp(12), 0, 0) }
         buttons.addView(button(getString(R.string.acct_change_photo), true) { picker.launch("image/*") })
         buttons.addView(button(getString(R.string.acct_remove_photo), false) { removeAvatar(); showTab(0) },
             LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-        side.addView(buttons)
-        head.addView(side)
-        content.addView(head, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        hero.addView(buttons)
+        centerKids(hero)
+        content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
-        val profile = card()
-        profile.addView(text(getString(R.string.acct_name), 12f, 0xFF9A9AA0.toInt()))
-        profile.addView(field(getString(R.string.acct_name_hint), prefs.getString("user_name", "").orEmpty()) { v -> prefs.edit { putString("user_name", v.trim()) } },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6); bottomMargin = dp(14) })
-        profile.addView(text(getString(R.string.acct_email), 12f, 0xFF9A9AA0.toInt()))
-        profile.addView(field(getString(R.string.acct_email_hint), prefs.getString("profile_email", "").orEmpty(), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS) { v -> prefs.edit { putString("profile_email", v.trim()) } },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-        content.addView(profile, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) })
-
-        val links = card()
-        links.addView(text(getString(R.string.acct_connections), 15f, bold = true))
-        listOf(
-            Triple(R.drawable.ic_github, "GitHub", "profile_github"),
-            Triple(R.drawable.ic_instagram, "Instagram", "profile_instagram"),
-            Triple(R.drawable.ic_linkedin, "LinkedIn", "profile_linkedin")
-        ).forEach { (icon, name, key) ->
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-            row.addView(ImageView(this).apply { setImageResource(icon); setColorFilter(Color.WHITE) }, LinearLayout.LayoutParams(dp(24), dp(24)))
-            row.addView(text(name, 14f).apply { setPadding(dp(12), 0, 0, 0) }, LinearLayout.LayoutParams(dp(100), -2))
-            row.addView(field(getString(R.string.acct_handle_hint), prefs.getString(key, "").orEmpty()) { v -> prefs.edit { putString(key, v.trim().removePrefix("@")) } },
-                LinearLayout.LayoutParams(0, -2, 1f))
-            links.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-        }
-        content.addView(links, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
-        content.addView(text(getString(R.string.acct_local_note), 12f, 0xFF8A8A8E.toInt()).apply { setPadding(dp(4), dp(14), dp(4), 0) })
+        addGroup(group(
+            fieldRow(getString(R.string.acct_name), getString(R.string.acct_name_hint), name) { v -> prefs.edit { putString("user_name", v.trim()) } },
+            fieldRow(getString(R.string.acct_email), getString(R.string.acct_email_hint), prefs.getString("profile_email", "").orEmpty(),
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS) { v -> prefs.edit { putString("profile_email", v.trim()) } }
+        ), getString(R.string.acct_profile))
+        addGroup(group(
+            *listOf(
+                Triple(R.drawable.ic_github, "GitHub", "profile_github") to 0xFF24292F.toInt(),
+                Triple(R.drawable.ic_instagram, "Instagram", "profile_instagram") to 0xFFD62976.toInt(),
+                Triple(R.drawable.ic_linkedin, "LinkedIn", "profile_linkedin") to 0xFF0A66C2.toInt()
+            ).map { (t, color) ->
+                val (icon, label, key) = t
+                fieldRow(label, getString(R.string.acct_handle_hint), prefs.getString(key, "").orEmpty(), icon = icon) { v ->
+                    prefs.edit { putString(key, v.trim().removePrefix("@")) }
+                }.also { if (layoutKind == ShellLayout.BAR_DOCK || layoutKind == ShellLayout.SHELF) (it.getChildAt(0) as FrameLayout).background = shape(color, if (layoutKind == ShellLayout.SHELF) 17 else 8) }
+            }.toTypedArray()
+        ), getString(R.string.acct_connections))
+        content.addView(text(getString(R.string.acct_local_note), 12f, 0xFF8A8A8E.toInt()).apply { setPadding(dp(8), dp(12), dp(8), 0) })
     }
 
     private fun loadAvatar(view: ImageView) {
@@ -215,56 +338,34 @@ class AccountActivity : AppCompatActivity() {
 
     private fun buildAbout() {
         val hero = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        hero.addView(ImageView(this).apply { setImageResource(R.drawable.ic_mackdex_logo) }, LinearLayout.LayoutParams(dp(72), dp(72)))
-        hero.addView(text(getString(R.string.app_name), 26f, bold = true).apply { setPadding(0, dp(8), 0, 0) })
-        hero.addView(text(getString(R.string.about_version, versionName()), 12f, 0xFF9A9AA0.toInt()))
+        hero.addView(FrameLayout(this).apply {
+            background = shape(0xFF111113.toInt(), if (layoutKind == ShellLayout.CLASSIC) 0 else 22)
+            addView(ImageView(this@AccountActivity).apply { setImageResource(R.drawable.ic_mackdex_logo); setPadding(dp(14), dp(14), dp(14), dp(14)) })
+        }, LinearLayout.LayoutParams(dp(88), dp(88)))
+        hero.addView(text(getString(R.string.app_name), 26f, bold = true).apply { setPadding(0, dp(12), 0, 0) })
+        hero.addView(text(getString(R.string.about_version, versionName()), 12.5f, 0xFF9A9AA0.toInt()))
         centerKids(hero)
         content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
-        val creator = card()
-        creator.gravity = Gravity.CENTER_HORIZONTAL
-        creator.addView(text(getString(R.string.about_creator), 12f, 0xFF9A9AA0.toInt()))
-        creator.addView(text(getString(R.string.about_creator_name), 24f, bold = true).apply { setPadding(0, dp(4), 0, 0) })
-        creator.addView(text(getString(R.string.about_creator_alias), 14f, accent))
-        creator.addView(text(getString(R.string.about_blurb), 13f, 0xFFC4C4C8.toInt()).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0) })
-        centerKids(creator)
-        content.addView(creator, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
-
-        content.addView(text(getString(R.string.about_find_me), 14f, 0xFF9A9AA0.toInt(), true).apply { setPadding(dp(4), dp(22), 0, dp(10)) })
-        val social = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        listOf(
-            Triple(R.drawable.ic_github, "@mayank-sarathe", "https://github.com/mayank-sarathe"),
-            Triple(R.drawable.ic_instagram, "@dynamic_mack", "https://www.instagram.com/dynamic_mack"),
-            Triple(R.drawable.ic_linkedin, "Mayank Sarathe", "https://www.linkedin.com/in/mayank-sarathe")
-        ).forEach { (icon, handle, url) ->
-            val cell = card().apply { gravity = Gravity.CENTER_HORIZONTAL; isClickable = true; setOnClickListener { open(url) } }
-            cell.addView(ImageView(this).apply { setImageResource(icon); setColorFilter(Color.WHITE) }, LinearLayout.LayoutParams(dp(32), dp(32)))
-            cell.addView(text(handle, 12f, 0xFFD6D6DA.toInt()).apply { setPadding(0, dp(8), 0, 0); maxLines = 1 })
-            social.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(4); marginEnd = dp(4) })
-        }
-        content.addView(social, LinearLayout.LayoutParams(-1, -2))
-
-        content.addView(text(getString(R.string.about_support), 14f, 0xFF9A9AA0.toInt(), true).apply { setPadding(dp(4), dp(22), 0, dp(10)) })
-        val support = LinearLayout(this)
-        support.addView(button(getString(R.string.about_star), true) { open("https://github.com/mayank-sarathe/MackDex") })
-        if (DONATE_URL.isNotEmpty()) support.addView(button(getString(R.string.about_donate), false) { open(DONATE_URL) },
-            LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-        content.addView(support)
-        if (DISCORD_URL.isNotEmpty()) {
-            val join = LinearLayout(this).apply {
-                gravity = Gravity.CENTER_VERTICAL; isClickable = true
-                setPadding(dp(18), dp(14), dp(18), dp(14))
-                background = GradientDrawable().apply { setColor(0xFF5865F2.toInt()); cornerRadius = dp(14).toFloat() }
-                setOnClickListener { open(DISCORD_URL) }
+        addGroup(group(
+            row(R.drawable.ic_user, 0xFF3A3A3E.toInt(), getString(R.string.about_creator_name),
+                getString(R.string.about_creator_alias)),
+            LinearLayout(this).apply {
+                setPadding(dp(16), dp(4), dp(16), dp(16))
+                addView(text(getString(R.string.about_blurb), 13.5f, 0xFFC4C4C8.toInt()))
             }
-            join.addView(ImageView(this).apply { setImageResource(R.drawable.ic_discord) }, LinearLayout.LayoutParams(dp(28), dp(28)))
-            val label = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
-            label.addView(text(getString(R.string.about_discord), 15f, bold = true))
-            label.addView(text(getString(R.string.about_discord_sub), 12f, 0xFFE3E5FF.toInt()))
-            join.addView(label)
-            content.addView(join, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-        }
-        content.addView(text(getString(R.string.about_credit), 11f, 0xFF77777C.toInt()).apply { setPadding(dp(4), dp(26), dp(4), 0) })
+        ), getString(R.string.about_creator))
+        addGroup(group(
+            row(R.drawable.ic_github, 0xFF24292F.toInt(), "GitHub", "@mayank-sarathe", true) { open("https://github.com/mayank-sarathe") },
+            row(R.drawable.ic_instagram, 0xFFD62976.toInt(), "Instagram", "@dynamic_mack", true) { open("https://www.instagram.com/dynamic_mack") },
+            row(R.drawable.ic_linkedin, 0xFF0A66C2.toInt(), "LinkedIn", "Mayank Sarathe", true) { open("https://www.linkedin.com/in/mayank-sarathe") }
+        ), getString(R.string.about_find_me))
+        val community = mutableListOf<View>()
+        if (DISCORD_URL.isNotEmpty()) community += row(R.drawable.ic_discord, 0xFF5865F2.toInt(), getString(R.string.about_discord), getString(R.string.about_discord_sub), true) { open(DISCORD_URL) }
+        community += row(R.drawable.ic_star_small, 0xFFE0A100.toInt(), getString(R.string.about_star), "github.com/mayank-sarathe/MackDex", true) { open("https://github.com/mayank-sarathe/MackDex") }
+        if (DONATE_URL.isNotEmpty()) community += row(R.drawable.ic_heart_small, 0xFFE5484D.toInt(), getString(R.string.about_donate), null, true) { open(DONATE_URL) }
+        addGroup(group(*community.toTypedArray()), getString(R.string.about_support))
+        content.addView(text(getString(R.string.about_credit), 11.5f, 0xFF77777C.toInt()).apply { setPadding(dp(8), dp(22), dp(8), 0) })
     }
 
     private fun centerKids(group: LinearLayout) {
@@ -272,8 +373,8 @@ class AccountActivity : AppCompatActivity() {
             val child = group.getChildAt(i)
             val lp = (child.layoutParams as? LinearLayout.LayoutParams) ?: LinearLayout.LayoutParams(-2, -2)
             lp.gravity = Gravity.CENTER_HORIZONTAL
+            if (lp.width == -1) lp.width = -2
             child.layoutParams = lp
-            (child as? TextView)?.gravity = Gravity.CENTER
         }
     }
 
@@ -282,35 +383,42 @@ class AccountActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- Contact
 
     private fun buildContact() {
-        content.addView(text(getString(R.string.contact_intro), 13f, 0xFFC4C4C8.toInt()).apply { setPadding(dp(4), dp(8), dp(4), dp(14)) })
-        val form = card()
-        val types = listOf(R.string.contact_type_bug, R.string.contact_type_idea, R.string.contact_type_question)
-        val chips = LinearLayout(this)
+        content.addView(text(getString(R.string.contact_intro), 13.5f, 0xFFC4C4C8.toInt()).apply { setPadding(dp(6), dp(8), dp(6), 0) })
+        var subject = ""; var message = ""
+        val chips = LinearLayout(this).apply { setPadding(dp(16), dp(14), dp(16), dp(14)) }
         fun paint() {
             for (i in 0 until chips.childCount) (chips.getChildAt(i) as TextView).apply {
-                setTextColor(if (i == contactType) Color.WHITE else 0xFFB0B0B5.toInt())
-                (background as GradientDrawable).setColor(if (i == contactType) accent else 0xFF1B1B1D.toInt())
+                setTextColor(if (i == contactType) look.onAccent else 0xFFD0D0D4.toInt())
+                background = shape(if (i == contactType) accent else look.bg, if (look.flat) 0 else if (look.control >= 100) 100 else 8)
             }
         }
-        types.forEachIndexed { i, label ->
+        listOf(R.string.contact_type_bug, R.string.contact_type_idea, R.string.contact_type_question).forEachIndexed { i, label ->
             chips.addView(TextView(this).apply {
-                setText(label); gravity = Gravity.CENTER; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                setPadding(dp(16), dp(8), dp(16), dp(8))
-                background = GradientDrawable().apply { cornerRadius = dp(16).toFloat() }
+                setText(label); gravity = Gravity.CENTER; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                setPadding(dp(18), dp(8), dp(18), dp(8))
                 setOnClickListener { contactType = i; paint() }
             }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
         }
         paint()
-        form.addView(chips)
-        var subject = ""; var message = ""
-        form.addView(field(getString(R.string.contact_subject), "") { subject = it }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
-        form.addView(field(getString(R.string.contact_message), "", lines = 6) { message = it }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        fun input(hint: String, lines: Int, onChange: (String) -> Unit) = EditText(this).apply {
+            this.hint = hint; setTextColor(Color.WHITE); setHintTextColor(0xFF6E6E73.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+            if (lines > 1) { minLines = lines; gravity = Gravity.TOP or Gravity.START; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE }
+            else { isSingleLine = true; inputType = InputType.TYPE_CLASS_TEXT }
+            setPadding(dp(16), dp(14), dp(16), dp(14)); background = null
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(s: Editable?) = onChange(s.toString())
+            })
+        }
         val info = CheckBox(this).apply {
             text = getString(R.string.contact_include_info); isChecked = true
-            setTextColor(0xFFC4C4C8.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(0xFFC4C4C8.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
-        form.addView(info, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) })
-        form.addView(button(getString(R.string.contact_send), true) {
+        addGroup(group(chips, input(getString(R.string.contact_subject), 1) { subject = it }, input(getString(R.string.contact_message), 6) { message = it }, info))
+        content.addView(button(getString(R.string.contact_send), true) {
             if (subject.isBlank()) { android.widget.Toast.makeText(this, R.string.contact_need_text, android.widget.Toast.LENGTH_SHORT).show(); return@button }
             val kind = listOf("Bug", "Idea", "Question")[contactType]
             val body = buildString {
@@ -319,16 +427,15 @@ class AccountActivity : AppCompatActivity() {
             }
             val label = listOf("bug", "enhancement", "question")[contactType]
             open("https://github.com/mayank-sarathe/MackDex/issues/new?labels=${Uri.encode(label)}&title=${Uri.encode("[$kind] ${subject.trim()}")}&body=${Uri.encode(body)}")
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
-        content.addView(form)
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
     }
 
     companion object {
         const val EXTRA_TAB = "tab"
         /** Set to a donation page (GitHub Sponsors, Buy Me a Coffee, Ko-fi, a UPI link) to show the Donate button. */
         const val DONATE_URL = ""
-        /** The Discord community invite. Invites expire unless made with "Never" in Discord, so replace it with a permanent one. */
-        const val DISCORD_URL = "https://discord.gg/vjtzgQWX"
+        /** The Discord community invite. This invite never expires. */
+        const val DISCORD_URL = "https://discord.gg/jEbw6UYEkN"
 
         fun intent(context: Context, tab: Int) = Intent(context, AccountActivity::class.java).putExtra(EXTRA_TAB, tab)
     }

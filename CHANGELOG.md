@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Account, About and Contact pages redesigned in the look of each desktop: macOS System Settings (grouped lists, segmented tabs), Windows 11 Settings, flat Windows 10 Settings and rounded ChromeOS. They restyle themselves when you switch layout. The Discord invite is a permanent one.
+
 - About page: Join the Discord community button under Support the project.
 
 - Account page: tap your name in the Start menu (Windows 11/10), the round picture in the Chrome OS launcher, or choose Account... in the MackDex menu on macOS. Set a profile picture, display name, email and your GitHub, Instagram and LinkedIn handles; they stay on the device and show up in the Start menus.

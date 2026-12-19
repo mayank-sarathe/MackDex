@@ -433,6 +433,7 @@
     <string name="acct_email">Email</string>
     <string name="acct_email_hint">you@example.com</string>
     <string name="acct_connections">Connected accounts</string>
+    <string name="acct_profile">Profile</string>
     <string name="acct_local_note">Your photo, name and links stay on this device. MackDex does not upload them anywhere; they only personalise the Start menu, launcher and this page.</string>
     <string name="acct_handle_hint">username</string>
     <string name="about_creator">Created and developed by</string>
