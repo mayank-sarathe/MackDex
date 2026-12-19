@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A traffic light for the top bar: the 13dp dot centred in a wider touch target. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="13dp"
+        android:height="13dp"
+        android:drawable="@drawable/tl_red"
+        android:gravity="center" />
+</layer-list>

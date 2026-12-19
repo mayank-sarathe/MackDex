@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Bar + Dock: the window buttons are macOS traffic lights (close, minimise, zoom, with symbols on hover) at the left of the menu bar, with back and forward beside the menus. Other layouts keep the Windows-style buttons.
+- Dock: clicking the icon of the app in front minimises it, and the next click brings it back, so the icon works like the minus button.
+
 - Floating windows no longer get a bar wrapped around them: back, forward, minimise, maximise and close now sit in the top bar, as they do for full-screen apps (the wrapper always trailed the window a little).
 
 - Floating windows: the title bar and frame now wrap the app's real on-screen window (Xiaomi draws it about 11% smaller than its task), and dragging moves the app live with the bar instead of on release.

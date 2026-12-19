@@ -377,7 +377,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 }
             )
             finder.contentDescription = getString(R.string.desktop_title)
-            finder.setOnClickListener { openFiles() }
+            finder.setOnClickListener {
+                if (finderPackage?.let { minimizeIfInFront(it) } != true) openFiles()
+            }
         }
         bar.findViewById<View>(R.id.dock_separator).isVisible = true
         if (sharedPreferences.getString("menu_icon_uri", "default") == "default")
@@ -694,7 +696,18 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         return actions
     }
 
+    /**
+     * Clicking the dock icon of the app in front minimises it, like the minus button; the
+     * next click brings it back. True when the click was used up that way.
+     */
+    private fun minimizeIfInFront(target: String): Boolean {
+        if (frontAppPackage() != target) return false
+        minimizeFrontApp()
+        return true
+    }
+
     override fun onDockAppClicked(app: DockApp, anchor: View) {
+        if (minimizeIfInFront(app.packageName)) return
         restoreMinimized(app.packageName)
         val tasks = app.tasks
         if (tasks.size == 1) {
@@ -2770,9 +2783,23 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
 
         topBarTitle = bar.findViewById(R.id.top_app_title)
+        // The macOS layout wears macOS buttons: traffic lights ahead of the logo and only
+        // back and forward at the other end. The other layouts keep the Windows-style set.
+        val mac = barDockLayout && sharedPreferences.getBoolean("mac_window_buttons", true)
         windowControls = listOf(
-            bar.findViewById(R.id.top_nav_controls), bar.findViewById(R.id.top_window_controls)
+            bar.findViewById(R.id.top_nav_controls),
+            bar.findViewById(if (mac) R.id.top_traffic_lights else R.id.top_window_controls)
         )
+        if (mac) {
+            bar.findViewById<View>(R.id.top_recents_btn).isGone = true
+            val close = bar.findViewById<ImageView>(R.id.top_tl_close)
+            val minimize = bar.findViewById<ImageView>(R.id.top_tl_minimize)
+            val zoom = bar.findViewById<ImageView>(R.id.top_tl_zoom)
+            close.setOnClickListener { closeFrontApp() }
+            minimize.setOnClickListener { minimizeFrontApp() }
+            zoom.setOnClickListener { toggleMaximize() }
+            bindTrafficLights(listOf(close, minimize, zoom))
+        }
         bar.findViewById<View>(R.id.top_back_btn).setOnClickListener {
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
@@ -3053,7 +3080,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             fittedBarWidth = -1
         }
         windowControls.forEach { it.isVisible = hasApp }
-        topBar?.findViewById<ImageView>(R.id.top_maximize_btn)?.apply {
+        if (!(barDockLayout && sharedPreferences.getBoolean("mac_window_buttons", true)))
+            topBar?.findViewById<ImageView>(R.id.top_maximize_btn)?.apply {
             val icon = if (floating) R.drawable.ic_win_maximize else R.drawable.ic_win_restore
             if (tag != icon) { tag = icon; setImageResource(icon) }
         }
@@ -3278,11 +3306,18 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     /** The glyphs inside the three lights only appear while the pointer is over them. */
     @SuppressLint("ClickableViewAccessibility")
-    private fun bindTrafficLights(bar: View) {
-        val lights = listOf(
-            bar.findViewById<ImageView>(R.id.float_close_btn) to R.drawable.ic_tl_close,
-            bar.findViewById<ImageView>(R.id.float_minimize_btn) to R.drawable.ic_tl_min,
-            bar.findViewById<ImageView>(R.id.float_maximize_btn) to R.drawable.ic_tl_zoom
+    private fun bindTrafficLights(bar: View) = bindTrafficLights(
+        listOf(
+            bar.findViewById<ImageView>(R.id.float_close_btn),
+            bar.findViewById<ImageView>(R.id.float_minimize_btn),
+            bar.findViewById<ImageView>(R.id.float_maximize_btn)
+        )
+    )
+
+    /** [views] are close, minimise and zoom, in that order; hovering shows their symbols. */
+    private fun bindTrafficLights(views: List<ImageView>) {
+        val lights = views.zip(
+            listOf(R.drawable.ic_tl_close, R.drawable.ic_tl_min, R.drawable.ic_tl_zoom)
         )
         val hover = View.OnHoverListener { _, event ->
             val over = event.action == MotionEvent.ACTION_HOVER_ENTER ||
