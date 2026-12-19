@@ -1220,10 +1220,43 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     override fun onInterrupt() {}
 
-    /** Mission Control: HyperOS's own overview, which shows a live picture of every window. */
+    private val taskView by lazy {
+        io.github.mackdex.desktop.TaskView(context, windowManager, object : io.github.mackdex.desktop.TaskView.Host {
+            override fun windows(): List<io.github.mackdex.desktop.TaskView.Window> {
+                if (activityManagerWrapper == null) initWrappers()
+                val tasks = try { activityManagerWrapper?.getRunningTasks(30).orEmpty() } catch (_: Exception) { emptyList() }
+                val seen = HashSet<String>()
+                return tasks.mapNotNull { task ->
+                    val pkg = task.baseActivity?.packageName ?: task.topActivity?.packageName ?: return@mapNotNull null
+                    if (pkg == packageName && task.topActivity?.className?.contains("Launcher") == true) return@mapNotNull null
+                    if (isLauncher(pkg) || !seen.add(pkg)) return@mapNotNull null
+                    io.github.mackdex.desktop.TaskView.Window(task.taskId, pkg, realAppLabel(pkg).toString(), AppUtils.getAppIcon(context, pkg))
+                }
+            }
+
+            override fun snapshot(taskId: Int) = try { activityManagerWrapper?.getTaskSnapshot(taskId) } catch (_: Throwable) { null }
+
+            override fun switchTo(window: io.github.mackdex.desktop.TaskView.Window) {
+                restoreMinimized(window.packageName)
+                launchApp(null, window.packageName)
+            }
+
+            override fun close(window: io.github.mackdex.desktop.TaskView.Window) {
+                try { activityManagerWrapper?.removeTask(window.taskId) } catch (_: Exception) { needsShizukuToast() }
+            }
+        })
+    }
+
+    /** Windows Task View, or HyperOS's own overview on the other layouts. */
     private fun toggleMissionControl() {
         if (appMenuVisible) hideAppMenu()
-        performGlobalAction(GLOBAL_ACTION_RECENTS)
+        if (shellLayout.isWindows) {
+            controlPanel?.hide()
+            notificationCenter?.hide()
+            val bounds = screenBounds()
+            taskView.toggle(dockHeight, bounds.width(), bounds.height(), rounded = shellLayout == ShellLayout.CENTERED,
+                accent = io.github.mackdex.desktop.WinStyle(shellLayout).accent)
+        } else performGlobalAction(GLOBAL_ACTION_RECENTS)
     }
 
     /** Tiles the front window to a side of the screen, first making it a floating window if it is full screen. */
@@ -1733,6 +1766,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     /** Windows 11's Start menu, which has its own layout instead of the shared drawer. */
     private fun showStartMenu() {
+        taskView.hide()
         controlPanel?.hide()
         notificationCenter?.hide()
         val menu = startMenu ?: io.github.mackdex.desktop.StartMenu(
@@ -1769,6 +1803,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var win10Menu: io.github.mackdex.desktop.Win10StartMenu? = null
 
     private fun showWin10Menu() {
+        taskView.hide()
         controlPanel?.hide()
         notificationCenter?.hide()
         val menu = win10Menu ?: io.github.mackdex.desktop.Win10StartMenu(
@@ -3481,7 +3516,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             performNavAction("enable_nav_home")
             true
         }
-        recentBtn.setOnClickListener { performGlobalAction(GLOBAL_ACTION_RECENTS) }
+        recentBtn.setOnClickListener { toggleMissionControl() }
         recentBtn.setOnLongClickListener {
             performNavAction("enable_nav_recents")
             true

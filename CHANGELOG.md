@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows 10 and 11: a Task View of MackDex's own (Task View button, Win+Tab): every open window as a card with its live picture (through Shizuku), app icon and name, a close button and a hover outline; tap a card to switch, tap the empty area or press Esc to leave. Rounded cards on Windows 11, square on Windows 10. Virtual desktops are not included.
+
 - Windows 10 and 11: the live download/upload speed is back in the taskbar tray, beside the SIM signal (it had been hidden in the Windows layouts).
 
 - Windows 10 Start menu tiles: long-press a tile to resize it (small, medium, wide, large), move it earlier, move it between the "Life at a glance" and "Play and explore" groups, or unpin it; long-press an app in the list to pin it to Start. Live tiles: today's date with the next calendar event, a clock, and the weather (uses the same opt-in forecast as the notification panel). The layout is remembered.
