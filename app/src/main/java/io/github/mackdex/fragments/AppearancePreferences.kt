@@ -30,7 +30,7 @@ import com.google.android.material.slider.LabelFormatter
 import io.github.mackdex.preferences.SliderPreference
 import io.github.mackdex.utils.DeviceUtils
 
-class AppearancePreferences : PreferenceFragmentCompat() {
+class AppearancePreferences : ThemedPreferenceFragment() {
     private lateinit var mainColorPref: Preference
     override fun onCreatePreferences(arg0: Bundle?, arg1: String?) {
         setPreferencesFromResource(R.xml.preferences_appearance, arg1)

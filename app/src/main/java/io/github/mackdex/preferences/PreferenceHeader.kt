@@ -19,10 +19,28 @@ class PreferenceHeader(context: Context, attrs: AttributeSet?) : Preference(cont
         super.onBindViewHolder(holder)
         val iconBtn = holder.findViewById(R.id.preference_icon_btn) as MaterialButton
         iconBtn.icon = icon
-        // Each section gets its own colour, picked from its name so it never changes.
-        val tint = TILE_COLOURS[Math.abs((title?.toString() ?: "").hashCode()) % TILE_COLOURS.size]
-        iconBtn.backgroundTintList = ColorStateList.valueOf(Color.parseColor(tint))
-        iconBtn.iconTint = ColorStateList.valueOf(Color.WHITE)
+        val theme = io.github.mackdex.desktop.ShellTheme.current(context)
+        val accent = theme.accent(context)
+        when (theme.tile) {
+            io.github.mackdex.desktop.ShellTheme.Tile.COLOURED_SQUARE -> {
+                // macOS: a coloured rounded square per section, picked from its name so it never changes.
+                val tint = TILE_COLOURS[Math.abs((title?.toString() ?: "").hashCode()) % TILE_COLOURS.size]
+                iconBtn.cornerRadius = (9 * context.resources.displayMetrics.density).toInt()
+                iconBtn.backgroundTintList = ColorStateList.valueOf(Color.parseColor(tint))
+                iconBtn.iconTint = ColorStateList.valueOf(Color.WHITE)
+            }
+            io.github.mackdex.desktop.ShellTheme.Tile.ACCENT_GLYPH -> {
+                // Windows: just the glyph in the accent colour.
+                iconBtn.backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+                iconBtn.iconTint = ColorStateList.valueOf(accent)
+            }
+            io.github.mackdex.desktop.ShellTheme.Tile.TONAL_CIRCLE -> {
+                // ChromeOS: a round tonal chip behind the glyph.
+                iconBtn.cornerRadius = (18 * context.resources.displayMetrics.density).toInt()
+                iconBtn.backgroundTintList = ColorStateList.valueOf(0xFF3C4043.toInt())
+                iconBtn.iconTint = ColorStateList.valueOf(accent)
+            }
+        }
     }
 
     private companion object {

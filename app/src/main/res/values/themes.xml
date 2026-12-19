@@ -72,4 +72,69 @@
         <item name="widgetLayout">@layout/preference_switch</item>
     </style>
 
+    <style name="ShellOverlay.Mac" parent="">
+        <item name="colorPrimary">#0A84FF</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#0A4D99</item>
+        <item name="colorOnPrimaryContainer">#F5F5F7</item>
+        <item name="colorSecondaryContainer">#0A4D99</item>
+        <item name="colorOnSecondaryContainer">#F5F5F7</item>
+        <item name="android:colorBackground">#1E1E1E</item>
+        <item name="colorSurface">#1E1E1E</item>
+        <item name="colorOnSurface">#F5F5F7</item>
+        <item name="colorOnBackground">#F5F5F7</item>
+        <item name="colorSurfaceVariant">#3A3A3C</item>
+        <item name="colorOnSurfaceVariant">#AEAEB2</item>
+        <item name="colorOutline">#636366</item>
+        <item name="android:statusBarColor">#1E1E1E</item>
+    </style>
+    <style name="ShellOverlay.Win11" parent="">
+        <item name="colorPrimary">#4CC2FF</item>
+        <item name="colorOnPrimary">#00131F</item>
+        <item name="colorPrimaryContainer">#0F4C6B</item>
+        <item name="colorOnPrimaryContainer">#FFFFFF</item>
+        <item name="colorSecondaryContainer">#0F4C6B</item>
+        <item name="colorOnSecondaryContainer">#FFFFFF</item>
+        <item name="android:colorBackground">#202020</item>
+        <item name="colorSurface">#202020</item>
+        <item name="colorOnSurface">#FFFFFF</item>
+        <item name="colorOnBackground">#FFFFFF</item>
+        <item name="colorSurfaceVariant">#3B3B3B</item>
+        <item name="colorOnSurfaceVariant">#C5C5C5</item>
+        <item name="colorOutline">#8A8A8A</item>
+        <item name="android:statusBarColor">#202020</item>
+    </style>
+    <style name="ShellOverlay.Win10" parent="">
+        <item name="colorPrimary">#0078D7</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#004A86</item>
+        <item name="colorOnPrimaryContainer">#FFFFFF</item>
+        <item name="colorSecondaryContainer">#004A86</item>
+        <item name="colorOnSecondaryContainer">#FFFFFF</item>
+        <item name="android:colorBackground">#1F1F1F</item>
+        <item name="colorSurface">#1F1F1F</item>
+        <item name="colorOnSurface">#FFFFFF</item>
+        <item name="colorOnBackground">#FFFFFF</item>
+        <item name="colorSurfaceVariant">#3A3A3A</item>
+        <item name="colorOnSurfaceVariant">#B8B8B8</item>
+        <item name="colorOutline">#7A7A7A</item>
+        <item name="android:statusBarColor">#1F1F1F</item>
+    </style>
+    <style name="ShellOverlay.ChromeOS" parent="">
+        <item name="colorPrimary">#8AB4F8</item>
+        <item name="colorOnPrimary">#062E6F</item>
+        <item name="colorPrimaryContainer">#2B4A7C</item>
+        <item name="colorOnPrimaryContainer">#E8EAED</item>
+        <item name="colorSecondaryContainer">#2B4A7C</item>
+        <item name="colorOnSecondaryContainer">#E8EAED</item>
+        <item name="android:colorBackground">#202124</item>
+        <item name="colorSurface">#202124</item>
+        <item name="colorOnSurface">#E8EAED</item>
+        <item name="colorOnBackground">#E8EAED</item>
+        <item name="colorSurfaceVariant">#3C4043</item>
+        <item name="colorOnSurfaceVariant">#BDC1C6</item>
+        <item name="colorOutline">#80868B</item>
+        <item name="android:statusBarColor">#202124</item>
+    </style>
+
 </resources>

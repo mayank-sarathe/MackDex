@@ -12,7 +12,7 @@ import com.google.android.material.slider.LabelFormatter
 import io.github.mackdex.R
 import io.github.mackdex.preferences.SliderPreference
 
-class DockPreferences : PreferenceFragmentCompat() {
+class DockPreferences : ThemedPreferenceFragment() {
     override fun onCreatePreferences(arg0: Bundle?, arg1: String?) {
         setPreferencesFromResource(R.xml.preferences_dock, arg1)
         findPreference<Preference>("auto_pin")!!.setOnPreferenceClickListener {

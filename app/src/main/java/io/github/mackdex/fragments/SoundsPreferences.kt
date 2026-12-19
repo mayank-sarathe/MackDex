@@ -7,7 +7,7 @@ import androidx.preference.PreferenceFragmentCompat
 import io.github.mackdex.R
 import io.github.mackdex.preferences.FileChooserPreference
 
-class SoundsPreferences : PreferenceFragmentCompat() {
+class SoundsPreferences : ThemedPreferenceFragment() {
     private lateinit var startSoundPref: FileChooserPreference
     private lateinit var usbSoundPref: FileChooserPreference
     private lateinit var notifSoundPref: FileChooserPreference

@@ -24,7 +24,7 @@ import io.github.mackdex.utils.Utils
 private const val SAVE_REQUEST_CODE = 236
 private const val OPEN_REQUEST_CODE = 632
 
-class AdvancedPreferences : PreferenceFragmentCompat() {
+class AdvancedPreferences : ThemedPreferenceFragment() {
     private var rootAvailable = false
     override fun onCreatePreferences(arg0: Bundle?, arg1: String?) {
         setPreferencesFromResource(R.xml.preferences_advanced, arg1)

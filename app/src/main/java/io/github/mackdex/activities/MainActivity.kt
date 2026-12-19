@@ -59,9 +59,13 @@ class MainActivity : AppCompatActivity() {
             else Toast.makeText(this, R.string.shizuku_permission_denied, Toast.LENGTH_LONG).show()
         }
     override fun onCreate(savedInstanceState: Bundle?) {
+        // MackDex's own screens are dark only, and take the look of the active desktop layout.
+        delegate.localNightMode = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_settings)
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this)
+        theme.applyStyle(io.github.mackdex.desktop.ShellTheme.current(this).overlay, true)
+        setContentView(R.layout.activity_settings)
+        sharedPreferences.registerOnSharedPreferenceChangeListener(layoutListener)
         supportFragmentManager.beginTransaction()
             .replace(R.id.settings_container, PreferencesFragment())
             .commit()
@@ -81,7 +85,12 @@ class MainActivity : AppCompatActivity() {
         Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
     }
 
+    private val layoutListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == io.github.mackdex.desktop.ShellLayout.PREFERENCE) recreate()
+    }
+
     override fun onDestroy() {
+        sharedPreferences.unregisterOnSharedPreferenceChangeListener(layoutListener)
         Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
         uiScope.cancel()
         super.onDestroy()

@@ -15,7 +15,7 @@ import io.github.mackdex.utils.AppUtils
 private const val MENU_REQUEST_CODE = 4
 private const val USER_REQUEST_CODE = 5
 
-class AppMenuPreferences : PreferenceFragmentCompat() {
+class AppMenuPreferences : ThemedPreferenceFragment() {
     private lateinit var menuIconPref: FileChooserPreference
     private lateinit var userIconPref: FileChooserPreference
     override fun onCreatePreferences(arg0: Bundle?, arg1: String?) {

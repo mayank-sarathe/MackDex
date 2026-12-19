@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Signal indicator follows the SIM: 5G (including 5G on a 4G tower), 4G or LTE (your choice under Appearance), 3G, 2G, live signal bars, and a dimmed crossed icon with no label when there is no SIM or no service. With Wi-Fi calling it shows the cellular radio, not IWLAN.
+- MackDex's own screens follow the active desktop layout: macOS (grouped rounded cards, coloured icon tiles, blue), Windows 11 (bordered cards, cyan glyphs), Windows 10 (flat rows, blue glyphs), ChromeOS (large rounded cards, tonal chips). They switch at once when the layout changes, are dark only, and sit in a centred column on wide screens.
+
 - Settings list restyled like System Settings: grouped rounded rows with coloured icon tiles.
 - Desktop right-click menu renamed in macOS wording and gained "MackDex Settings…".
 

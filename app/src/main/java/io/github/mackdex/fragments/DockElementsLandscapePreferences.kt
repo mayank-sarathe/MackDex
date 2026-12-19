@@ -7,7 +7,7 @@ import androidx.preference.EditTextPreference
 import androidx.preference.PreferenceFragmentCompat
 import io.github.mackdex.R
 
-class DockElementsLandscapePreferences : PreferenceFragmentCompat() {
+class DockElementsLandscapePreferences : ThemedPreferenceFragment() {
     override fun onCreatePreferences(arg0: Bundle?, arg1: String?) {
         setPreferencesFromResource(R.xml.preferences_dock_elements_landscape, arg1)
 

@@ -6,7 +6,7 @@ import androidx.preference.PreferenceFragmentCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.mackdex.R
 
-class HelpAboutPreferences : PreferenceFragmentCompat() {
+class HelpAboutPreferences : ThemedPreferenceFragment() {
     override fun onCreatePreferences(arg0: Bundle?, arg1: String?) {
         setPreferencesFromResource(R.xml.preferences_help_about, arg1)
         findPreference<Preference>("show_help")!!.setOnPreferenceClickListener {
