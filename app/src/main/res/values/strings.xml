@@ -566,4 +566,10 @@
     <string name="snip_hint">Drag to select an area</string>
     <string name="snip_saved">Saved to Pictures/MackDex</string>
     <string name="snip_failed">Could not take the screenshot</string>
+    <string name="widget_add">Add widget</string>
+    <string name="widget_clock">Clock</string>
+    <string name="widget_calendar">Calendar</string>
+    <string name="widget_bigger">Bigger</string>
+    <string name="widget_smaller">Smaller</string>
+    <string name="widget_remove">Remove widget</string>
 </resources>

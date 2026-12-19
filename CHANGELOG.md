@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Desktop widgets in every layout: right-click or long-press the desktop and choose Add widget. Built-in Clock and Calendar cards, plus any widget your apps provide (Android asks once to allow MackDex to host it). Long-press a widget to drag it, or release to resize or remove it.
+
 - Clipboard history, emoji picker and a screenshot snipping tool in all four layouts: buttons in the control panel, plus Win+V, Win+. and Win+Shift+S on Windows and ChromeOS, and Cmd+Shift+V, Cmd+Ctrl+Space and Cmd+Shift+4 on macOS. Emoji and pasted text go into the field that has focus. Android does not tell apps when something is copied, so the clipboard list picks up the current clipboard each time it opens.
 
 - macOS Mission Control now leaves the dock uncovered: tapping the dock closes it and still opens what you tapped.

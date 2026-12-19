@@ -62,6 +62,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
     private lateinit var notesEt: EditText
     private lateinit var sharedPreferences: SharedPreferences
     private var contextMenu: View? = null
+    private lateinit var widgets: io.github.mackdex.desktop.DesktopWidgets
     private var x = 0f
     private var y = 0f
     private fun dismissDesktopMenu() {
@@ -81,6 +82,9 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
         appsGv = findViewById(R.id.desktop_apps_gv)
         appsGv.layoutManager = GridLayoutManager(this, 2)
         notesEt = findViewById(R.id.notes_et)
+        val widgetLayer = android.widget.FrameLayout(this)
+        addContentView(widgetLayer, android.view.ViewGroup.LayoutParams(-1, -1))
+        widgets = io.github.mackdex.desktop.DesktopWidgets(this, widgetLayer)
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this)
         serviceBtn
             .setOnClickListener { startActivity(Intent(this, MainActivity::class.java)) }
@@ -110,11 +114,13 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
             val displayText = getString(if (windows || chrome) R.string.win_display_settings else R.string.display_settings)
             actions.add(Action(R.drawable.ic_wallpaper, wallpaperText))
             actions.add(Action(R.drawable.ic_fullscreen, displayText))
+            actions.add(Action(R.drawable.ic_widgets, getString(R.string.widget_add)))
             actions.add(Action(R.drawable.ic_fullscreen, getString(R.string.mackdex_settings_entry)))
             actionsLv.adapter = AppActionsAdapter(this, actions)
             actionsLv.setOnItemClickListener { adapterView, _, position, _ ->
                 val action = adapterView.getItemAtPosition(position) as Action
-                if (action.text == getString(R.string.mackdex_settings_entry)) startActivity(
+                if (action.text == getString(R.string.widget_add)) widgets.showPicker()
+                else if (action.text == getString(R.string.mackdex_settings_entry)) startActivity(
                     Intent(this, MainActivity::class.java)
                 ) else if (action.text == wallpaperText) startActivityForResult(
                     Intent.createChooser(
@@ -166,6 +172,12 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
             this,
             AppUtils.getPinnedApps(this, AppUtils.DESKTOP_LIST), this, true, iconPackUtils
         )
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        widgets.onActivityResult(requestCode, resultCode)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -246,6 +258,8 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
         askForLayout(intent.getBooleanExtra("choose_layout", false))
 
         loadDesktopApps()
+        widgets.onStart()
+        widgets.load()
 
         if (sharedPreferences.getBoolean("show_notes", false)) {
             notesEt.visibility = View.VISIBLE
@@ -257,6 +271,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
     }
 
     override fun onPause() {
+        widgets.onStop()
         dismissDesktopMenu()
         isShowing = false
         super.onPause()
