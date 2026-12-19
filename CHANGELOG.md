@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows 10 and 11: the live download/upload speed is back in the taskbar tray, beside the SIM signal (it had been hidden in the Windows layouts).
+
 - Windows 10 Start menu tiles: long-press a tile to resize it (small, medium, wide, large), move it earlier, move it between the "Life at a glance" and "Play and explore" groups, or unpin it; long-press an app in the list to pin it to Start. Live tiles: today's date with the next calendar event, a clock, and the weather (uses the same opt-in forecast as the notification panel). The layout is remembered.
 
 - Windows 10: running-app marker and highlights in Windows 10 blue with square flat hover; the Start menu's menu button widens the left rail to show labels; arrow keys and Enter move through the app list.

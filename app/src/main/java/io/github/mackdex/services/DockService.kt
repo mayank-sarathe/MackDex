@@ -2676,7 +2676,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     /** Live download/upload speed and mobile signal for the menu bar, refreshed every second. */
-    private fun startNetworkIndicators(bar: View, showSpeed: Boolean = true) {
+    private fun startNetworkIndicators(bar: View, windowsTray: Boolean = false) {
         val speed = bar.findViewById<TextView>(R.id.net_speed)
         val signal = bar.findViewById<ImageView>(R.id.sim_signal)
         val type = bar.findViewById<TextView>(R.id.sim_type)
@@ -2744,13 +2744,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val tick = object : Runnable {
             override fun run() {
                 if (!bar.isAttachedToWindow) return
-                updateTray(bar, extrasOnly = !showSpeed)
+                updateTray(bar, extrasOnly = windowsTray)
                 val airplaneNow = Settings.Global.getInt(contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
                 if (airplaneNow) {
                     bar.postDelayed(this, 1000)
                     return
                 }
-                speed.isVisible = showSpeed
+                speed.isVisible = true
                 val now = SystemClock.elapsedRealtime()
                 val rx = android.net.TrafficStats.getTotalRxBytes()
                 val tx = android.net.TrafficStats.getTotalTxBytes()
@@ -3630,7 +3630,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     }
                 }
             }
-            startNetworkIndicators(dock!!, showSpeed = false)
+            startNetworkIndicators(dock!!, windowsTray = true)
             listOf(appsBtn, statusArea, dateTv).forEach { it.setBackgroundResource(if (shellLayout == ShellLayout.CLASSIC) R.drawable.win10_hover_bg else R.drawable.win_hover_bg) }
         }
 
