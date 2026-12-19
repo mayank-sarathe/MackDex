@@ -77,7 +77,21 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
         // \u0001 wraps the invisible title sequence so the shell does not count it as prompt width.
         val title = "\u0001\u001b]0;$who:\$PWD\u0007\u0001"
         val prompt = title + if (mac) "$who \${PWD##*/} % " else "\$PWD \$ "
-        val env = arrayOf(
+        // Android has no zsh, so the shell is dressed a little like one: friendly aliases, history
+        // and Tab completion, read from this file when the shell starts.
+        val rc = java.io.File(filesDir, ".mkshrc")
+        rc.writeText("""
+            set -o emacs
+            HISTFILE=$home/.sh_history
+            HISTSIZE=2000
+            alias ll='ls -la'
+            alias la='ls -A'
+            alias ..='cd ..'
+            alias ...='cd ../..'
+            alias cls=clear
+            alias h=history
+        """.trimIndent() + "\n")
+        val env = arrayOf("ENV=${rc.absolutePath}", 
             "HOME=$home", "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=en_US.UTF-8",
             "PATH=/system/bin:/system/xbin:/vendor/bin", "PS1=$prompt", "TMPDIR=${cacheDir.absolutePath}"
         )

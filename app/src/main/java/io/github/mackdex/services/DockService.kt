@@ -3901,8 +3901,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         dockHandle!!.alpha = sharedPreferences.getString("handle_opacity", "0.5")!!.toFloat()
         dockHandle!!.setOnClickListener { pinDock() }
         appsBtn.setOnClickListener { toggleAppMenu() }
+        // Right-click on the start button or launcher: the layout switcher and the system shortcuts,
+        // dressed as the layout in use (the counterpart of the macOS logo menu).
+        appsBtn.setOnContextClickListener { if (!barDockLayout) { showTaskbarMenu(appsBtn); true } else false }
         appsBtn.setOnLongClickListener {
             if (shellLayout == ShellLayout.SHELF) { toggleMissionControl(); return@setOnLongClickListener true }
+            if (shellLayout.isWindows) { showTaskbarMenu(appsBtn); return@setOnLongClickListener true }
             launchApp(
                 null, null,
                 Intent(Settings.ACTION_APPLICATION_SETTINGS)
@@ -5307,6 +5311,69 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             false
         }
         windowManager.addView(menu, layoutParams)
+        systemMenu = menu
+    }
+
+    /** The layout switcher and system shortcuts for the Windows and ChromeOS layouts, drawn in their style. */
+    private fun showTaskbarMenu(anchor: View) {
+        val reopening = menuAnchor === anchor && SystemClock.uptimeMillis() - systemMenuHiddenAt < QS_REOPEN_GUARD_MS
+        hideSystemMenu()
+        if (reopening) return
+        menuAnchor = anchor
+        fun dp(v: Int) = Utils.dpToPx(context, v)
+        val layout = shellLayout
+        val chrome = layout == ShellLayout.SHELF
+        val win10 = layout == ShellLayout.CLASSIC
+        val menu = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(if (chrome) 0xF2303134.toInt() else if (win10) 0xF21F1F1F.toInt() else 0xF22C2C2C.toInt())
+                cornerRadius = dp(if (chrome) 20 else if (win10) 0 else 8).toFloat()
+                if (!chrome && !win10) setStroke(dp(1), 0x33FFFFFF)
+            }
+            setPadding(dp(6), dp(6), dp(6), dp(6)); elevation = dp(10).toFloat()
+        }
+        val rowHeight = if (chrome) 44 else if (win10) 38 else 40
+        fun heading(text: String) = menu.addView(TextView(context).apply {
+            this.text = text; textSize = 11.5f; setTextColor(0x99FFFFFF.toInt()); setPadding(dp(12), dp(8), dp(12), dp(4))
+        })
+        fun rule() = menu.addView(View(context).apply { setBackgroundColor(0x22FFFFFF) },
+            LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(dp(8), dp(4), dp(8), dp(4)) })
+        fun entry(label: String, mark: Boolean = false, action: () -> Unit) {
+            val row = LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(12), 0)
+                setBackgroundResource(R.drawable.menu_item_bg); isClickable = true
+                setOnClickListener { hideSystemMenu(); action() }
+            }
+            row.addView(TextView(context).apply { text = label; textSize = 14f; setTextColor(0xF2FFFFFF.toInt()); isSingleLine = true },
+                LinearLayout.LayoutParams(0, -2, 1f))
+            if (mark) row.addView(TextView(context).apply { text = "✓"; textSize = 14f; setTextColor(0xFF4CC2FF.toInt()) })
+            menu.addView(row, LinearLayout.LayoutParams(-1, dp(rowHeight)))
+        }
+        entry(getString(R.string.menu_about_mackdex)) { openAccount(1) }
+        entry(getString(R.string.menu_account)) { openAccount(0) }
+        rule()
+        heading(getString(R.string.menu_switch_layout))
+        listOf(ShellLayout.BAR_DOCK to R.string.layout_name_bar_dock, ShellLayout.CENTERED to R.string.layout_name_centered,
+            ShellLayout.CLASSIC to R.string.layout_name_classic, ShellLayout.SHELF to R.string.layout_name_shelf
+        ).forEach { (l, name) ->
+            entry(getString(name), l == layout) { sharedPreferences.edit { putString(ShellLayout.PREFERENCE, l.id) } }
+        }
+        rule()
+        entry(getString(R.string.gm_system_settings)) { launchApp(null, null, Intent(Settings.ACTION_SETTINGS)) }
+        entry(getString(R.string.gm_mackdex_settings)) { launchApp(null, packageName) }
+        entry(getString(R.string.menu_tablet_mode)) { switchToTabletMode() }
+        entry(getString(R.string.menu_screenshot)) { dockHandler.postDelayed({ takeScreenshot() }, 350) }
+        rule()
+        entry(getString(R.string.menu_lock)) { lockScreen() }
+        entry(getString(R.string.menu_power)) { showPowerMenu() }
+        val lp = Utils.makeWindowParams(dp(250), -2, context, preferSecondaryDisplay)
+        lp.gravity = Gravity.BOTTOM or Gravity.START
+        lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        val at = IntArray(2); anchor.getLocationOnScreen(at)
+        lp.x = at[0]; lp.y = dockHeight + dp(8)
+        menu.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) hideSystemMenu(); false }
+        windowManager.addView(menu, lp)
         systemMenu = menu
     }
 
