@@ -1196,7 +1196,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         params.y = (if (barDockLayout) topBarHeight else dockHeight) + Utils.dpToPx(context, 8)
         card.translationX = Utils.dpToPx(context, 380).toFloat()
         card.elevation = Utils.dpToPx(context, 6).toFloat()
-        if (shellLayout.isWindows) card.setBackgroundResource(io.github.mackdex.desktop.WinStyle(shellLayout).panel)
+        if (shellLayout.hasPanels) card.setBackgroundResource(io.github.mackdex.desktop.WinStyle(shellLayout).panel)
         windowManager.addView(card, params)
         card.animate().translationX(0f).setDuration(280).setInterpolator(AccelerateDecelerateInterpolator()).start()
         banner = card
@@ -2272,7 +2272,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val layoutParams = Utils.makeWindowParams(-2, -2, context, preferSecondaryDisplay)
         view.setBackgroundResource(R.drawable.round_rect)
         ColorUtils.applyMainColor(context, sharedPreferences, view)
-        if (shellLayout.isWindows) view.setBackgroundResource(io.github.mackdex.desktop.WinStyle(shellLayout).panel)
+        if (shellLayout.hasPanels) view.setBackgroundResource(io.github.mackdex.desktop.WinStyle(shellLayout).panel)
         layoutParams.gravity = Gravity.BOTTOM or Gravity.START
         layoutParams.flags =
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH

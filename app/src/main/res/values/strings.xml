@@ -550,4 +550,5 @@
     <string name="chrome_continue">Continue where you left off</string>
     <string name="chrome_all_apps">Apps</string>
     <string name="chrome_apps_found">Apps</string>
+    <string name="chrome_wallpaper_style">Set wallpaper and style</string>
 </resources>

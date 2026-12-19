@@ -84,7 +84,7 @@ class NotificationCenter(
             .inflate(R.layout.notification_center, null)
         val shell = io.github.mackdex.desktop.ShellLayout.from(PreferenceManager.getDefaultSharedPreferences(context))
         val winStyle = io.github.mackdex.desktop.WinStyle(shell)
-        if (shell.isWindows) {
+        if (shell.hasPanels) {
             // Windows 11: one dark panel holding the tiles, instead of tiles floating on the desktop.
             view.setBackgroundResource(winStyle.panel)
             val column = (view as android.view.ViewGroup).getChildAt(0) as android.view.ViewGroup

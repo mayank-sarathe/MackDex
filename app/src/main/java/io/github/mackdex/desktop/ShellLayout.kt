@@ -20,6 +20,8 @@ enum class ShellLayout(val id: String) {
     SHELF("shelf");
 
     /** Windows 11 and Windows 10: one bottom taskbar with the Windows tray and flyouts. */
+    /** Flyouts (menus, toasts, notification list) use a flat dark panel: Windows or the ChromeOS shelf. */
+    val hasPanels get() = isWindows || this == SHELF
     val isWindows get() = this == CENTERED || this == CLASSIC
 
     val hasTopBar get() = this == BAR_DOCK

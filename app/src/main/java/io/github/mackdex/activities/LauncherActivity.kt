@@ -105,8 +105,9 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
             val windows = io.github.mackdex.desktop.ShellLayout.from(sharedPreferences).let {
                 it == io.github.mackdex.desktop.ShellLayout.CENTERED || it == io.github.mackdex.desktop.ShellLayout.CLASSIC
             }
-            val wallpaperText = getString(if (windows) R.string.win_personalise else R.string.change_wallpaper)
-            val displayText = getString(if (windows) R.string.win_display_settings else R.string.display_settings)
+            val chrome = io.github.mackdex.desktop.ShellLayout.from(sharedPreferences) == io.github.mackdex.desktop.ShellLayout.SHELF
+            val wallpaperText = getString(if (windows) R.string.win_personalise else if (chrome) R.string.chrome_wallpaper_style else R.string.change_wallpaper)
+            val displayText = getString(if (windows || chrome) R.string.win_display_settings else R.string.display_settings)
             actions.add(Action(R.drawable.ic_wallpaper, wallpaperText))
             actions.add(Action(R.drawable.ic_fullscreen, displayText))
             actions.add(Action(R.drawable.ic_fullscreen, getString(R.string.mackdex_settings_entry)))

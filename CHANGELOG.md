@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ChromeOS (Shelf): toast banners, the shelf app menu and the notification list use ChromeOS's rounded dark panels with a light-blue accent; the desktop menu says "Set wallpaper and style" and "Display settings".
+
 - ChromeOS (Shelf): own launcher bubble rising from the shelf corner (search pill, "Continue where you left off" with recent apps, app grid, typing filters, arrows and Enter work); status area now also shows state icons, SIM signal and the internet speed; own overview (window pictures, close X) opened with Shift+Esc, F5 or a long-press on the launcher button; Alt+Tab switcher; shortcuts: Search key alone opens the launcher, Alt+[ and Alt+] snap left/right, Alt+= maximises, Ctrl+Shift+L locks.
 
 - Windows 10/11: Alt+Tab app switcher in each layout's own style. Windows 11: a rounded dark panel with window pictures and a white outline on the chosen one. Windows 10: dimmed screen with flat window pictures. Alt+Tab (Shift reverses, arrows move, Esc cancels, letting go of Alt switches), or long-press the taskbar Task View button.
