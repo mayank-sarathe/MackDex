@@ -28,3 +28,5 @@ optional separate app and as the reference for how an app can start privileged s
 app/src/main/cpp/adb_pairing.cpp (Wireless debugging pairing handshake) is adapted from Shizuku,
 Copyright (c) RikkaApps, licensed under the Apache License, Version 2.0
 (https://www.apache.org/licenses/LICENSE-2.0). It links BoringSSL, Conscrypt and Bouncy Castle.
+
+Terminal: the terminal-emulator and terminal-view libraries come from Termux (https://github.com/termux/termux-app), which are based on Android Terminal Emulator by Jack Palevich; both are licensed under the Apache License 2.0.

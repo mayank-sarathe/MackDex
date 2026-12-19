@@ -1,0 +1,17 @@
+/home/mayank/Android/Sdk/ndk/27.2.12479018/ndk-build \
+  NDK_PROJECT_PATH=null \
+  APP_BUILD_SCRIPT=/home/mayank/Development/projects/MackDex/terminal-emulator/src/main/jni/Android.mk \
+  APP_ABI=x86_64 \
+  NDK_ALL_ABIS=x86_64 \
+  NDK_DEBUG=0 \
+  APP_PLATFORM=android-30 \
+  NDK_OUT=/home/mayank/Development/projects/MackDex/terminal-emulator/build/intermediates/cxx/Release/1q415bh2/obj \
+  NDK_LIBS_OUT=/home/mayank/Development/projects/MackDex/terminal-emulator/build/intermediates/cxx/Release/1q415bh2/lib \
+  APP_CFLAGS+=-std=c11 \
+  APP_CFLAGS+=-Wall \
+  APP_CFLAGS+=-Wextra \
+  APP_CFLAGS+=-Werror \
+  APP_CFLAGS+=-Os \
+  APP_CFLAGS+=-fno-stack-protector \
+  APP_CFLAGS+=-Wl,--gc-sections \
+  termux

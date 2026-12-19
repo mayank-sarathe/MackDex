@@ -2,7 +2,7 @@
 
 ## 0.2.0 (2026-12-20)
 
-- A built-in Terminal (right-click the desktop, Terminal, or Ctrl+Alt+T) running Android's own Linux `sh` with MackDex's permissions. The macOS layout shows a zsh-style prompt; it is not a real zsh, because Android does not include one. No full-screen programs such as vi or top.
+- A real Terminal, built on the Termux terminal emulator (Apache 2.0), in a MackDex window with the usual back, forward and window buttons and its own dock icon. It runs Android's own Linux `sh` through a real pseudo-terminal, so colours, arrow keys, Ctrl combinations and full-screen programs work, with an on-screen row for Esc, Tab, Ctrl, Alt and arrows. Open it from the dock, the desktop right-click menu, or Ctrl+Alt+T. It is not Termux itself: there is no package manager, and Android does not include bash or zsh, so the prompt on macOS is only styled like zsh.
 - A red heart (white app tile) button in the dock of all four layouts (before Finder on macOS, before the Start button on Windows 11, after it on Windows 10, and in place of the assistant on ChromeOS) opens the new Support tab: star on GitHub, join Discord, share, feedback, follow, and sponsorship once a link is set.
 - A welcome screen opens once after setup: who made MackDex, links to star it on GitHub, join Discord and follow on Instagram and LinkedIn (and Donate once a link is set), then a short quick guide, each page fitting one screen with the creator's photo. The guide stays under Settings, Help and about.
 - Settings, Help and about now opens the same About page as the Account window (About, Guide, Contact, Account tabs) instead of the old list.

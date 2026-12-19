@@ -538,6 +538,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val bar = dock ?: return emptyList()
         val icons = ArrayList<ImageView>()
         icons += bar.findViewById<ImageView>(R.id.dock_heart_btn)
+        icons += bar.findViewById<ImageView>(R.id.dock_terminal_btn)
         icons += bar.findViewById<ImageView>(R.id.dock_finder_btn)
         icons += appsBtn
         for (index in 0 until tasksGv.childCount)
@@ -630,9 +631,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         val finder = bar.findViewById<View>(R.id.dock_finder_btn)
         val heart = bar.findViewById<View>(R.id.dock_heart_btn)
+        val terminal = bar.findViewById<View>(R.id.dock_terminal_btn)
         var name: CharSequence? = null
         var target: View? = null
-        if (covers(heart)) {
+        if (covers(terminal)) {
+            name = getString(R.string.terminal); target = terminal
+        } else if (covers(heart)) {
             name = getString(R.string.support_mackdex); target = heart
         } else if (covers(finder)) {
             name = getString(R.string.desktop_title); target = finder
@@ -704,6 +708,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             contentDescription = getString(R.string.support_mackdex)
             setOnClickListener { openAccount(4) }
         }
+        bar.findViewById<ImageView>(R.id.dock_terminal_btn).apply {
+            (parent as? LinearLayout)?.let { it.removeView(this); it.addView(this, 1) }
+            isVisible = true
+            contentDescription = getString(R.string.terminal)
+            setOnClickListener { openTerminal() }
+        }
         val target = finderPackage
         finder.isVisible = target != null
         if (target != null) {
@@ -747,6 +757,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         navPanel.removeView(heart)
         navPanel.addView(heart, if (layout == ShellLayout.CLASSIC) navPanel.indexOfChild(appsBtn) + 1 else 0)
         heart.isVisible = layout != ShellLayout.SHELF
+        bar.findViewById<ImageView>(R.id.dock_terminal_btn).apply {
+            navPanel.removeView(this)
+            navPanel.addView(this, navPanel.indexOfChild(heart) + 1)
+            isVisible = true
+            contentDescription = getString(R.string.terminal)
+            setOnClickListener { openTerminal() }
+        }
         // A white app tile with a red heart, like the icons next to it, so it stands out in every layout.
         heart.setBackgroundResource(R.drawable.support_tile_bg)
         Utils.dpToPx(context, 6).let { heart.setPadding(it, it, it, it) }
@@ -1392,6 +1409,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private val weatherTick = Runnable { updateWeatherButton() }
+
+    private fun openTerminal() = launchApp(null, null, Intent(context, io.github.mackdex.activities.TerminalActivity::class.java))
 
     /** Opens the account page: 0 Account, 1 About, 2 Contact, 3 Guide, 4 Support. */
     private fun openAccount(tab: Int) {
@@ -4034,7 +4053,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             // shrink to fit its height.
             val buttonSize = dockHeight - Utils.dpToPx(context, 16)
             val finderBtn = dock!!.findViewById<ImageView>(R.id.dock_finder_btn)
-            for (button in listOf(dock!!.findViewById<ImageView>(R.id.dock_heart_btn), finderBtn, appsBtn, backBtn, homeBtn, recentBtn, assistBtn)) {
+            for (button in listOf(dock!!.findViewById<ImageView>(R.id.dock_heart_btn), dock!!.findViewById<ImageView>(R.id.dock_terminal_btn), finderBtn, appsBtn, backBtn, homeBtn, recentBtn, assistBtn)) {
                 button.layoutParams = (button.layoutParams as LinearLayout.LayoutParams).apply {
                     width = buttonSize
                     height = buttonSize
