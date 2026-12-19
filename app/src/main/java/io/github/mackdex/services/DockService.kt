@@ -824,6 +824,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         Shizuku.addBinderDeadListener {
             destroyWrappers()
         }
+        // MackDex's own helper: start it in the background when the built-in adb connection is available.
+        io.github.mackdex.engine.Engine.addReadyListener { dockHandler.post { initWrappers() } }
+        Thread { io.github.mackdex.engine.Engine.ensureStarted(applicationContext) }.start()
     }
 
     private fun destroyWrappers() {

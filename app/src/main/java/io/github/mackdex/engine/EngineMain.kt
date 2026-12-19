@@ -1,0 +1,143 @@
+package io.github.mackdex.engine
+
+import android.graphics.Bitmap
+import android.graphics.ColorSpace
+import android.hardware.HardwareBuffer
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import android.os.IBinder
+import android.os.Parcel
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+
+/**
+ * MackDex's helper process. It is started once through MackDex's own adb connection, so it runs as the
+ * shell user, and it carries out system-service calls and task snapshots for the app, which on its own
+ * is not allowed to make them. It listens on the loopback address only and answers only requests that
+ * carry the secret token MackDex gave it at start (Android does not let apps reach a shell-owned unix socket).
+ *
+ * Runs outside the app (via app_process), so it uses nothing but framework classes.
+ */
+object EngineMain {
+    const val OP_PING = 0
+    const val OP_TRANSACT = 1
+    const val OP_SNAPSHOT = 2
+    const val OP_QUIT = 3
+    const val OP_TASKS = 4
+
+    private var token = ""
+    private val services = HashMap<String, IBinder?>()
+
+    @JvmStatic
+    fun main(args: Array<String>) {
+        val port = args.getOrNull(0)?.toIntOrNull()
+        token = args.getOrNull(1) ?: ""
+        if (port == null || token.length < 16) { System.err.println("usage: EngineMain <port> <token>"); return }
+        val server = try { ServerSocket(port, 8, InetAddress.getByName("127.0.0.1")) } catch (e: Exception) { System.err.println("already running"); return }
+        println("mackdex engine started on port $port")
+        while (true) {
+            val client = server.accept()
+            Thread { handle(client) }.start()
+        }
+    }
+
+    private fun handle(socket: Socket) {
+        try {
+            socket.use {
+                it.soTimeout = 10_000
+                val input = DataInputStream(it.inputStream)
+                if (input.readUTF() != token) return
+                val output = DataOutputStream(it.outputStream)
+                when (input.readInt()) {
+                    OP_PING -> { output.writeInt(1) }
+                    OP_TRANSACT -> transact(input, output)
+                    OP_SNAPSHOT -> snapshot(input, output)
+                    OP_TASKS -> tasks(input, output)
+                    OP_QUIT -> { output.writeInt(1); output.flush(); Runtime.getRuntime().halt(0) }
+                }
+                output.flush()
+            }
+        } catch (e: Throwable) {
+            System.err.println("request failed: $e")
+        }
+    }
+
+    private fun service(name: String): IBinder? = synchronized(services) {
+        services[name]?.takeIf { it.isBinderAlive } ?: run {
+            val sm = Class.forName("android.os.ServiceManager")
+            val b = sm.getMethod("getService", String::class.java).invoke(null, name) as IBinder?
+            services[name] = b
+            b
+        }
+    }
+
+    private fun transact(input: DataInputStream, output: DataOutputStream) {
+        val name = input.readUTF()
+        val code = input.readInt()
+        val flags = input.readInt()
+        val bytes = ByteArray(input.readInt()).also { input.readFully(it) }
+        val binder = service(name)
+        if (binder == null) { output.writeInt(2); return }
+        val data = Parcel.obtain(); val reply = Parcel.obtain()
+        try {
+            data.unmarshall(bytes, 0, bytes.size); data.setDataPosition(0)
+            val ok = binder.transact(code, data, reply, flags)
+            val out = reply.marshall()
+            output.writeInt(0); output.writeBoolean(ok); output.writeInt(out.size); output.write(out)
+        } catch (e: Throwable) {
+            output.writeInt(1); output.writeUTF(e.toString())
+        } finally { data.recycle(); reply.recycle() }
+    }
+
+    /**
+     * The running tasks, reduced to the fields the app reads. The framework's own task objects carry
+     * binders, which cannot be copied across processes, so they are rebuilt on the other side.
+     */
+    private fun tasks(input: DataInputStream, output: DataOutputStream) {
+        val max = input.readInt()
+        val raw = service("activity") ?: run { output.writeInt(-1); return }
+        val am = Class.forName("android.app.IActivityManager\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, raw)!!
+        val list = am.javaClass.getMethod("getTasks", Int::class.javaPrimitiveType).invoke(am, max) as List<*>
+        output.writeInt(list.size)
+        for (t in list) {
+            val c = t!!.javaClass
+            val taskId = c.getField("taskId").getInt(t)
+            val base = c.getField("baseActivity").get(t) as android.content.ComponentName?
+            val top = c.getField("topActivity").get(t) as android.content.ComponentName?
+            val running = c.getField("isRunning").getBoolean(t)
+            val activities = c.getField("numActivities").getInt(t)
+            val mode = try { c.getMethod("getWindowingMode").invoke(t) as Int } catch (e: Throwable) { 1 }
+            output.writeInt(taskId)
+            output.writeUTF(base?.flattenToString() ?: "")
+            output.writeUTF(top?.flattenToString() ?: "")
+            output.writeBoolean(running); output.writeInt(activities); output.writeInt(mode)
+        }
+    }
+
+    private fun snapshot(input: DataInputStream, output: DataOutputStream) {
+        val taskId = input.readInt()
+        val bytes = try { takeSnapshot(taskId) } catch (e: Throwable) { System.err.println("snapshot: $e"); null }
+        if (bytes == null) output.writeInt(0) else { output.writeInt(bytes.size); output.write(bytes) }
+    }
+
+    private fun takeSnapshot(taskId: Int): ByteArray? {
+        val raw = service("activity_task") ?: return null
+        val manager = Class.forName("android.app.IActivityTaskManager\$Stub")
+            .getMethod("asInterface", IBinder::class.java).invoke(null, raw)!!
+        val method = manager.javaClass.methods.filter { it.name == "getTaskSnapshot" }.minByOrNull { it.parameterCount }!!
+        val args = when (method.parameterTypes.size) {
+            2 -> arrayOf<Any>(taskId, false)
+            3 -> arrayOf<Any>(taskId, false, true)
+            else -> arrayOf<Any>(taskId)
+        }
+        val snapshot = method.invoke(manager, *args) ?: return null
+        val buffer = snapshot.javaClass.getMethod("getHardwareBuffer").invoke(snapshot) as? HardwareBuffer ?: return null
+        val hw = Bitmap.wrapHardwareBuffer(buffer, ColorSpace.get(ColorSpace.Named.SRGB)) ?: return null
+        val soft = hw.copy(Bitmap.Config.ARGB_8888, false)
+        val out = ByteArrayOutputStream()
+        soft.compress(Bitmap.CompressFormat.JPEG, 80, out)
+        return out.toByteArray()
+    }
+}

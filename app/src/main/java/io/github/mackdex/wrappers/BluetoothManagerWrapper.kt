@@ -12,7 +12,8 @@ import rikka.shizuku.SystemServiceHelper
 
 class BluetoothManagerWrapper {
 
-    private var binder: ShizukuBinderWrapper? = null
+    private var binder: IBinder? = null
+    private var viaEngine = false
     private var bluetoothManager: IBluetoothManager? = null
 
     private val deathRecipient = IBinder.DeathRecipient {
@@ -31,7 +32,9 @@ class BluetoothManagerWrapper {
         synchronized(this) {
             if (bluetoothManager != null)
                 return
-            binder = ShizukuBinderWrapper(SystemServiceHelper.getSystemService("bluetooth_manager"))
+            viaEngine = io.github.mackdex.engine.Engine.isRunning()
+            binder = if (viaEngine) io.github.mackdex.engine.Engine.binderFor("bluetooth_manager")
+            else ShizukuBinderWrapper(SystemServiceHelper.getSystemService("bluetooth_manager"))
             binder?.linkToDeath(deathRecipient, 0)
             bluetoothManager = IBluetoothManager.Stub.asInterface(binder)
         }
@@ -43,7 +46,7 @@ class BluetoothManagerWrapper {
     fun setBluetoothEnabled(enabled: Boolean): Boolean {
         val packageName = "com.android.shell"
         val attributionSource =
-            AttributionSource.Builder(Shizuku.getUid()).setPackageName(packageName).build()
+            AttributionSource.Builder(if (viaEngine) io.github.mackdex.engine.Engine.SHELL_UID else Shizuku.getUid()).setPackageName(packageName).build()
         return if (enabled)
             bluetoothManager?.enable(attributionSource) ?: false
         else

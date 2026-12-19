@@ -15,7 +15,7 @@ class WifiManagerWrapper {
     private var getListMethod: Method? = null
     private var getScanResultsMethod: Method? = null
     private var getConnectionInfoMethod: Method? = null
-    private var binder: ShizukuBinderWrapper? = null
+    private var binder: IBinder? = null
     private var wifiManager: IWifiManager? = null
 
     private val deathRecipient = IBinder.DeathRecipient {
@@ -34,7 +34,8 @@ class WifiManagerWrapper {
         synchronized(this) {
             if (wifiManager != null)
                 return
-            binder = ShizukuBinderWrapper(SystemServiceHelper.getSystemService("wifi"))
+            binder = if (io.github.mackdex.engine.Engine.isRunning()) io.github.mackdex.engine.Engine.binderFor("wifi")
+            else ShizukuBinderWrapper(SystemServiceHelper.getSystemService("wifi"))
             binder?.linkToDeath(deathRecipient, 0)
             wifiManager = IWifiManager.Stub.asInterface(binder)
             getScanResultsMethod = wifiManager!!.javaClass.getDeclaredMethod(

@@ -26,7 +26,7 @@ class PairingReceiver : BroadcastReceiver() {
                 if (port == null) { show(context, context.getString(R.string.pair_no_port), true); return@Thread }
                 val message = try {
                     if (!AdbPairing.pair(context, port, code)) context.getString(R.string.pair_failed)
-                    else if (AdbShell.connectNow(context)) context.getString(R.string.pair_connected)
+                    else if (AdbShell.connectNow(context)) { io.github.mackdex.engine.Engine.ensureStarted(context); context.getString(R.string.pair_connected) }
                     else context.getString(R.string.pair_paired_not_connected)
                 } catch (e: AdbPairing.WrongCode) { context.getString(R.string.pair_wrong_code) }
                   catch (e: Exception) { context.getString(R.string.pair_failed) + " (" + e.javaClass.simpleName + ")" }

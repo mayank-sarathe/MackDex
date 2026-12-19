@@ -90,7 +90,10 @@ class PairingActivity : AppCompatActivity() {
                 result == "code" -> getString(R.string.pair_wrong_code)
                 else -> getString(R.string.pair_failed) + " (" + result + ")"
             }
-            if (result == "ok") ShizukuManager.grantAll(this@PairingActivity)
+            if (result == "ok") {
+                withContext(Dispatchers.IO) { io.github.mackdex.engine.Engine.ensureStarted(applicationContext) }
+                ShizukuManager.grantAll(this@PairingActivity)
+            }
         }
     }
 

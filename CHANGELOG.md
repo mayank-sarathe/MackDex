@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- MackDex's own helper process for window control, so Shizuku is no longer needed: after pairing (or `adb tcpip`) MackDex starts a small helper as the shell user. It lists, resizes and closes windows, takes the window pictures used by Mission Control and Task View, and makes the Wi-Fi and Bluetooth calls. It listens on the loopback address only and answers only requests carrying a secret token. Shizuku is still used if the helper is not running. Tested on the Redmi Pad Pro: Mission Control with live pictures, and closing a window. The helper stops when the device restarts.
+
 - Pair with Wireless debugging from inside MackDex, no computer and no Shizuku: a new setup screen (and a notification where you type the six-digit code, so the Settings dialog stays open). Includes the SPAKE2 pairing handshake (native code adapted from Shizuku, Apache-2.0), TLS login with MackDex's own key, and automatic discovery of the pairing and connect ports. Tested end to end on the Redmi Pad Pro. Android asks to pair again after a restart.
 
 - Built-in shell access (first step of replacing Shizuku): MackDex now has its own client for the Android debug bridge and uses it before Shizuku whenever the device's adb daemon listens on TCP (`adb tcpip 5555` once after each boot). Commands such as setting the default home app, toggling system settings and granting permissions then run without Shizuku. Pairing over Wireless debugging and window control without Shizuku are not done yet.

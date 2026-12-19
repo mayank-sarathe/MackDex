@@ -355,7 +355,8 @@ object DeviceUtils {
         checkAppOpsPermission(context, AppOpsManager.OPSTR_WRITE_SETTINGS)
 
     fun hasShizukuPermission() =
-        Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        io.github.mackdex.engine.Engine.isRunning() ||
+                (Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED)
 
     //Service control
     fun enableService(context: Context) {

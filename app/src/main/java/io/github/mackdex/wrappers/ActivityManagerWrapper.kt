@@ -9,7 +9,8 @@ import rikka.shizuku.SystemServiceHelper
 
 class ActivityManagerWrapper {
 
-    private var binder: ShizukuBinderWrapper? = null
+    private var binder: IBinder? = null
+    private var viaEngine = false
     private var activityManager: IActivityManager? = null
 
     private val deathRecipient = IBinder.DeathRecipient {
@@ -27,7 +28,9 @@ class ActivityManagerWrapper {
         synchronized(this) {
             if (activityManager != null)
                 return
-            binder = ShizukuBinderWrapper(SystemServiceHelper.getSystemService("activity"))
+            viaEngine = io.github.mackdex.engine.Engine.isRunning()
+            binder = if (viaEngine) io.github.mackdex.engine.Engine.binderFor("activity")
+            else ShizukuBinderWrapper(SystemServiceHelper.getSystemService("activity"))
             binder?.linkToDeath(deathRecipient, 0)
             activityManager = IActivityManager.Stub.asInterface(binder)
         }
@@ -36,6 +39,7 @@ class ActivityManagerWrapper {
     fun isAlive() = binder?.isBinderAlive == true && activityManager != null
 
     fun getRunningTasks(max: Int): List<ActivityManager.RunningTaskInfo> {
+        if (viaEngine) return io.github.mackdex.engine.Engine.tasks(max) ?: emptyList()
         val tasks = activityManager?.getTasks(max)
         return tasks ?: emptyList()
     }
@@ -56,6 +60,9 @@ class ActivityManagerWrapper {
      * lends the permission it needs). Null when the system will not give one.
      */
     fun getTaskSnapshot(taskId: Int): android.graphics.Bitmap? = try {
+        if (viaEngine) {
+            io.github.mackdex.engine.Engine.snapshot(taskId)?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+        } else {
         if (taskManager == null) {
             val raw = ShizukuBinderWrapper(SystemServiceHelper.getSystemService("activity_task"))
             taskManager = Class.forName("android.app.IActivityTaskManager\$Stub")
@@ -72,6 +79,7 @@ class ActivityManagerWrapper {
         val buffer = snapshot?.javaClass?.getMethod("getHardwareBuffer")?.invoke(snapshot) as? android.hardware.HardwareBuffer
         buffer?.let {
             android.graphics.Bitmap.wrapHardwareBuffer(it, android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.SRGB))
+        }
         }
     } catch (e: Throwable) {
         android.util.Log.w("MackDex/TaskView", "No snapshot for task $taskId", e)
