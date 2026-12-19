@@ -209,7 +209,7 @@ class TaskView(
         frame.addView(strip, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
         val stripHeight = dp(10 + 90 + 5 + 18 + 8)
-        val reserveBottom = dp(96) // the dock floats over the bottom of the screen
+        val reserveBottom = dp(124) // the dock floats over the bottom of the screen
         val availableW = width - dp(80)
         val availableH = height - stripHeight - reserveBottom - dp(24)
         if (windows.isEmpty()) {
@@ -219,7 +219,7 @@ class TaskView(
             }, FrameLayout.LayoutParams(-1, -1))
             return
         }
-        val labelH = dp(34)
+        val labelH = dp(52)
         val gap = dp(26)
         var best = Triple(1, dp(120), dp(75))
         for (columns in 1..windows.size.coerceAtMost(6)) {
