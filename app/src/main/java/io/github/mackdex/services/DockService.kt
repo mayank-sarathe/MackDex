@@ -228,6 +228,72 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var menuAnchor: View? = null
     private var dockLabel: TextView? = null
     private var draggingDockIcon = false
+
+    private var dragGhost: ImageView? = null
+    private var dragGhostParams: WindowManager.LayoutParams? = null
+
+    /** Whether a point is over the dock, where a dragged Launchpad icon is dropped to pin it. */
+    private fun overDock(rawY: Float) = rawY > screenBounds().height() - dockHeight - Utils.dpToPx(context, 70)
+
+    /** Dragging an app out of Launchpad: a copy of the icon follows the finger; dropping it on the dock pins it. */
+    private val launchpadDrag = object : AppAdapter.AppDragListener {
+        private var app: App? = null
+
+        override fun onDragStart(app: App, icon: ImageView, rawX: Float, rawY: Float) {
+            this.app = app
+            val size = Utils.dpToPx(context, 64)
+            val ghost = ImageView(context).apply {
+                setImageDrawable(icon.drawable.constantState?.newDrawable()?.mutate() ?: icon.drawable)
+                scaleType = icon.scaleType
+                setPadding(icon.paddingLeft, icon.paddingTop, icon.paddingRight, icon.paddingBottom)
+                alpha = 0.92f
+                elevation = Utils.dpToPx(context, 8).toFloat()
+            }
+            val params = Utils.makeWindowParams(size, size, context, preferSecondaryDisplay)
+            params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            params.gravity = Gravity.TOP or Gravity.START
+            params.x = rawX.toInt() - size / 2
+            params.y = rawY.toInt() - size / 2
+            dragGhost = ghost
+            dragGhostParams = params
+            windowManager.addView(ghost, params)
+            ghost.animate().scaleX(1.12f).scaleY(1.12f).setDuration(120).start()
+        }
+
+        override fun onDragMove(rawX: Float, rawY: Float) {
+            val ghost = dragGhost ?: return
+            val params = dragGhostParams ?: return
+            params.x = rawX.toInt() - params.width / 2
+            params.y = rawY.toInt() - params.height / 2
+            windowManager.updateViewLayout(ghost, params)
+            if (overDock(rawY)) showDockLabel(getString(R.string.dock_add), rawX.toInt())
+            else hideDockLabel()
+        }
+
+        override fun onDragEnd(rawX: Float, rawY: Float, cancelled: Boolean) {
+            val dropped = app
+            app = null
+            hideDockLabel()
+            val ghost = dragGhost
+            dragGhost = null
+            dragGhostParams = null
+            ghost?.animate()?.alpha(0f)?.scaleX(0.6f)?.scaleY(0.6f)?.setDuration(160)?.withEndAction {
+                try {
+                    windowManager.removeViewImmediate(ghost)
+                } catch (_: IllegalArgumentException) {
+                }
+            }?.start()
+            if (!cancelled && dropped != null && overDock(rawY) &&
+                pinnedApps.none { it.packageName == dropped.packageName }
+            ) {
+                AppUtils.pinApp(context, dropped, AppUtils.DOCK_PINNED_LIST)
+                loadPinnedApps()
+                updateRunningTasks(true)
+            }
+        }
+    }
     private var dockDragDy = 0f
 
     private val dockDragHelper by lazy {
@@ -867,6 +933,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     override fun onAppLongClicked(app: App, view: View) {
+        if (dragGhost != null) return
         if (app.packageName != "$packageName.calc") {
             showAppContextMenu(app, view)
         }
@@ -1586,7 +1653,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
             override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
                 (holder.itemView as RecyclerView).adapter =
-                    AppAdapter(context, chunks[position], this@DockService, true, iconPackUtils)
+                    AppAdapter(context, chunks[position], this@DockService, true, iconPackUtils, launchpadDrag)
             }
         }
         drawerShowing = "pages:${chunks.size}:$perPage"

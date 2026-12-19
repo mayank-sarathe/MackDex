@@ -494,4 +494,5 @@
     <string name="dock_magnification_title">Magnification</string>
     <string name="dock_magnification_summary">Icons swell under a mouse pointer, as on a Mac.</string>
     <string name="dock_remove">Remove</string>
+    <string name="dock_add">Keep in Dock</string>
 </resources>

@@ -26,13 +26,21 @@ class AppAdapter(
     private var apps: List<App>,
     private val listener: OnAppClickListener,
     private val large: Boolean,
-    private val iconPackUtils: IconPackUtils?
+    private val iconPackUtils: IconPackUtils?,
+    /** Lets an icon be held and dragged out of the list, as Launchpad does; null for plain lists. */
+    private val dragListener: AppDragListener? = null
 ) : RecyclerView.Adapter<AppAdapter.ViewHolder>() {
     private val allApps: ArrayList<App> = ArrayList(apps)
     private var iconBackground = 0
     private val iconPadding: Int
     private val singleLine: Boolean
     private lateinit var query: String
+
+    interface AppDragListener {
+        fun onDragStart(app: App, icon: ImageView, rawX: Float, rawY: Float)
+        fun onDragMove(rawX: Float, rawY: Float)
+        fun onDragEnd(rawX: Float, rawY: Float, cancelled: Boolean)
+    }
 
     interface OnAppClickListener {
         fun onAppClicked(app: App, item: View)
@@ -161,10 +169,45 @@ class AppAdapter(
                 listener.onAppLongClicked(app, view)
                 true
             }
+            val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+            var downX = 0f
+            var downY = 0f
+            var downAt = 0L
+            var dragging = false
             itemView.setOnTouchListener { view, event ->
                 if (event.buttonState == MotionEvent.BUTTON_SECONDARY) {
                     listener.onAppLongClicked(app, view)
                     return@setOnTouchListener true
+                }
+                val drag = dragListener ?: return@setOnTouchListener false
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = event.rawX; downY = event.rawY
+                        downAt = event.eventTime; dragging = false
+                        // Held still for a moment: this is a drag, not a swipe of the pages.
+                        view.postDelayed({
+                            if (view.isPressed && !dragging) view.parent?.requestDisallowInterceptTouchEvent(true)
+                        }, 230)
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (!dragging && event.eventTime - downAt >= 220 &&
+                            Math.hypot((event.rawX - downX).toDouble(), (event.rawY - downY).toDouble()) > slop
+                        ) {
+                            dragging = true
+                            view.cancelLongPress()
+                            view.parent?.requestDisallowInterceptTouchEvent(true)
+                            drag.onDragStart(app, iconIv, event.rawX, event.rawY)
+                        }
+                        if (dragging) {
+                            drag.onDragMove(event.rawX, event.rawY)
+                            return@setOnTouchListener true
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
+                        dragging = false
+                        drag.onDragEnd(event.rawX, event.rawY, event.actionMasked == MotionEvent.ACTION_CANCEL)
+                        return@setOnTouchListener true
+                    }
                 }
                 false
             }

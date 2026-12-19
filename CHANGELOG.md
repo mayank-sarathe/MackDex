@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Launchpad: hold an app and drag it onto the dock to pin it. A "Keep in Dock" label shows over the drop zone.
+
 - Dock: drag a pinned app up and off the dock to unpin it. A "Remove" label shows once it is far enough, and the icon fades away with a poof on release.
 
 - Dock: magnification now eases in and out, and pinned apps can be dragged sideways to reorder them. The order is saved.
