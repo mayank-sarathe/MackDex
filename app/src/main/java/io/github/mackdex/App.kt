@@ -36,5 +36,6 @@ class App : Application() {
             uncaughtExceptionHandler.uncaughtException(thread, exception)
         }
         super.onCreate()
+        io.github.mackdex.privileged.AdbShell.init(this)
     }
 }

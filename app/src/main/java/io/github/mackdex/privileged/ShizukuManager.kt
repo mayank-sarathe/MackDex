@@ -50,8 +50,11 @@ object ShizukuManager {
         val allOk: Boolean get() = failed.isEmpty()
     }
 
+    /** True when MackDex's own adb connection works, so no other app is needed. */
+    val builtInAvailable: Boolean get() = try { AdbShell.isAvailable() } catch (_: Exception) { false }
+
     val isRunning: Boolean
-        get() = try {
+        get() = builtInAvailable || try {
             Shizuku.pingBinder()
         } catch (e: Exception) {
             Log.w(TAG, "pingBinder failed", e)
@@ -59,8 +62,8 @@ object ShizukuManager {
         }
 
     val hasPermission: Boolean
-        get() = try {
-            isRunning && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        get() = builtInAvailable || try {
+            Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         } catch (e: Exception) {
             Log.w(TAG, "checkSelfPermission failed", e)
             false
@@ -130,6 +133,15 @@ object ShizukuManager {
 
     /** Runs one shell command as the Shizuku user (shell or root). Never throws. */
     suspend fun exec(command: String, timeoutMs: Long = COMMAND_TIMEOUT_MS): CommandResult {
+        if (builtInAvailable) return withContext(Dispatchers.IO) {
+            try {
+                val o = AdbShell.run(command, timeoutMs.toInt())
+                CommandResult(command, if (o.exitOk) 0 else 1, o.text.trim(), "")
+            } catch (e: Exception) {
+                Log.w(TAG, "Built-in adb failed: $command", e)
+                CommandResult(command, -1, "", "", "${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
         if (!hasPermission)
             return CommandResult(command, -1, "", "", "Shizuku permission not granted")
         return withContext(Dispatchers.IO) {

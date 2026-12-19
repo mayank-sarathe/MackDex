@@ -1,0 +1,198 @@
+package io.github.mackdex.privileged
+
+import android.content.Context
+import android.util.Base64
+import android.util.Log
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.File
+import java.math.BigInteger
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.KeyFactory
+import java.security.KeyPair
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.security.interfaces.RSAPublicKey
+import java.security.spec.PKCS8EncodedKeySpec
+import java.security.spec.RSAPublicKeySpec
+
+/**
+ * MackDex's own shell-level access: a small client for Android's debug bridge protocol that talks to
+ * the device's adb daemon on localhost, so no other app is needed. The daemon has to be listening
+ * on TCP (`adb tcpip 5555` once after each boot, from any computer, or Wireless debugging).
+ *
+ * Written for MackDex from the public adb protocol (AOSP "adb/protocol.txt"); the key format and
+ * signing follow AOSP's libadb.
+ */
+object AdbShell {
+    private const val TAG = "MackDex/AdbShell"
+    const val DEFAULT_PORT = 5555
+
+    private const val A_CNXN = 0x4e584e43
+    private const val A_AUTH = 0x48545541
+    private const val A_OPEN = 0x4e45504f
+    private const val A_OKAY = 0x59414b4f
+    private const val A_CLSE = 0x45534c43
+    private const val A_WRTE = 0x45545257
+    private const val VERSION = 0x01000000
+    private const val MAX_DATA = 256 * 1024
+    private const val AUTH_TOKEN = 1
+    private const val AUTH_SIGNATURE = 2
+    private const val AUTH_RSAPUBLICKEY = 3
+    private val SHA1_PREFIX = byteArrayOf(
+        0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e, 0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14
+    )
+
+    @Volatile private var appContext: Context? = null
+    @Volatile private var port = DEFAULT_PORT
+    @Volatile private var lastCheck = 0L
+    @Volatile private var lastResult = false
+
+    fun init(context: Context) { appContext = context.applicationContext }
+
+    fun setPort(p: Int) { port = p; lastCheck = 0 }
+
+    /** True when the debug daemon answers on localhost and accepts MackDex's key. Cached for a few seconds. */
+    fun isAvailable(): Boolean {
+        val now = System.currentTimeMillis()
+        if (now - lastCheck < 4_000) return lastResult
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            // Network calls are not allowed on the main thread: answer from the last check and refresh.
+            lastCheck = now
+            Thread { refresh() }.start()
+            return lastResult
+        }
+        return refresh()
+    }
+
+    private fun refresh(): Boolean {
+        lastResult = try { run("true", 2_500).exitOk } catch (e: Exception) { Log.d(TAG, "not available: ${e.javaClass.simpleName}: ${e.message}"); false }
+        Log.d(TAG, "available=$lastResult")
+        lastCheck = System.currentTimeMillis()
+        return lastResult
+    }
+
+    class Output(val text: String, val exitOk: Boolean)
+
+    /** Runs one shell command as the shell user. Throws on connection or authentication failure. */
+    fun run(command: String, timeoutMs: Int = 8_000): Output {
+        val ctx = appContext ?: throw IllegalStateException("AdbShell.init was not called")
+        val key = key(ctx)
+        Socket().use { socket ->
+            socket.tcpNoDelay = true
+            socket.connect(InetSocketAddress("127.0.0.1", port), 1_500)
+            socket.soTimeout = timeoutMs
+            val input = DataInputStream(socket.getInputStream())
+            val output = socket.getOutputStream()
+            fun send(cmd: Int, a0: Int, a1: Int, data: ByteArray = ByteArray(0)) {
+                val b = ByteBuffer.allocate(24 + data.size).order(ByteOrder.LITTLE_ENDIAN)
+                var sum = 0
+                data.forEach { sum += it.toInt() and 0xFF }
+                b.putInt(cmd).putInt(a0).putInt(a1).putInt(data.size).putInt(sum).putInt(cmd xor -1).put(data)
+                output.write(b.array()); output.flush()
+            }
+            class Msg(val cmd: Int, val a0: Int, val a1: Int, val data: ByteArray)
+            fun read(): Msg {
+                val h = ByteArray(24); input.readFully(h)
+                val b = ByteBuffer.wrap(h).order(ByteOrder.LITTLE_ENDIAN)
+                val cmd = b.int; val a0 = b.int; val a1 = b.int; val len = b.int
+                val data = ByteArray(len); if (len > 0) input.readFully(data)
+                return Msg(cmd, a0, a1, data)
+            }
+
+            send(A_CNXN, VERSION, MAX_DATA, "host::mackdex\u0000".toByteArray())
+            var msg = read()
+            var triedKey = false
+            while (msg.cmd == A_AUTH && msg.a0 == AUTH_TOKEN) {
+                if (!triedKey) {
+                    triedKey = true
+                    send(A_AUTH, AUTH_SIGNATURE, 0, sign(key, msg.data))
+                } else {
+                    // Unknown key: offer it; the device asks the person to allow it once.
+                    socket.soTimeout = 60_000
+                    send(A_AUTH, AUTH_RSAPUBLICKEY, 0, publicKeyBlob(key))
+                }
+                msg = read()
+            }
+            if (msg.cmd != A_CNXN) throw IllegalStateException("adb did not accept the connection")
+            socket.soTimeout = timeoutMs
+
+            send(A_OPEN, 1, 0, "shell,v2,raw:$command\u0000".toByteArray())
+            msg = read()
+            if (msg.cmd != A_OKAY) throw IllegalStateException("adb refused the shell")
+            val remote = msg.a0
+            val out = ByteArrayOutputStream()
+            var exit = 0
+            while (true) {
+                msg = read()
+                when (msg.cmd) {
+                    A_WRTE -> {
+                        send(A_OKAY, 1, remote)
+                        // shell v2 framing: 1 byte id (1 stdout, 2 stderr, 3 exit), 4 byte length, payload.
+                        var i = 0
+                        val d = msg.data
+                        while (i + 5 <= d.size) {
+                            val id = d[i].toInt()
+                            val len = ByteBuffer.wrap(d, i + 1, 4).order(ByteOrder.LITTLE_ENDIAN).int
+                            if (i + 5 + len > d.size) break
+                            when (id) {
+                                1, 2 -> out.write(d, i + 5, len)
+                                3 -> if (len > 0) exit = d[i + 5].toInt()
+                            }
+                            i += 5 + len
+                        }
+                    }
+                    A_CLSE -> { send(A_CLSE, 1, remote); break }
+                    else -> {}
+                }
+            }
+            return Output(out.toString("UTF-8"), exit == 0)
+        }
+    }
+
+    private fun key(context: Context): KeyPair {
+        val file = File(context.filesDir, "adb_key")
+        if (file.exists()) {
+            try {
+                val bytes = file.readBytes()
+                val len = ByteBuffer.wrap(bytes, 0, 4).int
+                val priv = KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(bytes.copyOfRange(4, 4 + len)))
+                val pubBytes = bytes.copyOfRange(4 + len, bytes.size)
+                val pub = KeyFactory.getInstance("RSA").generatePublic(java.security.spec.X509EncodedKeySpec(pubBytes))
+                return KeyPair(pub, priv)
+            } catch (e: Exception) { Log.w(TAG, "Stored key unreadable, making a new one", e) }
+        }
+        val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val priv = pair.private.encoded; val pub = pair.public.encoded
+        file.writeBytes(ByteBuffer.allocate(4).putInt(priv.size).array() + priv + pub)
+        file.setReadable(false, false); file.setReadable(true, true)
+        return pair
+    }
+
+    private fun sign(key: KeyPair, token: ByteArray): ByteArray =
+        Signature.getInstance("NONEwithRSA").run {
+            initSign(key.private); update(SHA1_PREFIX + token); sign()
+        }
+
+    /** The public key in the layout adbd expects: a C struct of 32-bit words, then " name", base64 encoded. */
+    private fun publicKeyBlob(key: KeyPair): ByteArray {
+        val pub = key.public as RSAPublicKey
+        val n = pub.modulus
+        val words = 64
+        val r32 = BigInteger.ONE.shiftLeft(32)
+        val n0inv = n.mod(r32).modInverse(r32).negate().mod(r32).toInt()
+        val rr = BigInteger.ONE.shiftLeft(2048 * 2).mod(n)
+        val b = ByteBuffer.allocate(4 + 4 + 4 * words + 4 * words + 4).order(ByteOrder.LITTLE_ENDIAN)
+        b.putInt(words).putInt(n0inv)
+        fun putWords(v: BigInteger) {
+            var x = v
+            repeat(words) { b.putInt(x.mod(r32).toInt()); x = x.shiftRight(32) }
+        }
+        putWords(n); putWords(rr)
+        b.putInt(pub.publicExponent.toInt())
+        return (Base64.encodeToString(b.array(), Base64.NO_WRAP) + " mackdex@tablet\u0000").toByteArray()
+    }
+}
