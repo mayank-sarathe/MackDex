@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Launchpad: drag an icon beside another to reorder, or onto the middle of another to make a folder. Tap a folder to open it, rename it in the box at the top, and drag an app out of it to take it back. The arrangement is saved.
+- The Quick Settings tile "MackDex desktop" now uses the M logo.
+
 - Launchpad: hold an app and drag it onto the dock to pin it. A "Keep in Dock" label shows over the drop zone.
 
 - Dock: drag a pinned app up and off the dock to unpin it. A "Remove" label shows once it is far enough, and the icon fades away with a poof on release.

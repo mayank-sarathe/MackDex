@@ -229,6 +229,120 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var dockLabel: TextView? = null
     private var draggingDockIcon = false
 
+    private val launchpadStore by lazy { io.github.mackdex.launchpad.LaunchpadLayout(context) }
+    private var launchpadEntries: List<io.github.mackdex.launchpad.LaunchpadLayout.Entry> = emptyList()
+    private var launchpadVersion = 0
+    private var folderPopup: View? = null
+    private var folderPopupId: String? = null
+    private var folderPopupName: EditText? = null
+
+    private fun isFolder(app: App) = app.packageName.startsWith(io.github.mackdex.launchpad.LaunchpadLayout.KEY_PREFIX)
+
+    /** A folder is shown as an app whose icon is its contents, so the grid needs no special case. */
+    private fun launchpadItem(entry: io.github.mackdex.launchpad.LaunchpadLayout.Entry): App = when (entry) {
+        is io.github.mackdex.launchpad.LaunchpadLayout.Entry.Single -> entry.app
+        is io.github.mackdex.launchpad.LaunchpadLayout.Entry.Group -> App(
+            entry.name, entry.key,
+            io.github.mackdex.launchpad.FolderIconDrawable(entry.apps.map { it.icon })
+        )
+    }
+
+    private fun refreshLaunchpad() {
+        launchpadVersion++
+        if (appMenuVisible && pagedMode) showLaunchpadPages()
+    }
+
+    private fun screenRectOf(view: View): android.graphics.Rect {
+        val spot = IntArray(2)
+        view.getLocationOnScreen(spot)
+        return android.graphics.Rect(spot[0], spot[1], spot[0] + view.width, spot[1] + view.height)
+    }
+
+    /** The Launchpad icon under a point, with the place it occupies, or null. */
+    private fun launchpadHit(x: Float, y: Float): Pair<App, android.graphics.Rect>? {
+        for (p in 0 until appsGv.childCount) {
+            val page = appsGv.getChildAt(p) as? RecyclerView ?: continue
+            if (!screenRectOf(page).contains(x.toInt(), y.toInt())) continue
+            val adapter = page.adapter as? AppAdapter ?: continue
+            for (i in 0 until page.childCount) {
+                val child = page.getChildAt(i)
+                val rect = screenRectOf(child)
+                if (rect.contains(x.toInt(), y.toInt()))
+                    return adapter.appAt(page.getChildAdapterPosition(child))?.let { it to rect }
+            }
+        }
+        return null
+    }
+
+    /** An icon was dropped on Launchpad: onto another icon makes a folder, beside it reorders. */
+    private fun arrangeDrop(dragged: App, x: Float, y: Float) {
+        val (target, rect) = launchpadHit(x, y) ?: return
+        if (target.packageName == dragged.packageName) return
+        val keys = launchpadEntries.map { it.key }
+        val onCentre = Math.abs(x - rect.exactCenterX()) < rect.width() * 0.3f &&
+                Math.abs(y - rect.exactCenterY()) < rect.height() * 0.3f
+        if (onCentre && !isFolder(dragged)) launchpadStore.merge(keys, dragged.packageName, target.packageName)
+        else launchpadStore.reorder(keys, dragged.packageName, target.packageName, x > rect.exactCenterX())
+        refreshLaunchpad()
+    }
+
+    private fun showFolderPopup(id: String) {
+        hideFolderPopup()
+        val group = launchpadEntries.firstOrNull { it.key == io.github.mackdex.launchpad.LaunchpadLayout.KEY_PREFIX + id }
+                as? io.github.mackdex.launchpad.LaunchpadLayout.Entry.Group ?: return
+        fun dp(v: Int) = Utils.dpToPx(context, v)
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.menu_glass)
+            setPadding(dp(18), dp(14), dp(18), dp(18))
+        }
+        val name = EditText(context).apply {
+            setText(group.name)
+            setTextColor(0xFFFFFFFF.toInt())
+            textSize = 20f
+            gravity = Gravity.CENTER
+            background = null
+            isSingleLine = true
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+        }
+        folderPopupName = name
+        panel.addView(name, LinearLayout.LayoutParams(-1, -2))
+        val grid = RecyclerView(context).apply {
+            layoutManager = GridLayoutManager(context, 4)
+            adapter = AppAdapter(context, group.apps, this@DockService, true, iconPackUtils, launchpadDrag)
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
+        panel.addView(grid, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        val params = Utils.makeWindowParams(dp(560), -2, context, preferSecondaryDisplay)
+        params.flags = WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+        params.gravity = Gravity.CENTER
+        panel.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_OUTSIDE && dragGhost == null) hideFolderPopup()
+            false
+        }
+        windowManager.addView(panel, params)
+        folderPopup = panel
+        folderPopupId = id
+    }
+
+    private fun hideFolderPopup() {
+        val panel = folderPopup ?: return
+        val id = folderPopupId
+        val newName = folderPopupName?.text?.toString()
+        folderPopup = null; folderPopupId = null; folderPopupName = null
+        try {
+            windowManager.removeViewImmediate(panel)
+        } catch (_: IllegalArgumentException) {
+        }
+        if (id != null && newName != null && launchpadStore.folders[id]?.name != newName) {
+            launchpadStore.rename(id, newName)
+            refreshLaunchpad()
+        }
+    }
+
     private var dragGhost: ImageView? = null
     private var dragGhostParams: WindowManager.LayoutParams? = null
 
@@ -285,13 +399,23 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 } catch (_: IllegalArgumentException) {
                 }
             }?.start()
-            if (!cancelled && dropped != null && overDock(rawY) &&
-                pinnedApps.none { it.packageName == dropped.packageName }
-            ) {
-                AppUtils.pinApp(context, dropped, AppUtils.DOCK_PINNED_LIST)
-                loadPinnedApps()
-                updateRunningTasks(true)
-            }
+            if (cancelled || dropped == null) return
+            val folderId = folderPopupId
+            if (overDock(rawY)) {
+                if (!isFolder(dropped) && pinnedApps.none { it.packageName == dropped.packageName }) {
+                    AppUtils.pinApp(context, dropped, AppUtils.DOCK_PINNED_LIST)
+                    loadPinnedApps()
+                    updateRunningTasks(true)
+                }
+            } else if (folderId != null) {
+                // Dragged out of an open folder: it goes back to the grid.
+                val panel = folderPopup
+                if (panel != null && !screenRectOf(panel).contains(rawX.toInt(), rawY.toInt())) {
+                    launchpadStore.removeFromFolder(folderId, dropped.packageName, launchpadEntries.map { it.key })
+                    hideFolderPopup()
+                    refreshLaunchpad()
+                }
+            } else arrangeDrop(dropped, rawX, rawY)
         }
     }
     private var dockDragDy = 0f
@@ -925,6 +1049,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     override fun onAppClicked(app: App, item: View) {
+        if (isFolder(app)) {
+            showFolderPopup(app.packageName.removePrefix(io.github.mackdex.launchpad.LaunchpadLayout.KEY_PREFIX))
+            return
+        }
+        hideFolderPopup()
         if (app.packageName == "$packageName.calc") {
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("results", app.name))
@@ -933,7 +1062,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     override fun onAppLongClicked(app: App, view: View) {
-        if (dragGhost != null) return
+        if (dragGhost != null || isFolder(app)) return
         if (app.packageName != "$packageName.calc") {
             showAppContextMenu(app, view)
         }
@@ -1540,6 +1669,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     fun hideAppMenu() {
+        hideFolderPopup()
         openFolder = null
         searchEt.setText("")
         windowManager.removeView(appMenu)
@@ -1626,8 +1756,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val columns = 7
         val rows = (pageHeight / Utils.dpToPx(context, 112)).coerceAtLeast(1)
         val perPage = columns * rows
-        val chunks = drawerApps.sortedBy { it.name.lowercase() }.chunked(perPage)
-        if (drawerShowing == "pages:${chunks.size}:$perPage" && pagedMode) return
+        val entries = launchpadStore.arrange(drawerApps)
+        launchpadEntries = entries
+        val chunks = entries.map { launchpadItem(it) }.chunked(perPage)
+        if (drawerShowing == "pages:${chunks.size}:$perPage:$launchpadVersion" && pagedMode) {
+            // Opened again: start on the first page, snapped, however it was left.
+            appsGv.scrollToPosition(0)
+            return
+        }
         folderHeader.visibility = View.GONE
         if (!pagedMode) {
             pagedMode = true
@@ -1656,7 +1792,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     AppAdapter(context, chunks[position], this@DockService, true, iconPackUtils, launchpadDrag)
             }
         }
-        drawerShowing = "pages:${chunks.size}:$perPage"
+        drawerShowing = "pages:${chunks.size}:$perPage:$launchpadVersion"
         pageDots.removeAllViews()
         val dot = Utils.dpToPx(context, 7)
         repeat(chunks.size) {

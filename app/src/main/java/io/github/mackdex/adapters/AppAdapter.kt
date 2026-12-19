@@ -92,7 +92,11 @@ class AppAdapter(
             viewHolder.iconIv.setImageDrawable(iconPackUtils.getAppThemedIcon(app.packageName))
         else
             viewHolder.iconIv.setImageDrawable(app.icon)
-        if (iconBackground != -1) {
+        val isFolder = app.packageName.startsWith(io.github.mackdex.launchpad.LaunchpadLayout.KEY_PREFIX)
+        if (isFolder) {
+            viewHolder.iconIv.setPadding(0, 0, 0, 0)
+            viewHolder.iconIv.background = null
+        } else if (iconBackground != -1) {
             viewHolder.iconIv.setPadding(iconPadding, iconPadding, iconPadding, iconPadding)
             viewHolder.iconIv.setBackgroundResource(iconBackground)
             ColorUtils.applyColor(
@@ -106,6 +110,8 @@ class AppAdapter(
     override fun getItemCount(): Int {
         return apps.size
     }
+
+    fun appAt(position: Int): App? = apps.getOrNull(position)
 
     /** The first app currently shown, which Enter launches from the search box. */
     fun firstApp(): App? = apps.firstOrNull()
