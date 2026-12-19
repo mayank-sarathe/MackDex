@@ -46,9 +46,11 @@ object ZshSetup {
     }
 
     /** The user's startup file: prompt, completion, history and a few aliases. */
-    fun writeConfig(context: Context, mac: Boolean, user: String, host: String): File {
+    fun writeConfig(context: Context, user: String, host: String): File {
         val home = File(context.filesDir, "zsh/home").apply { mkdirs() }
-        val prompt = if (mac) "%F{green}%n@mackdex%f %F{blue}%1~%f %# " else "%F{green}%~%f %# "
+        // Two lines, like a modern shell prompt: the folder in teal, then a green arrow to type after.
+        val prompt = "%F{#4fc1b9}%~%f"
+        val arrow = "%F{green}❯%f "
         File(home, ".zshrc").writeText(
             """
             # Written by MackDex each time the terminal opens; put your own settings in ~/.zshrc.local
@@ -62,8 +64,12 @@ object ZshSetup {
             compdef _files ls
             zstyle ':completion:*' menu select
             zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
-            PROMPT='$prompt'
-            precmd() { print -Pn "\e]0;$user@$host:%~\a" }
+            PROMPT="$prompt"$'\n'"$arrow"
+            precmd() {
+              print -Pn "\e]0;$user@$host:%~\a"
+              [[ -n ${'$'}_mdx_first ]] && print
+              _mdx_first=1
+            }
             alias ll='ls -la'
             alias la='ls -A'
             alias ..='cd ..'

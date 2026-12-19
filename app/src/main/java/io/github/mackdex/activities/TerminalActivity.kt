@@ -72,8 +72,8 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
         root.addView(View(this), LinearLayout.LayoutParams(-1, dp(80)))
         setContentView(root)
 
-        val home = filesDir.absolutePath
-        val who = termUser() + "@" + Build.MODEL.replace(' ', '-')
+        val home = filesDir.canonicalPath
+        val who = termUser() + "@" + hostName()
         val zsh = io.github.mackdex.utils.ZshSetup.binary(this)?.takeIf { io.github.mackdex.utils.ZshSetup.prepare(this) }
         session = if (zsh != null) startZsh(zsh, home) else startSh(home, who)
         view.attachSession(session)
@@ -82,8 +82,8 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
 
     /** zsh, the default shell where the app carries it (arm64). */
     private fun startZsh(zsh: java.io.File, home: String): TerminalSession {
-        val host = Build.MODEL.replace(' ', '-')
-        val zdot = io.github.mackdex.utils.ZshSetup.writeConfig(this, mac, termUser(), host)
+        val host = hostName()
+        val zdot = io.github.mackdex.utils.ZshSetup.writeConfig(this, termUser(), host)
         val env = arrayOf(
             "HOME=$home", "ZDOTDIR=${zdot.absolutePath}", "TERM=xterm-256color", "COLORTERM=truecolor",
             "LANG=en_US.UTF-8", "PATH=/system/bin:/system/xbin:/vendor/bin", "TMPDIR=${cacheDir.absolutePath}",
@@ -108,6 +108,10 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
         return TerminalSession("/system/bin/sh", home, arrayOf("sh"), env, 2000, this)
     }
 
+    /** The device's own name (Settings, About), with dashes for spaces, else its model. */
+    private fun hostName(): String = (android.provider.Settings.Global.getString(contentResolver, "device_name")
+        ?: Build.MODEL).trim().replace(Regex("\\s+"), "-")
+
     private fun termUser() = PreferenceManager.getDefaultSharedPreferences(this).getString("user_name", "")
         .orEmpty().trim().substringBefore(' ').lowercase().ifEmpty { "user" }
 
@@ -126,7 +130,7 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
         }
         bar.addView(headerButton("＋") { newWindow() }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
         titleTv = TextView(this).apply {
-            text = termUser() + "@" + Build.MODEL.replace(' ', '-') + ":~"; setTextColor(0xFFCFE3EA.toInt())
+            text = termUser() + "@" + hostName() + ":~"; setTextColor(0xFFCFE3EA.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setTypeface(typeface, Typeface.BOLD); maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
         }

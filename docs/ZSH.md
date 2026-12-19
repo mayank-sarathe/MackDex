@@ -59,8 +59,10 @@ Run on a real device after every rebuild; a failure in any step blocks the relea
 | 7 | Pass (tested in a pty): `cat dock_p<Tab>` completes `dock_pinned.lst`, `cd zs<Tab>` completes `zsh/`. 1,488 completion functions load, 27 folders on `fpath`. Android does not let an app list `/`, so completion inside `/` finds nothing (not a zsh fault). |
 | 8 | Pass: commands are written to `files/.zsh_history` when the shell exits. |
 | 9 | Pass: `compinit` runs without warnings. |
-| 10 | Pass: colours and window title work. Ctrl+C and `exit` not retested by hand. |
-| 11 | Not tested on non-arm64 hardware; the code path (no `libzsh.so` means `sh`) is the one that shipped in 0.2.0 and was tested then. |
-| 12 | Not tested yet. |
+| 10 | Pass: colours and window title work; Ctrl+C stops `sleep 60` (shows `^C`); `exit` closes the window. |
+| 11 | Pass (simulated): a build without `libzsh.so` opens `/system/bin/sh` with no crash. Not run on real 32-bit hardware. |
+| 12 | Pass: installing over an existing install keeps `~/.zshrc.local` (alias worked after the update). |
 
 Known limits: Android's `ls` is toybox, so only file names complete for `ls`; no `git`, `curl` or `python`, so Oh My Zsh will not run; `/` cannot be listed by apps.
+
+The prompt is two lines (folder, then a green arrow) on every layout, and the title shows the device name from Settings. Put your own settings in `~/.zshrc.local`.
