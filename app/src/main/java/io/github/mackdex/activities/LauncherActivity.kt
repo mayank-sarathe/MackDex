@@ -200,7 +200,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
         if (intent.hasCategory(Intent.CATEGORY_HOME)) sendBroadcast(
             Intent(LAUNCHER_ACTION).setPackage(packageName).putExtra("action", LAUNCHER_HOME)
         )
-        if (intent.getBooleanExtra("choose_layout", false)) askForLayout(true)
+        if ((intent.getBooleanExtra("choose_layout", false) && DeviceUtils.startedByMackDex(this))) askForLayout(true)
     }
 
     private var layoutDialog: android.app.AlertDialog? = null
@@ -287,7 +287,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
         window.decorView.post { io.github.mackdex.utils.ServiceHealth.check(window.decorView) }
         serviceBtn.visibility =
             if (DeviceUtils.isAccessibilityServiceEnabled(this)) View.GONE else View.VISIBLE
-        askForLayout(intent.getBooleanExtra("choose_layout", false))
+        askForLayout((intent.getBooleanExtra("choose_layout", false) && DeviceUtils.startedByMackDex(this)))
 
         loadDesktopApps()
         widgets.onStart()

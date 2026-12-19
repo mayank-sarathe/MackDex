@@ -762,4 +762,6 @@
     <string name="radio_pair_failed">Pairing did not finish</string>
     <string name="radio_wifi_failed">Could not join %1$s. Check the password.</string>
     <string name="launch_failed">Could not open that.</string>
+    <string name="adb_keep_tcp">Keep window control when Wi-Fi is off</string>
+    <string name="adb_keep_tcp_summary">MackDex controls windows through Android\'s debug link. On: the link stays up without Wi-Fi, by opening the debug port (5555) on the network until the next restart; a device that is not already trusted still needs you to tap Allow on this tablet. Off: the port is not opened, and window control stops whenever Wi-Fi or Wireless debugging drops. Takes effect after a restart.</string>
 </resources>

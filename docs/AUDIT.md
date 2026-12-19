@@ -63,7 +63,7 @@ Not covered: the vendored Termux modules (`terminal-emulator`, `terminal-view`),
 | The watchdog treated a command that failed as an empty answer. A failed read of the accessibility list would have rewritten it with only MackDex in it, dropping other apps' services; one failed `pm path` ended the helper. It also retried for ever at full pace. | `EngineMain.watch`, `EngineMain.sh` |
 | A helper started by an older build kept running after an update. | `Engine.buildStamp`, `EngineMain.PROTOCOL` |
 | Desktop icon menu: App info, Uninstall and Freeze used the app's name where its package was needed, so they did nothing. | `LauncherActivity` |
-| The bottom hot corner tested the top corner and never fired. | `DockService` |
+| The bottom hot corner tested the top corner and never fired; under a full-width taskbar its window was also covered by the bar and could not be reached. | `DockService.createHotCorners` |
 | Releasing Alt or Cmd did not pick the highlighted window in the app switcher. | `DockService.onKeyEvent` |
 | Right-click on a dock icon did nothing (its handler was replaced by the drag handler). | `DockAppAdapter` |
 | Account: asking for another tab while the window was open was ignored; resizing the window lost what was typed. | `AccountActivity`, manifest |
@@ -81,6 +81,9 @@ Not covered: the vendored Termux modules (`terminal-emulator`, `terminal-view`),
 |---|---|
 | A Wi-Fi password was written to the log when the connect command failed. | `RadioPages.shell` |
 | The adb key the tablet trusts for MackDex, and the helper's secret, were included in cloud backup and device transfer. | `backup_rules.xml`, `data_extraction_rules.xml` |
+| Whatever listened on port 5555 was taken for the debug daemon. Another app that took the port first after a restart would have been handed MackDex's commands. The port is used only when Android reports the daemon is listening there. | `AdbShell.plainPortTrusted` |
+| Discovery took the first Wireless debugging service on the network, which could be another device's. | `AdbPairing.isThisDevice` |
+| Another app could open the welcome pages (marking them as seen) or force the layout chooser. | `DeviceUtils.startedByMackDex` |
 
 ### Removed
 
@@ -92,11 +95,10 @@ Ordered by how much they matter. None of these was changed.
 
 **Security**
 
-- The debug daemon is left listening on TCP 5555 on every network interface until reboot (`AdbShell.enableTcp`). Only adb's key check stands between the local network and a shell. Needs a decision: stay on Wireless debugging, or make it a setting.
-- `discoverPort` accepts the first Wireless debugging service found on the network, which may be another device (`AdbPairing`).
-- A local app that binds port 5555 before the daemon does would receive MackDex's shell commands.
-- Terminal, Account and the desktop are exported; another app can open them and can mark the welcome screen as seen.
-- The adb key is a plain file in app storage, not in the Keystore.
+- The debug daemon listens on TCP 5555 on every network interface until reboot. Tested on the tablet: Android refuses to let the shell user limit it to the device (`service.adb.listen_addrs` cannot be set), and closing the port again restarts the daemon, which ends the helper. So it stays, behind a setting (Advanced, "Keep window control when Wi-Fi is off") and explained in the README. Only adb's key check, and the "Allow USB debugging?" prompt, stand between the network and a shell.
+- Over Wireless debugging the daemon presents a throw-away certificate, so there is nothing to pin: another app on the device that announces a look-alike service could be handed MackDex's commands in the short time after a restart before the daemon is in TCP mode. The helper cannot be started that way, so its secret is of no use to that app.
+- Terminal, Account and the desktop are still exported (the shell needs that to move their windows). Nothing in a start from another app is acted on any more, but another app can still open them.
+- The adb key is a file in app storage, not in the Keystore. It is out of backups now; moving it risks breaking an existing pairing and was left alone.
 
 **Battery and processor**
 

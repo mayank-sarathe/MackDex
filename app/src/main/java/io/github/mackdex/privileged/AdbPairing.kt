@@ -85,7 +85,12 @@ object AdbPairing {
         var found: Int? = null
         val resolveListener = object : NsdManager.ResolveListener {
             override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
-            override fun onServiceResolved(info: NsdServiceInfo) { found = info.port; latch.countDown() }
+            override fun onServiceResolved(info: NsdServiceInfo) {
+                // Any device on the network with Wireless debugging on announces the same service.
+                // Only this device's own is of use: its port is the one tried on localhost.
+                if (!isThisDevice(info)) return
+                found = info.port; latch.countDown()
+            }
         }
         val discovery = object : NsdManager.DiscoveryListener {
             override fun onStartDiscoveryFailed(type: String, errorCode: Int) { latch.countDown() }
@@ -106,6 +111,12 @@ object AdbPairing {
         }
         return found
     }
+
+    @Suppress("DEPRECATION")
+    private fun isThisDevice(info: NsdServiceInfo): Boolean = try {
+        val host = info.host
+        host != null && (host.isLoopbackAddress || java.net.NetworkInterface.getByInetAddress(host) != null)
+    } catch (e: Exception) { false }
 
     const val PAIRING_SERVICE = "_adb-tls-pairing._tcp"
     const val CONNECT_SERVICE = "_adb-tls-connect._tcp"

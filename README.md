@@ -210,6 +210,15 @@ You never install a second app. Nothing leaves your device.
 
 ---
 
+### What the debug link means for security
+
+MackDex controls windows through Android's own debug link (the one `adb` uses), which is why it needs no root and no extra app. It is worth knowing what that involves:
+
+- **The debug port is open on your network.** So that window control keeps working when Wi-Fi drops, MackDex puts the debug daemon into TCP mode, which listens on port 5555 until the next restart. Android does not let an app limit that to the device itself. A computer that is not already trusted still cannot get in on its own: the tablet shows "Allow USB debugging?" and you would have to tap Allow. Only ever tap Allow for a computer you are connecting yourself.
+- **You can turn that off.** Settings, Advanced, "Keep window control when Wi-Fi is off". With it off the port is not opened, and window control stops whenever Wi-Fi or Wireless debugging drops.
+- **The key stays on the device.** The key the tablet trusts for MackDex is stored in the app's private storage and is left out of backups and device transfers.
+- **MackDex checks who it is talking to as far as Android allows.** It only uses the plain debug port when Android itself reports that the debug daemon is listening there, and it ignores Wireless debugging services announced by other devices on the network.
+
 ## Install in five minutes
 
 You need **Android 11 or newer** and the APK from the [Releases page](https://github.com/mayank-sarathe/MackDex/releases).

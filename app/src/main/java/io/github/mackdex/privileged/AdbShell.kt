@@ -51,8 +51,42 @@ object AdbShell {
     @Volatile private var appContext: Context? = null
     @Volatile private var port = DEFAULT_PORT
     private const val PREF_TLS_PORT = "adb_tls_port"
+    private const val PREF_TCP_BOOT = "adb_tcp_boot"
+    private const val PREF_TCP_PROP_HIDDEN = "adb_tcp_prop_hidden"
+    const val PREF_KEEP_TCP = "adb_keep_tcp"
+
+    /** The port the system says the debug daemon listens on in TCP mode, or 0 when it is not in that mode (or will not say). */
+    private fun daemonTcpPort(): Int {
+        val value = try {
+            Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+                .invoke(null, "service.adb.tcp.port") as? String
+        } catch (e: Throwable) { null }
+            ?: try {
+                Runtime.getRuntime().exec(arrayOf("getprop", "service.adb.tcp.port")).inputStream.bufferedReader().use { it.readText() }
+            } catch (e: Throwable) { "" }
+        return value.trim().toIntOrNull() ?: 0
+    }
+
+    private fun bootCount(context: Context): Int =
+        android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+
+    /**
+     * Whether whatever listens on the plain port can be taken for the debug daemon. The plain
+     * protocol has no way for the daemon to prove who it is, so another app that took the port
+     * first (after a restart, before the daemon is in TCP mode) would be handed MackDex's
+     * commands. The system's own record of the daemon's port settles it; on a device that hides
+     * that record, the port is trusted only for the boot in which MackDex itself moved the
+     * daemon there.
+     */
+    private fun plainPortTrusted(): Boolean {
+        if (daemonTcpPort() == DEFAULT_PORT) return true
+        val ctx = appContext ?: return false
+        val prefs = android.preference.PreferenceManager.getDefaultSharedPreferences(ctx)
+        return prefs.getBoolean(PREF_TCP_PROP_HIDDEN, false) && prefs.getInt(PREF_TCP_BOOT, -2) == bootCount(ctx)
+    }
+
     private val candidatePorts: List<Int> get() = buildList {
-        add(DEFAULT_PORT)
+        if (plainPortTrusted()) add(DEFAULT_PORT)
         val saved = appContext?.let { android.preference.PreferenceManager.getDefaultSharedPreferences(it).getInt(PREF_TLS_PORT, 0) } ?: 0
         if (saved != 0) add(saved)
     }
@@ -121,7 +155,18 @@ object AdbShell {
         repeat(20) {
             Thread.sleep(500)
             port = DEFAULT_PORT
-            try { if (runOn("true", 2_000).exitOk) { lastResult = true; lastCheck = System.currentTimeMillis(); return true } } catch (_: Exception) {}
+            try {
+                if (runOn("true", 2_000).exitOk) {
+                    lastResult = true; lastCheck = System.currentTimeMillis()
+                    // Remember that this was MackDex's doing in this boot, and whether the system confirms it.
+                    appContext?.let { ctx ->
+                        android.preference.PreferenceManager.getDefaultSharedPreferences(ctx).edit()
+                            .putInt(PREF_TCP_BOOT, bootCount(ctx))
+                            .putBoolean(PREF_TCP_PROP_HIDDEN, daemonTcpPort() != DEFAULT_PORT).apply()
+                    }
+                    return true
+                }
+            } catch (_: Exception) {}
         }
         return false
     }

@@ -398,4 +398,14 @@ object DeviceUtils {
     fun getSettingsOverlaysAllowed(context: Context): Boolean {
         return getSecureSetting(context, SETTING_OVERLAYS, "0") == "1"
     }
+
+    /**
+     * True when [activity] was started by MackDex itself (or the system could not say). Screens
+     * that other apps are able to open use this before acting on anything the start asked for.
+     */
+    fun startedByMackDex(activity: android.app.Activity): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
+        val uid = activity.launchedFromUid
+        return uid == android.os.Process.myUid() || uid == android.os.Process.INVALID_UID
+    }
 }

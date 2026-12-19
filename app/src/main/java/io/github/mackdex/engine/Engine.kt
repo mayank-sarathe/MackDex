@@ -169,7 +169,8 @@ object Engine {
         }
         // Wireless debugging disappears when Wi-Fi is switched off or changes network, taking the helper's
         // starter with it. Move the daemon to plain TCP once, before starting the helper (which a restart would end).
-        if (AdbShell.viaWirelessDebugging) {
+        val keepTcp = android.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(AdbShell.PREF_KEEP_TCP, true)
+        if (AdbShell.viaWirelessDebugging && keepTcp) {
             if (AdbShell.enableTcp()) Log.i(TAG, "Debug daemon moved to TCP; independent of Wi-Fi now")
             else Log.w(TAG, "Could not move the debug daemon to TCP")
         }

@@ -1493,7 +1493,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         dockHandler.postDelayed(weatherTick, 15 * 60_000L)
     }
 
-    private val weatherTick = Runnable { updateWeatherButton() }
+    private val weatherTick = Runnable {
+        Log.d("MackDex/Weather", "Taskbar weather refresh")
+        updateWeatherButton()
+    }
 
     private val TERMINAL_KEY get() = "$packageName.terminal"
 
@@ -4454,14 +4457,20 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         topRightCorner!!.setOnHoverListener(HotCornersHoverListener("enable_corner_top_right"))
         bottomRightCorner!!.setOnHoverListener(HotCornersHoverListener("enable_corner_bottom_right"))
         updateCorners()
-        val cornersLayoutParams = Utils.makeWindowParams(
-            Utils.dpToPx(context, 2), -2, context,
-            preferSecondaryDisplay
-        )
-        cornersLayoutParams.gravity = Gravity.TOP or Gravity.END
-        windowManager.addView(topRightCorner, cornersLayoutParams)
-        cornersLayoutParams.gravity = Gravity.BOTTOM or Gravity.END
-        windowManager.addView(bottomRightCorner, cornersLayoutParams)
+        // A small square in the very corner, where a pointer pushed into the corner always ends
+        // up. It is the same kind of window as the bars and is added after them, so it lies on top
+        // of them: as an ordinary overlay it sat underneath a full-width taskbar and was never
+        // reached. Being only a few pixels, it does not get in the way of the bar's own buttons.
+        val size = Utils.dpToPx(context, 2)
+        fun cornerParams(gravity: Int) = Utils.makeWindowParams(size, size, context, preferSecondaryDisplay, true).also {
+            it.gravity = gravity
+            it.flags = it.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+            it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+        topRightCorner!!.minimumHeight = 0; topRightCorner!!.minHeight = 0
+        bottomRightCorner!!.minimumHeight = 0; bottomRightCorner!!.minHeight = 0
+        dockWindowManager().addView(topRightCorner, cornerParams(Gravity.TOP or Gravity.END))
+        dockWindowManager().addView(bottomRightCorner, cornerParams(Gravity.BOTTOM or Gravity.END))
     }
 
     @SuppressLint("ClickableViewAccessibility")

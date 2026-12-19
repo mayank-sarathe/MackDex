@@ -11,6 +11,12 @@
         android:title="@string/prefer_last_display" />
 
     <SwitchPreferenceCompat
+        android:defaultValue="true"
+        android:key="adb_keep_tcp"
+        android:summary="@string/adb_keep_tcp_summary"
+        android:title="@string/adb_keep_tcp" />
+
+    <SwitchPreferenceCompat
         android:defaultValue="false"
         android:key="custom_toasts"
         android:summary="@string/custom_toasts_summary"

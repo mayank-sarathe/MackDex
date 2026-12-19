@@ -63,7 +63,9 @@ class AccountActivity : AppCompatActivity() {
     private lateinit var tabs: LinearLayout
     private var tab = 0
     private var contactType = 0
-    private val welcome by lazy { intent.getBooleanExtra(EXTRA_WELCOME, false) }
+    // Only MackDex itself may ask for the welcome pages: the window can be opened by other apps
+    // (the shell needs that to move it), and one of them must not be able to mark them as seen.
+    private val welcome by lazy { intent.getBooleanExtra(EXTRA_WELCOME, false) && io.github.mackdex.utils.DeviceUtils.startedByMackDex(this) }
     private var welcomePage = 0
 
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->

@@ -12,6 +12,9 @@ A line-by-line audit of the whole codebase; the full list of what was found, fix
 - The weather button refreshes again (it used to load once), the bottom hot corner works, releasing Alt or Cmd picks a window in the app switcher, right-click works on dock icons, and App info, Uninstall and Freeze work from the desktop icon menu.
 - A Wi-Fi password is no longer written to the log when connecting fails, and the adb key is excluded from backups.
 - Number settings with an empty or invalid value fall back to their default instead of stopping the shell.
+- The bottom hot corner now works under a full-width taskbar too: both corners are small squares on top of the bars instead of strips underneath them.
+- Security of the debug link: the plain debug port is only used when Android reports that the debug daemon is listening on it, Wireless debugging services of other devices on the network are ignored, and a new setting (Advanced, "Keep window control when Wi-Fi is off") lets you stop MackDex from opening the debug port on the network. The README explains what the link means for security.
+- Other apps can no longer make MackDex show its welcome pages or the layout chooser.
 
 ## 0.2.1 (2026-12-20)
 
