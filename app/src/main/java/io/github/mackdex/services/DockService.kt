@@ -463,14 +463,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             override fun isItemViewSwipeEnabled() = false
             override fun getMovementFlags(rv: RecyclerView, vh: RecyclerView.ViewHolder) =
                 makeMovementFlags(
-                    if (vh.adapterPosition in 0 until pinnedApps.size)
+                    if (vh.adapterPosition in 1..pinnedApps.size)
                         ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT or ItemTouchHelper.UP else 0, 0
                 )
 
             override fun onMove(
                 rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder
             ): Boolean {
-                if (target.adapterPosition !in 0 until pinnedApps.size) return false
+                if (target.adapterPosition !in 1..pinnedApps.size) return false
                 (rv.adapter as? DockAppAdapter)?.move(vh.adapterPosition, target.adapterPosition)
                 return true
             }
@@ -515,13 +515,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     AppUtils.unpinApp(context, leaving.packageName, AppUtils.DOCK_PINNED_LIST)
                     (rv.adapter as? DockAppAdapter)?.let { ad ->
                         AppUtils.reorderPinned(context, AppUtils.DOCK_PINNED_LIST,
-                            ad.packageNames(pinnedApps.size).filter { it != leaving.packageName })
+                            ad.packageNames(pinnedApps.size + 1).filter { it != leaving.packageName && it != TERMINAL_KEY })
                     }
                     loadPinnedApps()
                     updateRunningTasks(true)
                     return
                 }
-                val order = (rv.adapter as? DockAppAdapter)?.packageNames(pinnedApps.size) ?: return
+                val order = (rv.adapter as? DockAppAdapter)?.packageNames(pinnedApps.size + 1)?.filter { it != TERMINAL_KEY } ?: return
                 AppUtils.reorderPinned(context, AppUtils.DOCK_PINNED_LIST, order)
                 loadPinnedApps()
                 updateRunningTasks(true)
@@ -538,7 +538,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val bar = dock ?: return emptyList()
         val icons = ArrayList<ImageView>()
         icons += bar.findViewById<ImageView>(R.id.dock_heart_btn)
-        icons += bar.findViewById<ImageView>(R.id.dock_terminal_btn)
         icons += bar.findViewById<ImageView>(R.id.dock_finder_btn)
         icons += appsBtn
         for (index in 0 until tasksGv.childCount)
@@ -631,12 +630,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         val finder = bar.findViewById<View>(R.id.dock_finder_btn)
         val heart = bar.findViewById<View>(R.id.dock_heart_btn)
-        val terminal = bar.findViewById<View>(R.id.dock_terminal_btn)
         var name: CharSequence? = null
         var target: View? = null
-        if (covers(terminal)) {
-            name = getString(R.string.terminal); target = terminal
-        } else if (covers(heart)) {
+        if (covers(heart)) {
             name = getString(R.string.support_mackdex); target = heart
         } else if (covers(finder)) {
             name = getString(R.string.desktop_title); target = finder
@@ -708,12 +704,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             contentDescription = getString(R.string.support_mackdex)
             setOnClickListener { openAccount(4) }
         }
-        bar.findViewById<ImageView>(R.id.dock_terminal_btn).apply {
-            (parent as? LinearLayout)?.let { it.removeView(this); it.addView(this, 1) }
-            isVisible = true
-            contentDescription = getString(R.string.terminal)
-            setOnClickListener { openTerminal() }
-        }
         val target = finderPackage
         finder.isVisible = target != null
         if (target != null) {
@@ -757,13 +747,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         navPanel.removeView(heart)
         navPanel.addView(heart, if (layout == ShellLayout.CLASSIC) navPanel.indexOfChild(appsBtn) + 1 else 0)
         heart.isVisible = layout != ShellLayout.SHELF
-        bar.findViewById<ImageView>(R.id.dock_terminal_btn).apply {
-            navPanel.removeView(this)
-            navPanel.addView(this, navPanel.indexOfChild(heart) + 1)
-            isVisible = true
-            contentDescription = getString(R.string.terminal)
-            setOnClickListener { openTerminal() }
-        }
         // A white app tile with a red heart, like the icons next to it, so it stands out in every layout.
         heart.setBackgroundResource(R.drawable.support_tile_bg)
         Utils.dpToPx(context, 6).let { heart.setPadding(it, it, it, it) }
@@ -780,8 +763,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         assistBtn.clearColorFilter()
         val geminiPad = Utils.dpToPx(context, 9)
         if (layout == ShellLayout.SHELF) {
-            assistBtn.setBackgroundResource(R.drawable.support_tile_bg)
-            Utils.dpToPx(context, 6).let { assistBtn.setPadding(it, it, it, it) }
+            assistBtn.setBackgroundResource(R.drawable.support_circle_bg)
+            Utils.dpToPx(context, 8).let { assistBtn.setPadding(it, it, it, it) }
         } else {
             assistBtn.setBackgroundResource(if (layout == ShellLayout.CLASSIC) R.drawable.win10_hover_bg else R.drawable.win_hover_bg)
             assistBtn.setPadding(geminiPad, geminiPad, geminiPad, geminiPad)
@@ -1113,6 +1096,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     override fun onDockAppClicked(app: DockApp, anchor: View) {
+        if (app.packageName == TERMINAL_KEY) { openTerminal(); return }
         if (minimizeIfInFront(app.packageName)) return
         if (app.tasks.isEmpty()) {
             magnifier.clear(immediate = true)
@@ -1165,6 +1149,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     override fun onDockAppLongClicked(app: DockApp, view: View) {
+        if (app.packageName == TERMINAL_KEY) return
         showDockAppContextMenu(app, view)
     }
 
@@ -1409,6 +1394,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private val weatherTick = Runnable { updateWeatherButton() }
+
+    private val TERMINAL_KEY get() = "$packageName.terminal"
 
     private fun openTerminal() = launchApp(null, null, Intent(context, io.github.mackdex.activities.TerminalActivity::class.java))
 
@@ -2976,6 +2963,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         lastUpdate = now
 
         val apps = ArrayList<DockApp>()
+        // The terminal is the first app in the dock, ahead of the pinned apps.
+        ContextCompat.getDrawable(context, R.drawable.ic_terminal_app)?.let {
+            apps.add(DockApp(getString(R.string.terminal), TERMINAL_KEY, it))
+        }
         if (::pinnedApps.isInitialized)
             pinnedApps.forEach { pinnedApp ->
                 apps.add(DockApp(pinnedApp.name, pinnedApp.packageName, pinnedApp.icon))
@@ -3033,7 +3024,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     else -> DockAppAdapter.INDICATOR_DOT
                 },
                 dragStarter = object : DockAppAdapter.DragStarter {
-                    override fun canDrag(position: Int) = position in 0 until pinnedApps.size
+                    override fun canDrag(position: Int) = position in 1..pinnedApps.size
                     override fun startDrag(holder: RecyclerView.ViewHolder) = dockDragHelper.startDrag(holder)
                 }
             )
@@ -3659,7 +3650,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         ColorUtils.applySecondaryColor(context, sharedPreferences, backBtn)
         ColorUtils.applySecondaryColor(context, sharedPreferences, homeBtn)
         ColorUtils.applySecondaryColor(context, sharedPreferences, recentBtn)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, assistBtn)
+        // On ChromeOS this button is the support heart, which keeps its white circle.
+        if (shellLayout != ShellLayout.SHELF) ColorUtils.applySecondaryColor(context, sharedPreferences, assistBtn)
         ColorUtils.applySecondaryColor(context, sharedPreferences, pinBtn)
         ColorUtils.applySecondaryColor(context, sharedPreferences, powerBtn)
         // In the top bar the tray has no chip background to tint.
@@ -4053,7 +4045,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             // shrink to fit its height.
             val buttonSize = dockHeight - Utils.dpToPx(context, 16)
             val finderBtn = dock!!.findViewById<ImageView>(R.id.dock_finder_btn)
-            for (button in listOf(dock!!.findViewById<ImageView>(R.id.dock_heart_btn), dock!!.findViewById<ImageView>(R.id.dock_terminal_btn), finderBtn, appsBtn, backBtn, homeBtn, recentBtn, assistBtn)) {
+            for (button in listOf(dock!!.findViewById<ImageView>(R.id.dock_heart_btn), finderBtn, appsBtn, backBtn, homeBtn, recentBtn, assistBtn)) {
                 button.layoutParams = (button.layoutParams as LinearLayout.LayoutParams).apply {
                     width = buttonSize
                     height = buttonSize
