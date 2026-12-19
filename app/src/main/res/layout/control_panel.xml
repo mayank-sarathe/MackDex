@@ -181,16 +181,6 @@
             android:layout_weight="1" />
 
         <ImageView
-            android:id="@+id/panel_clipboard"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:layout_marginStart="3dp"
-            android:background="@drawable/cc_round"
-            android:padding="8dp"
-            android:src="@drawable/ic_clipboard"
-            app:tint="@android:color/white" />
-
-        <ImageView
             android:id="@+id/panel_emoji"
             android:layout_width="32dp"
             android:layout_height="32dp"

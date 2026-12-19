@@ -99,6 +99,15 @@
                     android:textSize="12sp" />
 
                 <ImageView
+                    android:id="@+id/tray_clipboard"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_margin="4dp"
+                    android:contentDescription="@string/clipboard_title"
+                    android:src="@drawable/ic_clipboard" />
+
+                <ImageView
                     android:id="@+id/tray_chevron"
                     android:layout_width="16dp"
                     android:layout_height="16dp"

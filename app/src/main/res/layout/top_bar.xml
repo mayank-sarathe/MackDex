@@ -217,6 +217,15 @@
             android:src="@drawable/ic_search" />
 
         <ImageView
+            android:id="@+id/tray_clipboard"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="6dp"
+            android:contentDescription="@string/clipboard_title"
+            android:src="@drawable/ic_clipboard" />
+
+        <ImageView
             android:id="@+id/top_control_centre_btn"
             android:layout_width="18dp"
             android:layout_height="18dp"

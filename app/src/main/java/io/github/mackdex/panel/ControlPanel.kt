@@ -115,6 +115,8 @@ class ControlPanel(
 
         windowManager.addView(view, params)
         panel = view
+        this.params = params
+        updateRingerButtons(view)
         // Other things change these switches too (system settings, the shade), so keep
         // the cards in step for as long as the panel is open.
         newScope.launch {
@@ -135,6 +137,7 @@ class ControlPanel(
     fun hide() {
         val view = panel ?: return
         hiddenAt = SystemClock.uptimeMillis()
+        pages?.close(); pages = null; pageView = null
         scope?.cancel()
         scope = null
         panel = null
@@ -156,7 +159,6 @@ class ControlPanel(
             hide()
             view.postDelayed({ actions.snip() }, SCREENSHOT_DELAY_MS)
         }
-        view.findViewById<View>(R.id.panel_clipboard).setOnClickListener { hide(); actions.clipboard() }
         view.findViewById<View>(R.id.panel_emoji).setOnClickListener { hide(); actions.emoji() }
         view.findViewById<View>(R.id.panel_settings).setOnClickListener {
             hide()
@@ -174,6 +176,15 @@ class ControlPanel(
             hide()
             actions.launch(Intent(Settings.ACTION_SOUND_SETTINGS))
         }
+    }
+
+    private fun hasVibrator(): Boolean = try {
+        context.getSystemService(android.os.VibratorManager::class.java).vibratorIds.isNotEmpty()
+    } catch (e: Exception) { true }
+
+    /** Vibrate is only offered on a device that has something to vibrate with. */
+    private fun updateRingerButtons(view: View) {
+        view.findViewById<View>(R.id.panel_ring_vibrate).isVisible = hasVibrator()
     }
 
     private fun bindSoundAndBrightness(view: View, scope: CoroutineScope) {
@@ -314,9 +325,65 @@ class ControlPanel(
         }
     }
 
+    private var pages: RadioPages? = null
+    private var pageView: View? = null
+    private var params: WindowManager.LayoutParams? = null
+    private var focusListener: android.view.ViewTreeObserver.OnWindowFocusChangeListener? = null
+    private var typingSince = 0L
+
+    /** Wi-Fi and Bluetooth open their own page inside the panel; the rest open Settings. */
     private fun openSettings(toggle: SystemToggle) {
+        if (toggle == SystemToggle.WIFI || toggle == SystemToggle.BLUETOOTH) { showPage(toggle); return }
+        openSystemSettings(toggle.settingsAction)
+    }
+
+    private fun showPage(toggle: SystemToggle) {
+        val root = panel as? ViewGroup ?: return
+        if (pageView != null) return
+        val pageScope = scope ?: return
+        val host = object : RadioPages.Host {
+            override fun back() = closePage()
+            override fun openSystemSettings(action: String) = this@ControlPanel.openSystemSettings(action)
+            override fun setTyping(on: Boolean) {
+                val p = params ?: return
+                // While typing the window takes keyboard focus. Touches outside must still reach what is
+                // underneath (and close the panel), and so must Home and Back.
+                p.flags = if (on) (p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()) or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                else (p.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL.inv()
+                try { windowManager.updateViewLayout(root, p) } catch (e: Exception) { Log.w(TAG, "Could not change focus", e) }
+                focusListener?.let { root.viewTreeObserver.removeOnWindowFocusChangeListener(it) }
+                focusListener = null
+                if (on) {
+                    val l = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+                        // Focus moving to another window (Home, another app) closes the panel.
+                        if (!focused && SystemClock.uptimeMillis() - typingSince > 800) hide()
+                    }
+                    typingSince = SystemClock.uptimeMillis()
+                    focusListener = l
+                    root.viewTreeObserver.addOnWindowFocusChangeListener(l)
+                }
+            }
+        }
+        val radio = RadioPages(context, pageScope, win11, style, host)
+        pages = radio
+        val view = if (toggle == SystemToggle.WIFI) radio.wifi() else radio.bluetooth()
+        pageView = view
+        for (i in 0 until root.childCount) root.getChildAt(i).visibility = View.GONE
+        root.addView(view)
+    }
+
+    private fun closePage() {
+        val root = panel as? ViewGroup ?: return
+        pages?.close(); pages = null
+        pageView?.let { root.removeView(it) }; pageView = null
+        for (i in 0 until root.childCount) root.getChildAt(i).visibility = View.VISIBLE
+        // The vibrate button stays hidden on a device without a vibration motor.
+        updateRingerButtons(root)
+    }
+
+    private fun openSystemSettings(action: String) {
         hide()
-        actions.launch(toggle.settingsIntent())
+        actions.launch(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     private fun refresh(view: View) {
@@ -385,7 +452,7 @@ class ControlPanel(
             if (child is LinearLayout && child.id != R.id.panel_cards) child.setBackgroundResource(style.card)
         }
         view.findViewById<View>(R.id.panel_battery).setBackgroundResource(style.card)
-        listOf(R.id.panel_clipboard, R.id.panel_emoji, R.id.panel_snip, R.id.panel_screenshot, R.id.panel_settings, R.id.panel_lock, R.id.panel_power).forEach {
+        listOf(R.id.panel_emoji, R.id.panel_snip, R.id.panel_screenshot, R.id.panel_settings, R.id.panel_lock, R.id.panel_power).forEach {
             view.findViewById<View>(it).setBackgroundResource(style.card)
         }
     }

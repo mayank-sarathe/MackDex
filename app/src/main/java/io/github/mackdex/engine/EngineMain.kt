@@ -27,6 +27,8 @@ object EngineMain {
     const val OP_QUIT = 3
     const val OP_TASKS = 4
     const val OP_BLUETOOTH = 5
+    const val OP_BT_CONNECT = 6
+    const val OP_WIFI_ENABLE = 7
 
     private var token = ""
     private val services = HashMap<String, IBinder?>()
@@ -57,6 +59,8 @@ object EngineMain {
                     OP_SNAPSHOT -> snapshot(input, output)
                     OP_TASKS -> tasks(input, output)
                     OP_BLUETOOTH -> bluetooth(input, output)
+                    OP_BT_CONNECT -> btConnect(input, output)
+                    OP_WIFI_ENABLE -> wifiEnable(input, output)
                     OP_QUIT -> { output.writeInt(1); output.flush(); Runtime.getRuntime().halt(0) }
                 }
                 output.flush()
@@ -135,6 +139,37 @@ object EngineMain {
         } catch (e: Throwable) {
             System.err.println("bluetooth: $e")
             output.writeInt(-2)
+        }
+    }
+
+    /** Connects or disconnects a paired Bluetooth device. The calls are closed to apps, open to the shell user. */
+    private fun btConnect(input: DataInputStream, output: DataOutputStream) {
+        val mac = input.readUTF(); val connect = input.readBoolean()
+        try {
+            val adapter = Class.forName("android.bluetooth.BluetoothAdapter").getMethod("getDefaultAdapter").invoke(null)!!
+            val device = adapter.javaClass.getMethod("getRemoteDevice", String::class.java).invoke(adapter, mac)!!
+            val r = device.javaClass.getMethod(if (connect) "connect" else "disconnect").invoke(device)
+            // BluetoothStatusCodes.SUCCESS is 0
+            output.writeInt(if (r == 0) 1 else 0)
+            if (r != 0) System.err.println("bt connect($connect) returned $r")
+        } catch (e: Throwable) {
+            System.err.println("btConnect: ${e.cause ?: e}")
+            output.writeInt(-1)
+        }
+    }
+
+    /** Joins a saved Wi-Fi network by its id. */
+    private fun wifiEnable(input: DataInputStream, output: DataOutputStream) {
+        val id = input.readInt()
+        try {
+            val raw = service("wifi") ?: run { output.writeInt(-1); return }
+            val w = Class.forName("android.net.wifi.IWifiManager\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, raw)!!
+            val m = w.javaClass.methods.first { it.name == "enableNetwork" }
+            val r = if (m.parameterTypes.size == 3) m.invoke(w, id, true, "com.android.shell") else m.invoke(w, id, true)
+            output.writeInt(if (r == true) 1 else 0)
+        } catch (e: Throwable) {
+            System.err.println("wifiEnable: ${e.cause ?: e}")
+            output.writeInt(-1)
         }
     }
 

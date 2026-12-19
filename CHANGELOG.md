@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Control panel upgrade in all four layouts: long-press (or the arrow on) the Wi-Fi and Bluetooth cards opens a page inside the panel. Wi-Fi: switch, current network, scan, join open or password networks, rejoin saved ones, forget. Bluetooth: switch, paired devices with connect, disconnect and forget, nearby scan and pairing. Pages follow the radio's state (off shows only the switch).
+- The Vibrate button only shows on a device that has a vibration motor (the Redmi Pad Pro has none, so the button could never do anything).
+- A Bluetooth icon that is off no longer sits in the bar in any layout; only active indicators show. The clipboard moved out of the control panel to the bar: top-right in macOS, next to the tray in Windows 11, Windows 10 and Chrome OS.
+
 - **Shizuku removed.** MackDex no longer uses or needs Shizuku: its own built-in adb connection and helper do everything. After a restart it switches Wireless debugging back on, reconnects and restarts the helper by itself (no new pairing), and a watchdog restarts the helper within 30 seconds if it ever stops. Verified on the Redmi Pad Pro after two full reboots with the Shizuku app uninstalled.
 
 - The helper now survives Wi-Fi changes: once connected, MackDex moves the debug daemon from Wireless debugging to plain TCP (until the next restart), restarts the helper by itself if it stops, and keeps retrying in the background after a reboot.

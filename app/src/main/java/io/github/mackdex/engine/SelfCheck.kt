@@ -46,6 +46,17 @@ object SelfCheck {
             val info = WifiManagerWrapper().getConnectionInfo() ?: error("no connection info")
             "connected to ${info.ssid}"
         }
+        check("Wi-Fi saved network join") {
+            val id = Regex("""^\s*(\d+)\s""", RegexOption.MULTILINE).find(AdbShell.run("cmd wifi list-networks").text)?.groupValues?.get(1)?.toInt()
+                ?: error("no saved network")
+            if (!Engine.wifiEnable(id)) error("system refused")
+            "network $id re-enabled"
+        }
+        check("Wi-Fi scan") {
+            AdbShell.run("cmd wifi start-scan"); Thread.sleep(2_000)
+            val n = AdbShell.run("cmd wifi list-scan-results").text.lines().count { it.contains("[") }
+            if (n == 0) error("no results"); "$n access points"
+        }
         check("Bluetooth") {
             val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
             val wasOn = adapter.isEnabled

@@ -208,6 +208,26 @@ object Engine {
         }
     } } catch (e: Exception) { lostHelper("bluetooth", e); false }
 
+    /** Connects or disconnects a paired Bluetooth device through the helper. */
+    fun bluetoothConnect(mac: String, connect: Boolean): Boolean = try { loopback {
+        connect().use { s ->
+            val out = DataOutputStream(s.outputStream); out.writeInt(EngineMain.OP_BT_CONNECT); out.writeUTF(mac); out.writeBoolean(connect); out.flush()
+            s.soTimeout = 20_000
+            DataInputStream(s.inputStream).readInt() == 1
+        }
+    } } catch (e: Exception) { Log.w(TAG, "bluetooth connect failed", e); false }
+
+    /** Joins a saved Wi-Fi network. */
+    fun wifiEnable(networkId: Int): Boolean = try { loopback {
+        connect().use { s ->
+            val out = DataOutputStream(s.outputStream); out.writeInt(EngineMain.OP_WIFI_ENABLE); out.writeInt(networkId); out.flush()
+            DataInputStream(s.inputStream).readInt() == 1
+        }
+    } } catch (e: Exception) { Log.w(TAG, "wifi enable failed", e); false }
+
+    /** Switches Wi-Fi on or off. */
+    fun setWifi(on: Boolean): Boolean = try { AdbShell.run("svc wifi " + if (on) "enable" else "disable", 5_000).exitOk } catch (e: Exception) { false }
+
     /** A JPEG of the task's last picture, or null. */
     fun snapshot(taskId: Int): ByteArray? = try { loopback {
         connect().use { s ->

@@ -61,6 +61,7 @@ object ShizukuManager {
         add("appops set $pkg GET_USAGE_STATS allow")
         add("pm grant $pkg android.permission.READ_CALENDAR")
         add("pm grant $pkg android.permission.BLUETOOTH_CONNECT")
+        add("pm grant $pkg android.permission.BLUETOOTH_SCAN")
         add("cmd notification allow_listener $pkg/${NotificationService::class.java.name}")
         add("settings put global enable_freeform_support 1")
     }

@@ -3123,7 +3123,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
         val bluetoothEnabled =
             sharedPreferences.getBoolean("enable_qs_bluetooth$orientationValue", true)
-        bluetoothBtn.isVisible = bluetoothEnabled
+        // Only a Bluetooth that is on is worth a place in the tray.
+        bluetoothBtn.isVisible = bluetoothEnabled && bluetoothIsOn()
 
         val batteryEnabled =
             sharedPreferences.getBoolean("enable_qs_battery$orientationValue", true)
@@ -3923,6 +3924,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             dockLayoutParams.gravity = Gravity.BOTTOM or Gravity.START
         }
         dockWindowManager().addView(dock, dockLayoutParams)
+        dock!!.findViewById<View>(R.id.tray_clipboard).setOnClickListener { toggleClipboard() }
         if (shellLayout.isWindows) {
             dock!!.findViewById<View>(R.id.tray_chevron).apply {
                 isVisible = true
@@ -4003,6 +4005,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         bar.findViewById<View>(R.id.top_forward_btn).setOnClickListener { goForward() }
         bar.findViewById<View>(R.id.top_assist_btn).setOnClickListener { launchAssistant() }
         bar.findViewById<View>(R.id.top_spotlight_btn).setOnClickListener { toggleSpotlight() }
+        bar.findViewById<View>(R.id.tray_clipboard).setOnClickListener { toggleClipboard() }
         bar.findViewById<View>(R.id.top_recents_btn).setOnClickListener { toggleMissionControl() }
         bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener { minimizeFrontApp() }
         bar.findViewById<View>(R.id.top_maximize_btn).setOnClickListener { toggleMaximize() }
@@ -5251,8 +5254,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
             bluetoothButton?.setImageDrawable(bluetoothIcon)
         }
-        bluetoothBtn.setImageResource(if (enabled) R.drawable.ic_bluetooth else R.drawable.ic_bluetooth_off)
+        bluetoothBtn.setImageResource(R.drawable.ic_bluetooth)
+        if (!barDockLayout) bluetoothBtn.isVisible =
+            enabled && sharedPreferences.getBoolean("enable_qs_bluetooth$orientationValue", true)
     }
+
+    private fun bluetoothIsOn() = Settings.Global.getInt(contentResolver, Settings.Global.BLUETOOTH_ON, 0) == 1
 
     private fun removeAllViews() {
         try {
