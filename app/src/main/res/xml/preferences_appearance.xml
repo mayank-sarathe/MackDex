@@ -27,6 +27,14 @@
             android:title="@string/dock_magnification_title" />
     </PreferenceCategory>
 
+    <PreferenceCategory android:title="@string/banners_category">
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="notification_banners"
+            android:summary="@string/banners_summary"
+            android:title="@string/banners_title" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/spotlight_category">
         <SwitchPreferenceCompat
             android:defaultValue="false"

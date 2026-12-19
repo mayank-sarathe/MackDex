@@ -1155,6 +1155,61 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         windowManager.addView(toast, layoutParams)
     }
 
+    private var banner: View? = null
+    private val bannerHandler = Handler(Looper.getMainLooper())
+    private val bannerHide = Runnable { hideNotificationBanner(true) }
+
+    /** The banner a Mac slides in at the top right when a notification arrives. */
+    private fun showNotificationBanner(sbn: StatusBarNotification) {
+        if (!barDockLayout || !sharedPreferences.getBoolean("notification_banners", true)) return
+        val n = sbn.notification
+        if (sbn.packageName == packageName || keyguardManager.isKeyguardLocked) return
+        if (n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY) != 0) return
+        val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        if (title.isEmpty() && text.isEmpty()) return
+        hideNotificationBanner(false)
+        val card = LayoutInflater.from(context).inflate(R.layout.notification_card, null)
+        card.findViewById<TextView>(R.id.notification_app_tv).text = appLabel(sbn.packageName)
+        card.findViewById<TextView>(R.id.notification_title_tv).text = title
+        card.findViewById<TextView>(R.id.notification_text_tv).text = text
+        card.findViewById<ImageView>(R.id.notification_icon_iv).setImageDrawable(AppUtils.getAppIcon(context, sbn.packageName))
+        card.findViewById<View>(R.id.notification_actions_layout).visibility = View.GONE
+        card.setOnClickListener {
+            hideNotificationBanner(false)
+            try {
+                n.contentIntent?.send()
+            } catch (_: Exception) {
+            }
+        }
+        val params = Utils.makeWindowParams(Utils.dpToPx(context, 360), -2, context, preferSecondaryDisplay)
+        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        params.gravity = Gravity.TOP or Gravity.END
+        params.x = Utils.dpToPx(context, 12)
+        params.y = topBarHeight + Utils.dpToPx(context, 8)
+        card.translationX = Utils.dpToPx(context, 380).toFloat()
+        card.elevation = Utils.dpToPx(context, 6).toFloat()
+        windowManager.addView(card, params)
+        card.animate().translationX(0f).setDuration(280).setInterpolator(AccelerateDecelerateInterpolator()).start()
+        banner = card
+        bannerHandler.postDelayed(bannerHide, 5000)
+    }
+
+    private fun hideNotificationBanner(animate: Boolean) {
+        bannerHandler.removeCallbacks(bannerHide)
+        val card = banner ?: return
+        banner = null
+        fun remove() {
+            try {
+                windowManager.removeViewImmediate(card)
+            } catch (_: IllegalArgumentException) {
+            }
+        }
+        if (animate) card.animate().translationX(Utils.dpToPx(context, 380).toFloat()).setDuration(260)
+            .withEndAction { remove() }.start()
+        else remove()
+    }
+
     override fun onInterrupt() {}
 
     /** Mission Control: HyperOS's own overview, which shows a live picture of every window. */
@@ -1163,9 +1218,29 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         performGlobalAction(GLOBAL_ACTION_RECENTS)
     }
 
+    /** Tiles the front window to a side of the screen, first making it a floating window if it is full screen. */
     private fun tileFrontApp(mode: String) {
         val task = frontTask() ?: return needsShizukuToast()
-        AppUtils.resizeTask(context, mode, task.taskId, dockHeight)
+        val bounds = AppUtils.makeLaunchBounds(context, mode, dockHeight)
+        CoroutineScope(Dispatchers.Main).launch {
+            if (!isFloating(task)) {
+                if (mode == "maximized") return@launch
+                val target = task.baseActivity?.packageName ?: return@launch
+                val launcher = packageManager.getLaunchIntentForPackage(target)?.component ?: return@launch
+                ShizukuManager.exec(
+                    "am start --windowingMode $WINDOWING_MODE_FREEFORM -a android.intent.action.MAIN " +
+                            "-c android.intent.category.LAUNCHER -n ${launcher.flattenToShortString()}"
+                )
+                delay(450)
+            }
+            try {
+                activityManagerWrapper?.resizeTask(task.taskId, bounds)
+            } catch (e: Exception) {
+                Log.w("MackDex/Window", "Could not tile task ${task.taskId}", e)
+                needsShizukuToast()
+            }
+            scheduleFrontAppRefresh()
+        }
     }
 
     /** The shortcuts of a Mac keyboard, with Meta (the Windows key) as Command. True when used. */
@@ -3362,6 +3437,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             close.setOnClickListener { closeFrontApp() }
             minimize.setOnClickListener { minimizeFrontApp() }
             zoom.setOnClickListener { toggleMaximize() }
+            zoom.setOnLongClickListener { showBarMenu(it, windowTileEntries()); true }
             bindTrafficLights(listOf(close, minimize, zoom))
         }
         bar.findViewById<View>(R.id.top_back_btn).setOnClickListener {
@@ -3374,6 +3450,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener { minimizeFrontApp() }
         bar.findViewById<View>(R.id.top_maximize_btn).setOnClickListener { toggleMaximize() }
+        bar.findViewById<View>(R.id.top_maximize_btn).setOnLongClickListener { showBarMenu(it, windowTileEntries()); true }
         bar.findViewById<View>(R.id.top_close_btn).setOnClickListener { closeFrontApp() }
         // An app may already be in front when the bar is built, for example after a restart.
         scheduleFrontAppRefresh()
@@ -4258,6 +4335,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
+    /** The menu of the green button: tile the window to a side of the screen, or fill it. */
+    private fun windowTileEntries(): List<MenuEntry> = listOf(
+        item(R.string.win_tile_left) { tileFrontApp("tiled-left") },
+        item(R.string.win_tile_right) { tileFrontApp("tiled-right") },
+        item(R.string.win_fill) { tileFrontApp("maximized") },
+        separator(),
+        item(R.string.win_float) { toggleMaximize() }
+    )
+
     /** The menu behind the logo, the counterpart of a desktop's system menu. */
     private fun systemMenuEntries(): List<MenuEntry> = listOf(
         item(R.string.gm_about_mackdex) { launchApp(null, packageName) },
@@ -4658,6 +4744,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             notificationBridge = INotificationServiceBridge.Stub.asInterface(p1)
             notificationBridge?.registerCallback(object : INotificationCallback.Stub() {
                 override fun onNotificationPosted(sbn: StatusBarNotification?) {
+                    sbn?.let { showNotificationBanner(it) }
                     notificationCenter?.refreshNotifications()
                     if (quickSettingsPanelVisible)
                         updateNotificationArea()

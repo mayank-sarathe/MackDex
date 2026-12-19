@@ -495,4 +495,11 @@
     <string name="dock_magnification_summary">Icons swell under a mouse pointer, as on a Mac.</string>
     <string name="dock_remove">Remove</string>
     <string name="dock_add">Keep in Dock</string>
+    <string name="banners_category">Notifications</string>
+    <string name="banners_title">Banners</string>
+    <string name="banners_summary">A card slides in at the top right when a notification arrives, and goes after five seconds.</string>
+    <string name="win_tile_left">Tile Window to Left of Screen</string>
+    <string name="win_tile_right">Tile Window to Right of Screen</string>
+    <string name="win_fill">Fill</string>
+    <string name="win_float">Enter or Exit Full Screen</string>
 </resources>

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Notification banners: a card slides in at the top right when a notification arrives, and goes after five seconds; tap it to open the notification (switch under Appearance > Notifications). On HyperOS, allow Autostart for MackDex or the system will not start the notification listener after an update.
+- Hold the green button (or the maximise button) for a menu: tile the window to the left or right, fill the screen, or enter/leave full screen. A full-screen app is made a floating window first.
+
 - Keyboard: Cmd (Windows key) + H or M minimises, Q or W closes, comma opens settings, Shift+3/4 takes a screenshot, Ctrl+Cmd+Left/Right tiles the window, Ctrl+Cmd+Up or F maximises. F3, Ctrl+Up and "Show All Windows" open HyperOS's overview (Mission Control). Cmd+Tab and Alt+Tab are HyperOS's own switcher.
 - Launchpad: holding an icon at the screen edge turns the page; the page strip always settles on a whole page; holding an icon now lifts it for dragging, and a longer hold opens its menu.
 
