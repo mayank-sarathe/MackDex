@@ -19,6 +19,26 @@
         android:summary="@string/mac_window_buttons_summary"
         android:title="@string/mac_window_buttons_title" />
 
+    <PreferenceCategory android:title="@string/spotlight_category">
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="spotlight_contacts"
+            android:summary="@string/spotlight_contacts_summary"
+            android:title="@string/spotlight_contacts_title" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="spotlight_files"
+            android:summary="@string/spotlight_files_summary"
+            android:title="@string/spotlight_files_title" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="spotlight_recents"
+            android:summary="@string/spotlight_recents_summary"
+            android:title="@string/spotlight_recents_title" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:title="@string/general">
         <Preference
             android:key="dock_layout"

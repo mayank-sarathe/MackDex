@@ -12,7 +12,9 @@ import android.widget.ArrayAdapter
 import android.widget.GridView
 import android.widget.ViewSwitcher
 import androidx.core.widget.addTextChangedListener
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.Preference
+import kotlinx.coroutines.launch
 import androidx.preference.PreferenceFragmentCompat
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -64,6 +66,29 @@ class AppearancePreferences : PreferenceFragmentCompat() {
             mainColorPref.sharedPreferences!!.getString("theme", "dark") == "custom"
         findPreference<Preference>("tint_indicators")!!.isVisible =
             AppUtils.isSystemApp(requireContext(), requireContext().packageName) || DeviceUtils.hasShizukuPermission()
+
+        // Each Spotlight source needs a permission; turning it on grants it through Shizuku.
+        val pkg = requireContext().packageName
+        val grants = mapOf(
+            "spotlight_contacts" to listOf("pm grant $pkg android.permission.READ_CONTACTS"),
+            "spotlight_files" to listOf(
+                "pm grant $pkg android.permission.READ_MEDIA_IMAGES",
+                "pm grant $pkg android.permission.READ_MEDIA_VIDEO",
+                "pm grant $pkg android.permission.READ_MEDIA_AUDIO",
+                "appops set $pkg MANAGE_EXTERNAL_STORAGE allow"
+            ),
+            "spotlight_recents" to listOf("appops set $pkg GET_USAGE_STATS allow")
+        )
+        for ((key, commands) in grants) findPreference<Preference>(key)!!
+            .setOnPreferenceChangeListener { _, newValue ->
+                if (newValue == true) viewLifecycleOwner.lifecycleScope.launch {
+                    val failed = commands.any { io.github.mackdex.privileged.ShizukuManager.exec(it).exitCode != 0 }
+                    if (failed) android.widget.Toast.makeText(
+                        requireContext(), R.string.spotlight_grant_failed, android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+                true
+            }
 
         findPreference<Preference>("dock_layout")!!.setOnPreferenceClickListener {
             DockLayoutDialog(requireContext())

@@ -474,4 +474,15 @@
     <string name="spotlight_kind_web">Web</string>
     <string name="spotlight_copied">Copied %1$s</string>
     <string name="spotlight_web">Search the web for \"%1$s\"</string>
+    <string name="spotlight_category">Spotlight</string>
+    <string name="spotlight_contacts_title">Search contacts</string>
+    <string name="spotlight_contacts_summary">Needs the Contacts permission. It is granted through Shizuku when you turn this on.</string>
+    <string name="spotlight_files_title">Search files</string>
+    <string name="spotlight_files_summary">Needs access to all files. It is granted through Shizuku when you turn this on.</string>
+    <string name="spotlight_recents_title">Show recent apps</string>
+    <string name="spotlight_recents_summary">Needs usage access. Shown when the search field is empty.</string>
+    <string name="spotlight_kind_contact">Contact</string>
+    <string name="spotlight_kind_file">File</string>
+    <string name="spotlight_kind_recent">Recent</string>
+    <string name="spotlight_grant_failed">Could not grant it. Allow it for MackDex in system settings.</string>
 </resources>

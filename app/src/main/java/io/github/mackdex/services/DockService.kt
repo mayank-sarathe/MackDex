@@ -830,12 +830,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     //Handle keyboard shortcuts
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        // Ctrl+Space or Meta+Space: Spotlight, as Cmd+Space is on a Mac. It acts on the key
+        // going down, so it works however the keyboard releases the modifier.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+            event.keyCode == KeyEvent.KEYCODE_SPACE && (event.isMetaPressed || event.isCtrlPressed)
+        ) {
+            toggleSpotlight()
+            return true
+        }
         if (event.action == KeyEvent.ACTION_UP) {
-            // Ctrl+Space or Meta+Space: Spotlight, as Cmd+Space is on a Mac.
-            if (event.keyCode == KeyEvent.KEYCODE_SPACE && (event.isMetaPressed || event.isCtrlPressed)) {
-                toggleSpotlight()
-                return true
-            }
             if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && appMenuVisible) {
                 hideAppMenu()
                 return true

@@ -104,6 +104,7 @@ class Spotlight(
         windowManager.addView(view, params)
         root = view
         edit.requestFocus()
+        search("")
         edit.post {
             (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                 .showSoftInput(edit, InputMethodManager.SHOW_IMPLICIT)
@@ -135,13 +136,137 @@ class Spotlight(
         row.action()
     }
 
-    private fun search(query: String) {
-        rows = if (query.isBlank()) emptyList() else buildResults(query.trim())
+    private val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var generation = 0
+
+    private fun granted(permission: String) =
+        ContextCompat.checkSelfPermission(context, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun show(newRows: List<Row>) {
+        rows = newRows
         selected = 0
         adapter.notifyDataSetChanged()
         val any = rows.isNotEmpty()
         list?.isVisible = any
         divider?.isVisible = any
+    }
+
+    private fun search(query: String) {
+        val id = ++generation
+        if (query.isBlank()) {
+            show(emptyList())
+            if (prefs.getBoolean("spotlight_recents", false)) worker.execute {
+                val recent = recentApps()
+                main.post { if (id == generation && isShowing) show(recent) }
+            }
+            return
+        }
+        val text = query.trim()
+        val quick = buildResults(text)
+        show(quick)
+        // Contacts and files take a moment, so they join the list when they arrive.
+        val wantContacts = prefs.getBoolean("spotlight_contacts", false) &&
+                granted(android.Manifest.permission.READ_CONTACTS)
+        val wantFiles = prefs.getBoolean("spotlight_files", false)
+        if (!wantContacts && !wantFiles) return
+        worker.execute {
+            val extra = ArrayList<Row>()
+            if (wantContacts) extra += contacts(text)
+            if (wantFiles) extra += files(text)
+            if (extra.isEmpty()) return@execute
+            main.post {
+                if (id != generation || !isShowing) return@post
+                // Slot them in ahead of System Settings and the web row.
+                val web = quick.lastOrNull()
+                val base = quick.dropLast(1)
+                val settings = base.filter { it.kind == context.getString(R.string.spotlight_kind_settings) }
+                val head = base - settings.toSet()
+                show(head + extra + settings + listOfNotNull(web))
+            }
+        }
+    }
+
+    private fun contacts(query: String): List<Row> = try {
+        val uri = android.provider.ContactsContract.Contacts.CONTENT_FILTER_URI.buildUpon()
+            .appendPath(query).build()
+        val out = ArrayList<Row>()
+        val icon = ContextCompat.getDrawable(context, R.drawable.ic_user)
+        context.contentResolver.query(
+            uri,
+            arrayOf(
+                android.provider.ContactsContract.Contacts._ID,
+                android.provider.ContactsContract.Contacts.LOOKUP_KEY,
+                android.provider.ContactsContract.Contacts.DISPLAY_NAME_PRIMARY
+            ), null, null, android.provider.ContactsContract.Contacts.DISPLAY_NAME_PRIMARY
+        )?.use { c ->
+            while (c.moveToNext() && out.size < 4) {
+                val lookup = android.provider.ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1))
+                out += Row(c.getString(2).orEmpty(), null, context.getString(R.string.spotlight_kind_contact), icon) {
+                    open(Intent(Intent.ACTION_VIEW, lookup).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+        }
+        out
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private fun files(query: String): List<Row> = try {
+        val out = ArrayList<Row>()
+        val base = android.provider.MediaStore.Files.getContentUri("external")
+        val escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        val icon = ContextCompat.getDrawable(context, R.drawable.ic_folder)
+        context.contentResolver.query(
+            base,
+            arrayOf(
+                android.provider.MediaStore.Files.FileColumns._ID,
+                android.provider.MediaStore.Files.FileColumns.DISPLAY_NAME,
+                android.provider.MediaStore.Files.FileColumns.MIME_TYPE,
+                android.provider.MediaStore.Files.FileColumns.RELATIVE_PATH
+            ),
+            "${android.provider.MediaStore.Files.FileColumns.DISPLAY_NAME} LIKE ? ESCAPE '\\' AND " +
+                    "${android.provider.MediaStore.Files.FileColumns.MIME_TYPE} IS NOT NULL",
+            arrayOf("%$escaped%"),
+            "${android.provider.MediaStore.Files.FileColumns.DATE_MODIFIED} DESC"
+        )?.use { c ->
+            while (c.moveToNext() && out.size < 5) {
+                val file = android.content.ContentUris.withAppendedId(base, c.getLong(0))
+                val mime = c.getString(2)
+                out += Row(c.getString(1).orEmpty(), c.getString(3), context.getString(R.string.spotlight_kind_file), icon) {
+                    open(
+                        Intent(Intent.ACTION_VIEW).setDataAndType(file, mime)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    )
+                }
+            }
+        }
+        out
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** The apps used most recently, newest first. Needs usage access. */
+    private fun recentApps(): List<Row> = try {
+        val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+        val now = System.currentTimeMillis()
+        val events = manager.queryEvents(now - 7L * 24 * 3600 * 1000, now)
+        val last = LinkedHashMap<String, Long>()
+        val event = android.app.usage.UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.eventType == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED)
+                last[event.packageName] = event.timeStamp
+        }
+        val installed = apps().associateBy { it.packageName }
+        last.entries.sortedByDescending { it.value }
+            .mapNotNull { installed[it.key] }
+            .filter { it.packageName != context.packageName }
+            .take(6)
+            .map { app -> Row(app.name, null, context.getString(R.string.spotlight_kind_recent), app.icon) { launch(app) } }
+    } catch (_: Exception) {
+        emptyList()
     }
 
     private fun buildResults(query: String): List<Row> {

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Spotlight now searches contacts and files, and lists recent apps when the field is empty. Each is a switch under Appearance > Spotlight; turning one on grants its permission through Shizuku.
+- Meta+Space and Ctrl+Space now fire when Space goes down, so they work with any keyboard.
+
 - Spotlight: the search icon in the menu bar (or Ctrl+Space / Meta+Space) opens a centred search for apps, System Settings, quick sums (12*(3+4)) and the web. Arrow keys move, Return opens, Esc closes.
 - Launchpad: apps now sit on swipeable pages with page dots, and Esc closes it.
 - On-window buttons: back and forward at the left, minimise, maximise and close at the right.
