@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (2026-12-20)
+## 0.2.1 (2026-12-20)
 
 - Fixed the desktop disappearing and the device's own home screen taking over. Root cause on HyperOS: with Autostart off for MackDex, the system refused to restart the dock service after killing the app (`Reject RestartService` in the system log), and a force-stop also removes the service from the enabled accessibility services. MackDex now recovers by itself in a few seconds, in three layers: setup switches on Autostart and the battery exemption; every process start writes the dock service back when desktop mode is on, and the service brings the desktop to the front if another launcher is showing; and the helper process, which runs outside the app, restarts MackDex when it has been gone for a few seconds, even if Autostart was switched off again.
 - Fixed a leak of helper processes: a new helper was started without stopping the old one, so dozens piled up and used most of the tablet's memory, which made the system kill apps more often. There is one helper at a time now, and an older one is replaced after an update.
@@ -10,9 +10,12 @@
 - A window maximised and restored goes back to the size and place it floated at. The terminal's key row scrolls sideways in a narrow window instead of breaking its labels.
 - Fixed: the device's own launcher (HyperOS home) could show through with the taskbar still on screen. While desktop mode is on, MackDex now brings its desktop back within about a second whenever the stock launcher stays in front, and the window close button never closes the desktop task.
 - The terminal icon behaves like every other app icon: click to open, click again to minimise, click once more to bring it back.
+- The terminal now opens **zsh 5.9** on arm64 devices (built for Android and bundled in the app, about 3 MB; see docs/ZSH.md), with completion, history, a colour prompt and aliases. Other devices keep Android's sh.
+
+## 0.2.0 (2026-12-20)
+
 - Fixed the desktop showing only the wallpaper with no bar or dock: Android switches the dock service off when MackDex is force-stopped (for example when apps are cleared from recents), so the desktop now turns it back on by itself when it is the home screen. Also stopped two internal receivers from leaking.
 - Layouts are now named after the system they imitate: macOS, Windows 11, Windows 10 and ChromeOS. The layout switcher, Tablet Mode, Take Screenshot, Account, About, system settings, lock and power, which were only in the macOS menu, are now in the other layouts too: long-press or right-click the Start button (Windows 11 and 10) or long-press or right-click the launcher (ChromeOS, where it also has Overview), in each layout's own style.
-- The terminal now opens **zsh 5.9** on arm64 devices (built for Android and bundled in the app, about 3 MB; see docs/ZSH.md), with completion, history, a colour prompt and aliases. Other devices keep Android's sh.
 - A real Terminal, built on the Termux terminal emulator (Apache 2.0), in a MackDex window with the usual back, forward and window buttons, a GNOME-style header (new window, title, find, and a menu with zoom, full screen, read-only, advanced, preferences, help and about), and its own icon as the first app in the dock on every layout. It runs Android's own Linux `sh` through a real pseudo-terminal, so colours, arrow keys, Ctrl combinations and full-screen programs work, with an on-screen row for Esc, Tab, Ctrl, Alt and arrows. Open it from the dock, the desktop right-click menu, or Ctrl+Alt+T. It is not Termux itself: there is no package manager, no git or curl, so Oh My Zsh will not run.
 - A red heart (white app tile) button in the dock of all four layouts (before Finder on macOS, before the Start button on Windows 11, after it on Windows 10, and in place of the assistant on ChromeOS) opens the new Support tab: star on GitHub, join Discord, share, feedback, follow, and sponsorship once a link is set.
 - A welcome screen opens once after setup: who made MackDex, links to star it on GitHub, join Discord and follow on Instagram and LinkedIn (and Donate once a link is set), then a short quick guide, each page fitting one screen with the creator's photo. The guide stays under Settings, Help and about.

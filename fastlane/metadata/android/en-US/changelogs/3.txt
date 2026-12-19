@@ -1,0 +1,4 @@
+Fixed: the desktop could disappear and the device's own home screen take over after the system killed MackDex. It now comes back by itself in a few seconds.
+Fixed: Terminal, Account and Settings had no window buttons in full screen.
+New: the terminal opens zsh 5.9 on arm64 devices.
+The terminal icon minimises and restores like other apps.
