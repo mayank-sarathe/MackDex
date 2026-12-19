@@ -180,6 +180,7 @@ class AppAdapter(
             var downY = 0f
             var downAt = 0L
             var dragging = false
+            var armed = false
             itemView.setOnTouchListener { view, event ->
                 if (event.buttonState == MotionEvent.BUTTON_SECONDARY) {
                     listener.onAppLongClicked(app, view)
@@ -190,13 +191,27 @@ class AppAdapter(
                     MotionEvent.ACTION_DOWN -> {
                         downX = event.rawX; downY = event.rawY
                         downAt = event.eventTime; dragging = false
-                        // Held still for a moment: this is a drag, not a swipe of the pages.
+                        // Held for a moment: this is a drag, not a swipe of the pages. The
+                        // system's own long press would open the menu too early, so it is
+                        // replaced: a longer hold without moving opens the menu.
+                        armed = false
                         view.postDelayed({
-                            if (view.isPressed && !dragging) view.parent?.requestDisallowInterceptTouchEvent(true)
-                        }, 230)
+                            if (view.isPressed && !dragging) {
+                                armed = true
+                                view.cancelLongPress()
+                                view.parent?.requestDisallowInterceptTouchEvent(true)
+                                view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                            }
+                        }, 300)
+                        view.postDelayed({
+                            if (view.isPressed && armed && !dragging) {
+                                armed = false
+                                listener.onAppLongClicked(app, view)
+                            }
+                        }, 900)
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        if (!dragging && event.eventTime - downAt >= 220 &&
+                        if (!dragging && armed &&
                             Math.hypot((event.rawX - downX).toDouble(), (event.rawY - downY).toDouble()) > slop
                         ) {
                             dragging = true
@@ -209,10 +224,18 @@ class AppAdapter(
                             return@setOnTouchListener true
                         }
                     }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
-                        dragging = false
-                        drag.onDragEnd(event.rawX, event.rawY, event.actionMasked == MotionEvent.ACTION_CANCEL)
-                        return@setOnTouchListener true
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        if (dragging) {
+                            dragging = false
+                            armed = false
+                            drag.onDragEnd(event.rawX, event.rawY, event.actionMasked == MotionEvent.ACTION_CANCEL)
+                            return@setOnTouchListener true
+                        }
+                        // Held but not dragged: that is not a tap, so do not launch the app.
+                        if (armed) {
+                            armed = false
+                            return@setOnTouchListener true
+                        }
                     }
                 }
                 false

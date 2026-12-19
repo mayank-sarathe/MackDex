@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keyboard: Cmd (Windows key) + H or M minimises, Q or W closes, comma opens settings, Shift+3/4 takes a screenshot, Ctrl+Cmd+Left/Right tiles the window, Ctrl+Cmd+Up or F maximises. F3, Ctrl+Up and "Show All Windows" open HyperOS's overview (Mission Control). Cmd+Tab and Alt+Tab are HyperOS's own switcher.
+- Launchpad: holding an icon at the screen edge turns the page; the page strip always settles on a whole page; holding an icon now lifts it for dragging, and a longer hold opens its menu.
+
 - Launchpad: drag an icon beside another to reorder, or onto the middle of another to make a folder. Tap a folder to open it, rename it in the box at the top, and drag an app out of it to take it back. The arrangement is saved.
 - The Quick Settings tile "MackDex desktop" now uses the M logo.
 

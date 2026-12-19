@@ -343,6 +343,18 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
+    private var lastDragEndAt = 0L
+
+    /** Brings the page strip to rest exactly on a page, however a drag left it. */
+    private fun settlePages() {
+        val manager = appsGv.layoutManager as? LinearLayoutManager ?: return
+        appsGv.post {
+            val view = pageSnap.findSnapView(manager) ?: return@post
+            val distance = pageSnap.calculateDistanceToFinalSnap(manager, view) ?: return@post
+            if (distance[0] != 0) appsGv.smoothScrollBy(distance[0], 0)
+        }
+    }
+
     private var dragGhost: ImageView? = null
     private var dragGhostParams: WindowManager.LayoutParams? = null
 
@@ -376,7 +388,28 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             ghost.animate().scaleX(1.12f).scaleY(1.12f).setDuration(120).start()
         }
 
+        private var edgeSince = 0L
+        private var edgeSide = 0
+
+        /** Holding an icon at the left or right edge turns the page, as in Launchpad. */
+        private fun flipAtEdge(rawX: Float) {
+            if (!pagedMode || folderPopup != null) return
+            val width = screenBounds().width()
+            val margin = Utils.dpToPx(context, 56)
+            val side = if (rawX < margin) -1 else if (rawX > width - margin) 1 else 0
+            val now = SystemClock.uptimeMillis()
+            if (side == 0 || side != edgeSide) {
+                edgeSide = side; edgeSince = now
+                return
+            }
+            if (now - edgeSince >= 650) {
+                edgeSince = now
+                appsGv.smoothScrollBy(side * appsGv.width, 0)
+            }
+        }
+
         override fun onDragMove(rawX: Float, rawY: Float) {
+            flipAtEdge(rawX)
             val ghost = dragGhost ?: return
             val params = dragGhostParams ?: return
             params.x = rawX.toInt() - params.width / 2
@@ -399,6 +432,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 } catch (_: IllegalArgumentException) {
                 }
             }?.start()
+            lastDragEndAt = SystemClock.uptimeMillis()
+            edgeSide = 0
+            settlePages()
             if (cancelled || dropped == null) return
             val folderId = folderPopupId
             if (overDock(rawY)) {
@@ -1062,7 +1098,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     override fun onAppLongClicked(app: App, view: View) {
-        if (dragGhost != null || isFolder(app)) return
+        if (dragGhost != null || isFolder(app) || SystemClock.uptimeMillis() - lastDragEndAt < 600) return
         if (app.packageName != "$packageName.calc") {
             showAppContextMenu(app, view)
         }
@@ -1121,8 +1157,51 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     override fun onInterrupt() {}
 
+    /** Mission Control: HyperOS's own overview, which shows a live picture of every window. */
+    private fun toggleMissionControl() {
+        if (appMenuVisible) hideAppMenu()
+        performGlobalAction(GLOBAL_ACTION_RECENTS)
+    }
+
+    private fun tileFrontApp(mode: String) {
+        val task = frontTask() ?: return needsShizukuToast()
+        AppUtils.resizeTask(context, mode, task.taskId, dockHeight)
+    }
+
+    /** The shortcuts of a Mac keyboard, with Meta (the Windows key) as Command. True when used. */
+    private fun handleMacKeys(event: KeyEvent): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        val key = event.keyCode
+        if (!down) return false
+        // Cmd+Tab and Alt+Tab are handled by HyperOS itself, with live pictures of the windows.
+        // Ctrl+Up and F3: Mission Control.
+        if ((key == KeyEvent.KEYCODE_DPAD_UP && event.isCtrlPressed && !event.isMetaPressed) ||
+            key == KeyEvent.KEYCODE_F3
+        ) {
+            toggleMissionControl()
+            return true
+        }
+        if (event.repeatCount != 0 || !event.isMetaPressed) return false
+        if (event.isCtrlPressed) when (key) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> { tileFrontApp("tiled-left"); return true }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { tileFrontApp("tiled-right"); return true }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_F -> { tileFrontApp("maximized"); return true }
+        }
+        if (event.isCtrlPressed || event.isAltPressed) return false
+        when (key) {
+            KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_M -> minimizeFrontApp()
+            KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_W -> closeFrontApp()
+            KeyEvent.KEYCODE_COMMA -> launchApp(null, packageName)
+            KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4 ->
+                if (event.isShiftPressed) takeScreenshot() else return false
+            else -> return false
+        }
+        return true
+    }
+
     //Handle keyboard shortcuts
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (handleMacKeys(event)) return true
         // Ctrl+Space or Meta+Space: Spotlight, as Cmd+Space is on a Mac. It acts on the key
         // going down, so it works however the keyboard releases the modifier.
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
@@ -4233,7 +4312,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val host = bar.findViewById<LinearLayout>(R.id.top_menus)
         val title = bar.findViewById<TextView>(R.id.top_app_title)
         fun front() = frontAppPackage()
-        val allWindows: () -> Unit = { performGlobalAction(GLOBAL_ACTION_RECENTS) }
+        val allWindows: () -> Unit = { toggleMissionControl() }
         val home: () -> Unit = { performGlobalAction(GLOBAL_ACTION_HOME) }
         val settings: () -> Unit = { launchApp(null, packageName) }
 
