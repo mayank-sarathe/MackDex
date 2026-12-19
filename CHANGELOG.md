@@ -174,7 +174,7 @@
 
 ## 0.1.0
 
-First MackDex release. It is based on Smart Dock 1.15.0 and keeps its windowing, dock and settings.
+First MackDex release. It is inspired by Smart Dock 1.15.0 and keeps its windowing, dock and settings.
 
 ### Added
 

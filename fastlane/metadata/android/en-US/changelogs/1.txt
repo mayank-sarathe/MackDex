@@ -1,4 +1,4 @@
-First MackDex release, based on Smart Dock 1.15.0.
+First MackDex release, inspired by Smart Dock 1.15.0.
 
 * Four layouts: Bar + Dock, Centred taskbar, Classic taskbar, Shelf
 * Control panel with sliders and system toggles

@@ -7,4 +7,4 @@ MackDex is a desktop shell for Android tablets and phones.
 * Switchable layouts in the style of macOS, Windows and ChromeOS
 * Android 11 and newer, no root required
 
-Based on Smart Dock. Licensed under the GNU GPL v3.
+Inspired by Smart Dock. Licensed under the GNU GPL v3.
