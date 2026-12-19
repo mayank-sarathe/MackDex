@@ -173,6 +173,7 @@ object DeviceUtils {
     @SuppressLint("DiscouragedApi", "InternalInsetResource")
     fun getNavBarHeight(context: Context): Int {
         // Android 15+ with gesture navigation: the dimen resource reports 0 although overlays
+        // still draw under the gesture area, so ask the window insets first.
         if (Build.VERSION.SDK_INT >= 35) {
             try {
                 val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager

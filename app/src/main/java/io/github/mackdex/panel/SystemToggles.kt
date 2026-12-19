@@ -14,7 +14,8 @@ import kotlinx.coroutines.delay
  * System switches shown as cards in the control panel.
  *
  * Android does not let an ordinary app flip most of these, so each one runs a shell
- * command through Shizuku and then checks that the state really changed. The command
+ * command through MackDex's own adb connection and then checks that the state really changed. The command
+ * set is MackDex's own.
  */
 enum class SystemToggle(
     val title: Int,

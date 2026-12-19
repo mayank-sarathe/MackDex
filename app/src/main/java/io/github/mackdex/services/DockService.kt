@@ -1835,6 +1835,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private val runningTasksUpdate = Runnable { updateRunningTasks() }
 
     /**
+     * Some systems (Samsung One UI is one known case) send window-change
      * events in bursts of hundreds per second. Coalesce them and refresh once the burst
      * settles; the last change always triggers a refresh.
      */

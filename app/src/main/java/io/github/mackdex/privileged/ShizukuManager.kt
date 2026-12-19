@@ -19,6 +19,7 @@ import java.lang.reflect.Method
 /**
  * Runs shell commands through MackDex's own adb connection and performs the one-shot permission setup.
  *
+ * Every command
  * reports its exit code and stderr instead of failing silently, the grant list is cut
  * down to what MackDex uses, and the notification listener is added with
  * `cmd notification allow_listener` so other apps' listeners are left in place.

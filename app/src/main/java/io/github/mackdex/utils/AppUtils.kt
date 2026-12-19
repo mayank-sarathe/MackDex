@@ -408,6 +408,7 @@ object AppUtils {
     /**
      * setLaunchWindowingMode is a hidden API. Try the public lookup, then the declared one,
      * and if both fail launch with the system default instead of crashing the dock.
+     * (Failures are logged here.)
      */
     private fun setLaunchWindowingMode(options: ActivityOptions, windowMode: Int) {
         val name = "setLaunchWindowingMode"
