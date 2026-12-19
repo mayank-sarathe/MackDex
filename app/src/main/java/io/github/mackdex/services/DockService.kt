@@ -4361,7 +4361,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             labels.forEach { it.visibility = View.VISIBLE }
             return
         }
-        val limit = clock.left - Utils.dpToPx(context, 8)
+        // The clock sits in a group (clock + notification dot) that is centred in the bar.
+        val limit = ((clock.parent as? View) ?: clock).left - Utils.dpToPx(context, 8)
         if (cluster.right > limit) labels.lastOrNull { it.isVisible }?.visibility = View.GONE
     }
 
