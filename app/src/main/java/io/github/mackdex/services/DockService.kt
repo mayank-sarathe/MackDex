@@ -1359,6 +1359,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private val weatherTick = Runnable { updateWeatherButton() }
 
+    /** Opens the account page: 0 Account, 1 About, 2 Contact. */
+    private fun openAccount(tab: Int) {
+        launchApp(null, null, io.github.mackdex.activities.AccountActivity.intent(context, tab))
+    }
+
     private fun toggleClipboard() {
         val wasShowing = clipboardHistory.isShowing
         hideFlyouts(); controlPanel?.hide(); notificationCenter?.hide(); if (spotlight.isShowing) spotlight.hide()
@@ -2060,19 +2065,20 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     hideAppMenu()
                     showPowerMenu()
                 }
+                override fun account() { hideAppMenu(); openAccount(0) }
             }
         ).also { startMenu = it }
         val displayId =
             if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(context).displayId else Display.DEFAULT_DISPLAY
         val bounds = DeviceUtils.getDisplayBounds(context, displayId)
-        if (AppUtils.isSystemApp(context, packageName)) {
-            menu.setUser(DeviceUtils.getUserName(context), DeviceUtils.getUserIcon(context))
-        } else {
-            val name = sharedPreferences.getString("user_name", "")
+        run {
+            val ownName = sharedPreferences.getString("user_name", "").orEmpty()
             val iconUri = sharedPreferences.getString("user_icon_uri", "default")
-            val icon = if (iconUri != "default")
+            val own = if (iconUri != "default")
                 Utils.getCircularBitmap(Utils.getBitmapFromUri(context, Uri.parse(iconUri))) else null
-            menu.setUser(name, icon)
+            val system = AppUtils.isSystemApp(context, packageName)
+            menu.setUser(ownName.ifEmpty { if (system) DeviceUtils.getUserName(context) else "" },
+                own ?: if (system) DeviceUtils.getUserIcon(context) else null)
         }
         CoroutineScope(Dispatchers.Default).launch {
             val hidden = sharedPreferences.getStringSet("hidden_apps_grid", setOf())!!
@@ -2094,6 +2100,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             object : io.github.mackdex.desktop.StartMenu.Callbacks {
                 override fun dismiss() = hideAppMenu()
                 override fun power() { hideAppMenu(); showPowerMenu() }
+                override fun account() { hideAppMenu(); openAccount(0) }
             }
         ).also { chromeLauncher = it }
         val displayId =
@@ -2121,18 +2128,17 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 override fun power() { hideAppMenu(); showPowerMenu() }
                 override fun files() { hideAppMenu(); openFiles() }
                 override fun settings() { hideAppMenu(); launchApp(null, packageName) }
+                override fun account() { hideAppMenu(); openAccount(0) }
             }
         ).also { win10Menu = it }
         val displayId =
             if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(context).displayId else Display.DEFAULT_DISPLAY
         val bounds = DeviceUtils.getDisplayBounds(context, displayId)
-        if (AppUtils.isSystemApp(context, packageName)) {
-            menu.setUser(DeviceUtils.getUserName(context), DeviceUtils.getUserIcon(context))
-        } else {
+        run {
             val iconUri = sharedPreferences.getString("user_icon_uri", "default")
-            val icon = if (iconUri != "default")
+            val own = if (iconUri != "default")
                 Utils.getCircularBitmap(Utils.getBitmapFromUri(context, Uri.parse(iconUri))) else null
-            menu.setUser(null, icon)
+            menu.setUser(null, own ?: if (AppUtils.isSystemApp(context, packageName)) DeviceUtils.getUserIcon(context) else null)
         }
         CoroutineScope(Dispatchers.Default).launch {
             val hidden = sharedPreferences.getStringSet("hidden_apps_grid", setOf())!!
@@ -5010,7 +5016,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     /** The menu behind the logo, the counterpart of a desktop's system menu. */
     private fun systemMenuEntries(): List<MenuEntry> = listOf(
-        item(R.string.gm_about_mackdex) { launchApp(null, packageName) },
+        item(R.string.gm_about_mackdex) { openAccount(1) },
+        item(R.string.gm_account) { openAccount(0) },
         separator(),
         item(R.string.gm_system_settings) { launchApp(null, null, Intent(Settings.ACTION_SETTINGS)) },
         item(R.string.gm_app_store) {

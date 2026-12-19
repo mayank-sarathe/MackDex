@@ -114,7 +114,20 @@ class ChromeLauncher(
                 setImageResource(R.drawable.ic_search); setColorFilter(0xFFBDC1C6.toInt())
             }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(16) })
         }
-        bubble.addView(pill, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(20), dp(20), dp(20), dp(8)) })
+        val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(pill, LinearLayout.LayoutParams(0, -2, 1f))
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+        val photo = prefs.getString("user_icon_uri", "default")?.takeIf { it != "default" }
+            ?.let { Utils.getCircularBitmap(Utils.getBitmapFromUri(context, android.net.Uri.parse(it))) }
+        top.addView(ImageView(context).apply {
+            if (photo != null) setImageBitmap(photo) else { setImageResource(R.drawable.ic_user); setColorFilter(Color.WHITE); setPadding(dp(8), dp(8), dp(8), dp(8)) }
+            clipToOutline = true
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFF4A4C50.toInt()) }
+            contentDescription = prefs.getString("user_name", "").orEmpty().ifEmpty { context.getString(R.string.user) }
+            setOnClickListener { callbacks.account() }
+        }, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(12) })
+        bubble.addView(top, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(20), dp(20), dp(20), dp(8)) })
         body = FrameLayout(context)
         bubble.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
         bubble.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) callbacks.dismiss(); false }

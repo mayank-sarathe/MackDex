@@ -49,6 +49,8 @@ class StartMenu(
         fun power()
         fun files() {}
         fun settings() {}
+        /** Opens the account page (picture, name, About, Contact). */
+        fun account() {}
     }
 
     private enum class Page { HOME, ALL }
@@ -303,6 +305,11 @@ class StartMenu(
             setBackgroundColor(0xFF1C1C1C.toInt())
             setPadding(dp(44), 0, dp(32), 0)
         }
+        val who = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL; isClickable = true
+            setPadding(dp(8), dp(4), dp(12), dp(4))
+            setOnClickListener { callbacks.account() }
+        }
         val avatar = ImageView(context).apply {
             val icon = userIcon
             if (icon != null) setImageBitmap(icon) else setImageResource(R.drawable.ic_user)
@@ -310,13 +317,15 @@ class StartMenu(
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF3A3A3A.toInt()) }
         }
-        bar.addView(avatar, LinearLayout.LayoutParams(dp(32), dp(32)))
-        bar.addView(TextView(context).apply {
+        who.addView(avatar, LinearLayout.LayoutParams(dp(32), dp(32)))
+        who.addView(TextView(context).apply {
             text = userName.ifEmpty { context.getString(R.string.user) }
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(dp(12), 0, 0, 0)
-        }, LinearLayout.LayoutParams(0, -2, 1f))
+        })
+        bar.addView(who)
+        bar.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
         bar.addView(ImageView(context).apply {
             setImageResource(R.drawable.ic_power)
             setColorFilter(Color.WHITE)

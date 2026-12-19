@@ -208,7 +208,7 @@ class Win10StartMenu(
             root?.let { r -> (r.getChildAt(0).layoutParams as LinearLayout.LayoutParams).width = if (railWide) dp(200) else dp(52); r.requestLayout() }
         }), LinearLayout.LayoutParams(-1, dp(48)))
         column.addView(View(context), LinearLayout.LayoutParams(-1, 0, 1f))
-        column.addView(railRow(R.drawable.ic_user, R.string.win10_user, {}, userIcon), LinearLayout.LayoutParams(-1, dp(48)))
+        column.addView(railRow(R.drawable.ic_user, R.string.win10_user, { callbacks.account() }, userIcon), LinearLayout.LayoutParams(-1, dp(48)))
         column.addView(railRow(R.drawable.ic_folder, R.string.win10_files, { callbacks.files() }), LinearLayout.LayoutParams(-1, dp(48)))
         column.addView(railRow(R.drawable.ic_settings, R.string.win10_settings, { callbacks.settings() }), LinearLayout.LayoutParams(-1, dp(48)))
         column.addView(railRow(R.drawable.ic_power, R.string.win10_power, { callbacks.power() }), LinearLayout.LayoutParams(-1, dp(48)))

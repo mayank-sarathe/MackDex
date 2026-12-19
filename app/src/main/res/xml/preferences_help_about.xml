@@ -4,6 +4,14 @@
         android:title="@string/app_name"
         android:summary="@string/a_launcher_for_android_x86_by_" />
     <Preference
+        android:title="@string/acct_tab_about"
+        android:summary="@string/about_creator_name">
+        <intent android:targetPackage="io.github.mackdex"
+            android:targetClass="io.github.mackdex.activities.AccountActivity">
+            <extra android:name="tab" android:value="1" />
+        </intent>
+    </Preference>
+    <Preference
         android:key="show_help"
         android:summary="@string/show_help_summary"
         android:title="@string/help" >
