@@ -58,7 +58,7 @@ object AppFolders {
         AppFolder.UTILITIES to listOf(
             "calculator", "clock", "file", "weather", "compass", "scanner", "translate",
             "cleaner", "terminal", "shizuku", "wallet", "authenticator", "lens", "store",
-            "vending", "mackdex", "smartdock", "gpay", "paisa", "paytm", "phonepe"
+            "vending", "mackdex", "gpay", "paisa", "paytm", "phonepe"
         ),
         AppFolder.SYSTEM to listOf(
             "settings", "security", "update", "feedback", "service", "wellbeing", "safety",
