@@ -258,6 +258,25 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
         dialog.window?.setLayout((860 * density).toInt().coerceAtMost(resources.displayMetrics.widthPixels - (32 * density).toInt()), android.view.WindowManager.LayoutParams.WRAP_CONTENT)
     }
 
+    /**
+     * Android switches an accessibility service off when its app is force-stopped, which several
+     * makers do when apps are cleared from recents or the battery manager runs. The desktop would
+     * then show only the wallpaper, with no bar or dock. When this screen is the home screen and
+     * MackDex may change secure settings, turn the dock service back on by itself.
+     */
+    private fun restoreDockService() {
+        if (DeviceUtils.isAccessibilityServiceEnabled(this)) return
+        if (!io.github.mackdex.desktop.DesktopMode.isOn(this)) return
+        if (checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        try {
+            // Rewrite the entry even if it is still listed, so the system binds the service again.
+            DeviceUtils.disableService(this)
+            DeviceUtils.enableService(this)
+        } catch (e: SecurityException) {
+            android.util.Log.w("MackDex/Launcher", "Could not restore the dock service", e)
+        }
+    }
+
     override fun onResume() {
         isShowing = true
         super.onResume()
@@ -269,6 +288,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
                 .putExtra("action", LAUNCHER_RESUMED)
         )
 
+        restoreDockService()
         serviceBtn.visibility =
             if (DeviceUtils.isAccessibilityServiceEnabled(this)) View.GONE else View.VISIBLE
         askForLayout(intent.getBooleanExtra("choose_layout", false))

@@ -948,18 +948,20 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             soundEventsFilter,
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
+        val wallpaperReceiver = object : BroadcastReceiver() {
+            override fun onReceive(p1: Context, intent: Intent) {
+                applyTheme()
+            }
+        }
+        ownReceivers += wallpaperReceiver
         ContextCompat.registerReceiver(
-            this, object : BroadcastReceiver() {
-                override fun onReceive(p1: Context, intent: Intent) {
-                    applyTheme()
-                }
-            }, IntentFilter(Intent.ACTION_WALLPAPER_CHANGED),
+            this, wallpaperReceiver, IntentFilter(Intent.ACTION_WALLPAPER_CHANGED),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
 
         val filter = IntentFilter(Intent.ACTION_PACKAGE_FULLY_REMOVED)
         filter.addDataScheme("package")
-        ContextCompat.registerReceiver(this, object : BroadcastReceiver() {
+        val removedReceiver = object : BroadcastReceiver() {
             override fun onReceive(
                 context: Context?,
                 intent: Intent?
@@ -967,7 +969,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 loadPinnedApps()
                 updateRunningTasks()
             }
-        }, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
+        ownReceivers += removedReceiver
+        ContextCompat.registerReceiver(this, removedReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         displayListener = object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(displayId: Int) {
@@ -3772,7 +3776,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         return false
     }
 
+    /** Receivers registered in onServiceConnected, released in onDestroy so none leak. */
+    private val ownReceivers = mutableListOf<BroadcastReceiver>()
+
     override fun onDestroy() {
+        ownReceivers.forEach { try { unregisterReceiver(it) } catch (_: IllegalArgumentException) {} }
+        ownReceivers.clear()
         // Switching desktop mode off restores the navigation mode right as the service stops:
         // a rebuild queued by that change would add windows with a token that is already gone.
         serviceStopped = true
