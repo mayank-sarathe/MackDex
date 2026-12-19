@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Windows 10 Start menu tiles: long-press a tile to resize it (small, medium, wide, large), move it earlier, move it between the "Life at a glance" and "Play and explore" groups, or unpin it; long-press an app in the list to pin it to Start. Live tiles: today's date with the next calendar event, a clock, and the weather (uses the same opt-in forecast as the notification panel). The layout is remembered.
+
 - Windows 10: running-app marker and highlights in Windows 10 blue with square flat hover; the Start menu's menu button widens the left rail to show labels; arrow keys and Enter move through the app list.
 
 - Windows 10 layout (Classic Taskbar): its own Start menu (left rail with user, files, settings and power; alphabetical app list with a search field; flat tiles on the right, slide-up); Action Center quick tiles, sliders and notification panel in flat Windows 10 blue; Action Center bubble in the tray with the waiting count; the same state-aware tray, SIM signal, hidden-icons flyout, toast banners, drag-reorder, hover highlights, Windows shortcuts and MackDex M Start button as Windows 11. Opening quick settings, notifications or Start now closes the others in the Windows layouts.

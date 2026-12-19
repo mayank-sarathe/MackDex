@@ -28,6 +28,17 @@ import io.github.mackdex.models.App
 import io.github.mackdex.utils.AppUtils
 import io.github.mackdex.utils.Utils
 import java.util.Locale
+import android.widget.PopupWindow
+import io.github.mackdex.notif.CalendarEvents
+import io.github.mackdex.notif.Weather
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.preference.PreferenceManager
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 
 /**
  * The Windows 10 Start menu: a narrow rail of user, files, settings and power on the left,
@@ -61,7 +72,7 @@ class Win10StartMenu(
     @SuppressLint("ClickableViewAccessibility")
     fun show(taskbarHeight: Int, screenWidth: Int, screenHeight: Int) {
         if (isShowing) return
-        val width = dp(720).coerceAtMost(screenWidth)
+        val width = dp(820).coerceAtMost(screenWidth)
         val height = dp(600).coerceAtMost(screenHeight - taskbarHeight)
         val params = Utils.makeWindowParams(width, height, context)
         params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
@@ -107,20 +118,17 @@ class Win10StartMenu(
         menu.addView(middle, LinearLayout.LayoutParams(dp(270), -1))
 
         val tiles = RecyclerView(context).apply {
-            layoutManager = GridLayoutManager(context, 3)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            val manager = GridLayoutManager(context, SPANS)
+            manager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int) = tileRows.getOrNull(position)?.span ?: SPANS
+            }
+            layoutManager = manager
+            setPadding(dp(14), dp(8), dp(14), dp(14))
             clipToPadding = false
             adapter = TileAdapter()
             tag = "tiles"
         }
-        val right = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        right.addView(TextView(context).apply {
-            text = context.getString(R.string.win10_life)
-            setTextColor(0xFFCCCCCC.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setPadding(dp(18), dp(14), 0, 0)
-        })
-        right.addView(tiles, LinearLayout.LayoutParams(-1, 0, 1f))
-        menu.addView(right, LinearLayout.LayoutParams(0, -1, 1f))
+        menu.addView(tiles, LinearLayout.LayoutParams(0, -1, 1f))
 
         menu.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) callbacks.dismiss(); false }
         menu.alpha = 0f
@@ -157,7 +165,7 @@ class Win10StartMenu(
     private fun refresh() {
         selected = -1
         list?.adapter = AppRows(results(), search.text.isEmpty())
-        ((root?.findViewWithTag<RecyclerView>("tiles"))?.adapter as? TileAdapter)?.notifyDataSetChanged()
+        rebuildTiles()
     }
 
     private val railLabels = mutableListOf<TextView>()
@@ -251,38 +259,235 @@ class Win10StartMenu(
                 label.text = row.name
                 holder.itemView.findViewWithTag<ImageView>("icon").setImageDrawable(row.icon)
                 holder.itemView.setOnClickListener { listener.onAppClicked(row, holder.itemView) }
-                holder.itemView.setOnLongClickListener { listener.onAppLongClicked(row, holder.itemView); true }
+                holder.itemView.setOnLongClickListener {
+                    popup(it, listOf(context.getString(R.string.win10_pin) to { pin(row) }, context.getString(R.string.win10_more) to { listener.onAppLongClicked(row, it) }))
+                    true
+                }
                 holder.itemView.setBackgroundColor(if (results().getOrNull(selected) === row) 0xFF3A3A3A.toInt() else 0x00000000)
             } else label.text = row.toString()
         }
     }
 
-    /** The pinned apps as flat square tiles on the accent colour. */
-    private inner class TileAdapter : RecyclerView.Adapter<Holder>() {
-        private fun tiles(): List<App> {
-            val pinned = AppUtils.getPinnedApps(context, AppUtils.PINNED_LIST)
-            return (if (pinned.isNotEmpty()) pinned else apps).take(18)
+    // ------------------------------------------------------------------ tiles
+
+    private companion object {
+        const val SPANS = 6
+        const val PREF = "win10_tiles"
+        val SIZES = listOf("small", "medium", "wide", "large")
+    }
+
+    /** One tile on the Start screen: an app, or a live tile (date, weather, clock). */
+    private data class Tile(val kind: String, val key: String, var size: String, var group: Int)
+
+    private class TileRow(val header: String?, val tile: Tile?, val span: Int)
+
+    private var tileRows: List<TileRow> = emptyList()
+    private val prefs get() = PreferenceManager.getDefaultSharedPreferences(context)
+    private val groupTitles by lazy { listOf(context.getString(R.string.win10_life), context.getString(R.string.win10_play)) }
+
+    private fun spanOf(size: String) = when (size) { "small" -> 1; "medium" -> 2; else -> 4 }
+    private fun rowsOf(size: String) = when (size) { "small" -> 1; "large" -> 4; else -> 2 }
+
+    private fun loadTiles(): MutableList<Tile> {
+        val saved = prefs.getString(PREF, null)
+        if (!saved.isNullOrEmpty()) {
+            val list = saved.split(";").mapNotNull {
+                val f = it.split("|")
+                if (f.size == 4) Tile(f[0], f[1], f[2], f[3].toIntOrNull() ?: 0) else null
+            }.toMutableList()
+            // Drop tiles of apps that were uninstalled.
+            if (apps.isNotEmpty()) list.removeAll { it.kind == "app" && apps.none { a -> a.packageName == it.key } }
+            return list
         }
-        override fun getItemCount() = tiles().size
-        override fun onCreateViewHolder(parent: ViewGroup, type: Int): Holder {
-            val tile = FrameLayout(context).apply {
-                setBackgroundColor(0xFF2D2D30.toInt())
-                isClickable = true; isFocusable = true; foreground = ripple()
-                layoutParams = ViewGroup.MarginLayoutParams(-1, dp(100)).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
-                addView(ImageView(context).apply { tag = "icon" }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER).apply { bottomMargin = dp(10) })
-                addView(TextView(context).apply {
-                    tag = "label"; setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                    maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(8), 0, dp(8), dp(6))
-                }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        val list = mutableListOf(
+            Tile("date", "date", "wide", 0), Tile("clock", "clock", "medium", 0), Tile("weather", "weather", "wide", 0)
+        )
+        val pinned = AppUtils.getPinnedApps(context, AppUtils.PINNED_LIST)
+        (if (pinned.isNotEmpty()) pinned else apps).take(12).forEach { list.add(Tile("app", it.packageName, "medium", 1)) }
+        return list
+    }
+
+    private fun saveTiles(tiles: List<Tile>) {
+        prefs.edit().putString(PREF, tiles.joinToString(";") { "${it.kind}|${it.key}|${it.size}|${it.group}" }).apply()
+    }
+
+    private fun rebuildTiles() {
+        val tiles = loadTiles()
+        val rows = mutableListOf<TileRow>()
+        for (group in 0..1) {
+            val inGroup = tiles.filter { it.group == group }
+            if (inGroup.isEmpty() && group == 1) continue
+            rows.add(TileRow(groupTitles[group], null, SPANS))
+            inGroup.forEach { rows.add(TileRow(null, it, spanOf(it.size))) }
+        }
+        tileRows = rows
+        (root?.findViewWithTag<RecyclerView>("tiles"))?.adapter?.notifyDataSetChanged()
+    }
+
+    private fun update(tile: Tile, change: (MutableList<Tile>, Int) -> Unit) {
+        val tiles = loadTiles()
+        val i = tiles.indexOfFirst { it.kind == tile.kind && it.key == tile.key }
+        if (i < 0) return
+        change(tiles, i)
+        saveTiles(tiles)
+        rebuildTiles()
+    }
+
+    private fun popup(anchor: View, entries: List<Pair<String, () -> Unit>>) {
+        val column = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xFF2B2B2B.toInt())
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        val window = PopupWindow(column, dp(200), ViewGroup.LayoutParams.WRAP_CONTENT, true).apply { elevation = dp(8).toFloat() }
+        entries.forEach { (label, action) ->
+            column.addView(TextView(context).apply {
+                text = label
+                setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                foreground = ripple()
+                setOnClickListener { window.dismiss(); action() }
+            })
+        }
+        window.showAsDropDown(anchor, 0, -anchor.height / 2)
+    }
+
+    private fun tileMenu(tile: Tile, anchor: View) {
+        val entries = mutableListOf<Pair<String, () -> Unit>>()
+        SIZES.filter { it != tile.size && !(tile.kind != "app" && it == "small") }.forEach { size ->
+            entries.add(context.getString(R.string.win10_resize, size.replaceFirstChar { it.uppercase() }) to { update(tile) { l, i -> l[i].size = size } })
+        }
+        entries.add(context.getString(if (tile.group == 0) R.string.win10_move_play else R.string.win10_move_life) to
+                { update(tile) { l, i -> l[i].group = 1 - l[i].group } })
+        entries.add(context.getString(R.string.win10_move_earlier) to {
+            update(tile) { l, i ->
+                val j = (i - 1 downTo 0).firstOrNull { l[it].group == l[i].group }
+                if (j != null) { val t = l[i]; l[i] = l[j]; l[j] = t }
             }
-            return Holder(tile)
+        })
+        entries.add(context.getString(R.string.win10_unpin) to { update(tile) { l, i -> l.removeAt(i) } })
+        if (tile.kind == "app") apps.firstOrNull { it.packageName == tile.key }?.let { app ->
+            entries.add(context.getString(R.string.win10_more) to { listener.onAppLongClicked(app, anchor) })
         }
+        popup(anchor, entries)
+    }
+
+    private fun pin(app: App) {
+        val tiles = loadTiles()
+        if (tiles.none { it.kind == "app" && it.key == app.packageName }) {
+            tiles.add(Tile("app", app.packageName, "medium", 1))
+            saveTiles(tiles)
+            rebuildTiles()
+        }
+    }
+
+    private inner class TileAdapter : RecyclerView.Adapter<Holder>() {
+        override fun getItemCount() = tileRows.size
+        override fun getItemViewType(position: Int) = if (tileRows[position].header != null) 0 else 1
+        override fun onCreateViewHolder(parent: ViewGroup, type: Int): Holder {
+            val view: View = if (type == 0) TextView(context).apply {
+                setTextColor(0xFFCCCCCC.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setPadding(dp(4), dp(12), 0, dp(6)); layoutParams = ViewGroup.MarginLayoutParams(-1, -2)
+            } else FrameLayout(context).apply { isClickable = true; isFocusable = true; foreground = ripple() }
+            return Holder(view)
+        }
+
         override fun onBindViewHolder(holder: Holder, position: Int) {
-            val app = tiles()[position]
-            holder.itemView.findViewWithTag<ImageView>("icon").setImageDrawable(app.icon)
-            holder.itemView.findViewWithTag<TextView>("label").text = app.name
-            holder.itemView.setOnClickListener { listener.onAppClicked(app, holder.itemView) }
-            holder.itemView.setOnLongClickListener { listener.onAppLongClicked(app, holder.itemView); true }
+            val row = tileRows[position]
+            if (row.header != null) { (holder.itemView as TextView).text = row.header; return }
+            val tile = row.tile!!
+            val unit = dp(68)
+            val view = holder.itemView as FrameLayout
+            view.removeAllViews()
+            view.layoutParams = ViewGroup.MarginLayoutParams(-1, unit * rowsOf(tile.size) + (rowsOf(tile.size) - 1) * 0)
+                .apply { setMargins(dp(2), dp(2), dp(2), dp(2)) }
+            view.setBackgroundColor(if (tile.kind == "app") 0xFF2D2D30.toInt() else 0xFF0078D7.toInt())
+            when (tile.kind) {
+                "date" -> bindDate(view, tile)
+                "clock" -> bindClock(view)
+                "weather" -> bindWeather(view)
+                else -> bindApp(view, tile)
+            }
+            view.setOnLongClickListener { tileMenu(tile, it); true }
+        }
+    }
+
+    private fun bindApp(view: FrameLayout, tile: Tile) {
+        val app = apps.firstOrNull { it.packageName == tile.key } ?: return
+        val small = tile.size == "small"
+        val icon = if (small) dp(30) else if (tile.size == "large") dp(72) else dp(40)
+        view.addView(ImageView(context).apply { setImageDrawable(app.icon) }, FrameLayout.LayoutParams(icon, icon, Gravity.CENTER).apply { if (!small) bottomMargin = dp(10) })
+        if (!small) view.addView(TextView(context).apply {
+            text = app.name; setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(8), 0, dp(8), dp(6))
+        }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        view.setOnClickListener { listener.onAppClicked(app, view) }
+    }
+
+    /** Live tile: today's weekday and date, then the next event when calendar access is granted. */
+    private fun bindDate(view: FrameLayout, tile: Tile) {
+        val today = LocalDate.now()
+        val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        val big = tile.size == "large" || tile.size == "wide"
+        column.addView(TextView(context).apply {
+            text = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+            setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        })
+        column.addView(TextView(context).apply {
+            text = today.format(DateTimeFormatter.ofPattern(if (big) "d MMMM" else "d", Locale.getDefault()))
+            setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, if (big) 26f else 30f)
+        })
+        val eventLine = TextView(context).apply { setTextColor(0xFFE0F0FF.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f); maxLines = 2 }
+        column.addView(eventLine)
+        view.addView(column)
+        if (CalendarEvents.hasPermission(context)) CoroutineScope(Dispatchers.Main).launch {
+            val next = withContext(Dispatchers.IO) { CalendarEvents.on(context, today).firstOrNull() }
+            eventLine.text = next?.title ?: context.getString(R.string.win10_no_events)
+        }
+        view.setOnClickListener { openIntent(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_APP_CALENDAR)) }
+    }
+
+    /** Live tile: the time, redrawn every minute while the menu is open. */
+    private fun bindClock(view: FrameLayout) {
+        val text = TextView(context).apply { setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f); gravity = Gravity.CENTER }
+        view.addView(text, FrameLayout.LayoutParams(-1, -1))
+        val tick = object : Runnable {
+            override fun run() {
+                if (!view.isAttachedToWindow && view.parent == null) return
+                text.text = java.time.LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm\na", Locale.getDefault()))
+                view.postDelayed(this, 15_000)
+            }
+        }
+        view.post(tick)
+        view.setOnClickListener { openIntent(android.content.Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS)) }
+    }
+
+    /** Live tile: the temperature and place from the same forecast the notification panel uses. */
+    private fun bindWeather(view: FrameLayout) {
+        val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)); gravity = Gravity.CENTER_VERTICAL }
+        val temp = TextView(context).apply { setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f) }
+        val place = TextView(context).apply { setTextColor(0xFFE0F0FF.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f) }
+        column.addView(temp); column.addView(place)
+        view.addView(column)
+        CoroutineScope(Dispatchers.Main).launch {
+            when (val state = Weather.load(context)) {
+                is Weather.State.Ready -> {
+                    val hour = state.forecast.hours.first()
+                    temp.text = "${hour.temperature}°"
+                    place.text = state.forecast.place
+                }
+                Weather.State.Off, Weather.State.NoCity -> { temp.text = context.getString(R.string.win10_weather); place.text = context.getString(R.string.win10_weather_off) }
+                Weather.State.Unavailable -> { temp.text = context.getString(R.string.win10_weather); place.text = context.getString(R.string.win10_weather_failed) }
+            }
+        }
+        view.setOnClickListener { apps.firstOrNull { it.name.contains("weather", true) }?.let { listener.onAppClicked(it, view) } }
+    }
+
+    private fun openIntent(intent: android.content.Intent) {
+        callbacks.dismiss()
+        try {
+            context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
         }
     }
 }
