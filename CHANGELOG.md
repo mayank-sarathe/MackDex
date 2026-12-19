@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New setting, Appearance > Buttons for floating windows: keep them in the top bar (no lag, the default) or put them on each window. On-window buttons hide while the window is moved and fade back once it lands. The wrapper's lights now follow the Windows order too.
+
 - Bar + Dock: the window buttons are macOS traffic lights (close, minimise, zoom, with symbols on hover) at the right of the menu bar, before the search icon, with back and forward beside the menus. Other layouts keep the Windows-style buttons.
 - Dock: clicking the icon of the app in front minimises it, and the next click brings it back, so the icon works like the minus button.
 

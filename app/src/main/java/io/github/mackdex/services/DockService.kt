@@ -3074,19 +3074,21 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // An app in front, full screen or in a window, gets its buttons in the top bar. A bar
         // wrapped around a floating window always trails it a little, so there is none.
         val hasApp = front != null
-        if (hasApp != lastDocked) {
+        // With buttons on each window, a floating window carries its own and the bar's step aside.
+        val barButtons = hasApp && !(floating && floatingWrapper)
+        if (barButtons != lastDocked) {
             // The buttons take room the menus may need, or give it back.
-            lastDocked = hasApp
+            lastDocked = barButtons
             fittedBarWidth = -1
         }
-        windowControls.forEach { it.isVisible = hasApp }
+        windowControls.forEach { it.isVisible = barButtons }
         if (!(barDockLayout && sharedPreferences.getBoolean("mac_window_buttons", true)))
             topBar?.findViewById<ImageView>(R.id.top_maximize_btn)?.apply {
-            val icon = if (floating) R.drawable.ic_win_maximize else R.drawable.ic_win_restore
-            if (tag != icon) { tag = icon; setImageResource(icon) }
-        }
-        titleBar?.isVisible = hasApp && !keyguardManager.isKeyguardLocked
-        if (SHOW_FLOATING_WRAPPER && floating && !keyguardManager.isKeyguardLocked) showFloatingBar(front!!.second, label)
+                val icon = if (floating) R.drawable.ic_win_maximize else R.drawable.ic_win_restore
+                if (tag != icon) { tag = icon; setImageResource(icon) }
+            }
+        titleBar?.isVisible = barButtons && !keyguardManager.isKeyguardLocked
+        if (floatingWrapper && floating && !keyguardManager.isKeyguardLocked) showFloatingBar(front!!.second, label)
         else hideFloatingBar()
 
     }
@@ -3353,7 +3355,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
-    private val SHOW_FLOATING_WRAPPER = false
+    private val floatingWrapper: Boolean
+        get() = sharedPreferences.getString("floating_buttons", "top_bar") == "window"
     private val MOVE_GAP_MS: Long = 25L
     private val APP_LAG_MS = 330L
     private val moveThread by lazy { android.os.HandlerThread("MackDex-move").also { it.start() } }
@@ -3428,6 +3431,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 if (released && arrived) {
                     draggingFloatingBar = false
                     scheduleFrontAppRefresh()
+                    // The window has landed: bring the buttons back.
+                    dockHandler.postDelayed({
+                        floatingBar?.animate()?.alpha(1f)?.setDuration(FLOAT_FADE_MS)?.start()
+                        floatingFrame?.animate()?.alpha(1f)?.setDuration(FLOAT_FADE_MS)?.start()
+                    }, 350)
                 } else {
                     Choreographer.getInstance().postFrameCallback { run() }
                 }
@@ -3462,6 +3470,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     if (!draggingFloatingBar) {
                         draggingFloatingBar = true
                         released = false
+                        // No buttons while the window is on the move: they could only trail it.
+                        floatingBar?.animate()?.cancel()
+                        floatingFrame?.animate()?.cancel()
+                        floatingBar?.alpha = 0f
+                        floatingFrame?.alpha = 0f
                         history.clear()
                         history.addLast(Triple(moment, params.x, params.y))
                         Choreographer.getInstance().postFrameCallback { follow.run() }

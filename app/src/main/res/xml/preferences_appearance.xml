@@ -5,6 +5,14 @@
         android:key="shell_layout"
         android:title="@string/shell_layout_title" />
 
+    <ListPreference
+        android:defaultValue="top_bar"
+        android:entries="@array/floating_buttons"
+        android:entryValues="@array/floating_buttons_values"
+        android:key="floating_buttons"
+        android:summary="%s"
+        android:title="@string/floating_buttons_title" />
+
     <SwitchPreferenceCompat
         android:defaultValue="true"
         android:key="mac_window_buttons"
