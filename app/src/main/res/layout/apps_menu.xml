@@ -132,6 +132,14 @@
         android:layout_weight="1.0" />
 
     <LinearLayout
+        android:id="@+id/page_dots"
+        android:layout_width="match_parent"
+        android:layout_height="22dp"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:visibility="gone" />
+
+    <LinearLayout
         android:id="@+id/search_layout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

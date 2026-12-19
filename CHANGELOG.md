@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Spotlight: the search icon in the menu bar (or Ctrl+Space / Meta+Space) opens a centred search for apps, System Settings, quick sums (12*(3+4)) and the web. Arrow keys move, Return opens, Esc closes.
+- Launchpad: apps now sit on swipeable pages with page dots, and Esc closes it.
+- On-window buttons: back and forward at the left, minimise, maximise and close at the right.
+
 - New setting, Appearance > Buttons for floating windows: keep them in the top bar (no lag, the default) or put them on each window. On-window buttons hide while the window is moved and fade back once it lands. The wrapper's lights now follow the Windows order too.
 
 - Bar + Dock: the window buttons are macOS traffic lights (close, minimise, zoom, with symbols on hover) at the right of the menu bar, before the search icon, with back and forward beside the menus. Other layouts keep the Windows-style buttons.

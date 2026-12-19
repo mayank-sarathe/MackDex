@@ -1,13 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- macOS-style title bar: traffic lights at the left, the title in the middle. -->
+<!-- macOS-style title bar: back and forward at the left, the title in the middle, the window buttons at the right. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/floating_title_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="12dp"
-    android:paddingEnd="6dp">
+    android:paddingStart="6dp"
+    android:paddingEnd="12dp">
+
+    <ImageView
+        android:id="@+id/float_back_btn"
+        android:layout_width="26dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/win_btn_bg"
+        android:contentDescription="@string/win_back"
+        android:padding="4dp"
+        android:src="@drawable/ic_chevron_left" />
+
+    <ImageView
+        android:id="@+id/float_forward_btn"
+        android:layout_width="26dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/win_btn_bg"
+        android:contentDescription="@string/win_forward"
+        android:padding="4dp"
+        android:src="@drawable/ic_chevron_right" />
+
+    <TextView
+        android:id="@+id/float_title"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:singleLine="true"
+        android:textColor="#D9FFFFFF"
+        android:textSize="13sp"
+        android:textStyle="bold" />
 
     <LinearLayout
         android:id="@+id/float_lights"
@@ -40,34 +70,4 @@
             android:background="@drawable/tl_red"
             android:contentDescription="@string/win_close" />
     </LinearLayout>
-
-    <TextView
-        android:id="@+id/float_title"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:ellipsize="end"
-        android:gravity="center"
-        android:singleLine="true"
-        android:textColor="#D9FFFFFF"
-        android:textSize="13sp"
-        android:textStyle="bold" />
-
-    <ImageView
-        android:id="@+id/float_back_btn"
-        android:layout_width="26dp"
-        android:layout_height="match_parent"
-        android:background="@drawable/win_btn_bg"
-        android:contentDescription="@string/win_back"
-        android:padding="4dp"
-        android:src="@drawable/ic_chevron_left" />
-
-    <ImageView
-        android:id="@+id/float_forward_btn"
-        android:layout_width="26dp"
-        android:layout_height="match_parent"
-        android:background="@drawable/win_btn_bg"
-        android:contentDescription="@string/win_forward"
-        android:padding="4dp"
-        android:src="@drawable/ic_chevron_right" />
 </LinearLayout>

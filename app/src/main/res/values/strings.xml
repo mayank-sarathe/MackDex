@@ -467,4 +467,11 @@
         <item>top_bar</item>
         <item>window</item>
     </string-array>
+    <string name="spotlight_hint">Spotlight Search</string>
+    <string name="spotlight_kind_app">Application</string>
+    <string name="spotlight_kind_settings">System Settings</string>
+    <string name="spotlight_kind_calc">Calculator</string>
+    <string name="spotlight_kind_web">Web</string>
+    <string name="spotlight_copied">Copied %1$s</string>
+    <string name="spotlight_web">Search the web for \"%1$s\"</string>
 </resources>

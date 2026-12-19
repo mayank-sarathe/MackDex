@@ -257,6 +257,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private lateinit var tasksGv: RecyclerView
     private lateinit var favoritesGv: RecyclerView
     private lateinit var appsGv: RecyclerView
+    private lateinit var pageDots: LinearLayout
+    private var pagedMode = false
+    private val pageSnap = androidx.recyclerview.widget.PagerSnapHelper()
     private lateinit var wifiManager: WifiManager
     private lateinit var batteryReceiver: BatteryStatsReceiver
     private lateinit var soundEventsReceiver: SoundEventsReceiver
@@ -828,6 +831,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     //Handle keyboard shortcuts
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_UP) {
+            // Ctrl+Space or Meta+Space: Spotlight, as Cmd+Space is on a Mac.
+            if (event.keyCode == KeyEvent.KEYCODE_SPACE && (event.isMetaPressed || event.isCtrlPressed)) {
+                toggleSpotlight()
+                return true
+            }
+            if (event.keyCode == KeyEvent.KEYCODE_ESCAPE && appMenuVisible) {
+                hideAppMenu()
+                return true
+            }
             if (event.isAltPressed) {
                 if (event.keyCode == KeyEvent.KEYCODE_L && sharedPreferences.getBoolean(
                         "enable_lock_desktop",
@@ -1209,6 +1221,23 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         dockWindowManager().updateViewLayout(dock, dockLayoutParams)
     }
 
+    private var spotlightApps: List<App>? = null
+    private val spotlight by lazy {
+        io.github.mackdex.spotlight.Spotlight(
+            context, windowManager,
+            apps = {
+                drawerApps.ifEmpty { spotlightApps ?: AppUtils.getInstalledApps(context).also { spotlightApps = it } }
+            },
+            launch = { app -> launchApp(null, app.packageName, null, app) },
+            open = { intent -> launchApp(null, null, intent) }
+        )
+    }
+
+    private fun toggleSpotlight() {
+        if (appMenuVisible) hideAppMenu()
+        spotlight.toggle()
+    }
+
     private fun toggleAppMenu() {
         if (appMenuVisible)
             hideAppMenu()
@@ -1383,6 +1412,16 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val large = (sharedPreferences.getBoolean("app_menu_fullscreen", false) || barDockLayout)
                 && sharedPreferences.getInt("dock_layout", -1) != 0
         val group = drawerGroups.firstOrNull { it.folder == openFolder }
+        // Launchpad lays every app out on pages that are swiped sideways, like macOS's.
+        val paged = barDockLayout && query.length <= 1 && openFolder == null && large
+        if (paged) {
+            if (appsGv.width == 0 || appsGv.height == 0) {
+                appsGv.post { renderDrawer() }
+                return
+            }
+            showLaunchpadPages()
+            return
+        } else if (pagedMode) leavePages(large)
         if (query.length > 1 || !AppFolders.isEnabled(sharedPreferences)) {
             folderHeader.visibility = View.GONE
             var adapter = appsGv.adapter
@@ -1410,6 +1449,78 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 drawerShowing = "folders"
             }
         }
+    }
+
+
+    /** The grid of every app, split into pages that fill the space under the search field. */
+    private fun showLaunchpadPages() {
+        val pageWidth = appsGv.width
+        val pageHeight = appsGv.height
+        val columns = 7
+        val rows = (pageHeight / Utils.dpToPx(context, 112)).coerceAtLeast(1)
+        val perPage = columns * rows
+        val chunks = drawerApps.sortedBy { it.name.lowercase() }.chunked(perPage)
+        if (drawerShowing == "pages:${chunks.size}:$perPage" && pagedMode) return
+        folderHeader.visibility = View.GONE
+        if (!pagedMode) {
+            pagedMode = true
+            appsGv.setPadding(0, 0, 0, 0)
+            appsGv.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+            pageSnap.attachToRecyclerView(appsGv)
+            appsGv.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = markPageDot()
+            })
+        }
+        val side = (pageWidth * 0.12f).toInt()
+        appsGv.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun getItemCount() = chunks.size
+            override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+                val page = RecyclerView(context)
+                page.layoutParams = ViewGroup.LayoutParams(pageWidth, pageHeight)
+                page.layoutManager = GridLayoutManager(context, columns)
+                page.setPadding(side, 0, side, 0)
+                page.clipToPadding = false
+                page.overScrollMode = View.OVER_SCROLL_NEVER
+                return object : RecyclerView.ViewHolder(page) {}
+            }
+
+            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                (holder.itemView as RecyclerView).adapter =
+                    AppAdapter(context, chunks[position], this@DockService, true, iconPackUtils)
+            }
+        }
+        drawerShowing = "pages:${chunks.size}:$perPage"
+        pageDots.removeAllViews()
+        val dot = Utils.dpToPx(context, 7)
+        repeat(chunks.size) {
+            pageDots.addView(View(context).apply {
+                layoutParams = LinearLayout.LayoutParams(dot, dot).apply { setMargins(dot / 2, 0, dot / 2, 0) }
+                setBackgroundResource(R.drawable.circle)
+            })
+        }
+        pageDots.isVisible = chunks.size > 1
+        markPageDot()
+    }
+
+    /** Fills the dot of the page in view and dims the others. */
+    private fun markPageDot() {
+        val snap = pageSnap.findSnapView(appsGv.layoutManager) ?: return
+        val current = appsGv.getChildAdapterPosition(snap)
+        for (i in 0 until pageDots.childCount) pageDots.getChildAt(i).apply {
+            alpha = if (i == current) 0.95f else 0.35f
+            backgroundTintList = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+        }
+    }
+
+    /** Back from pages to the plain grid used for search results and folders. */
+    private fun leavePages(large: Boolean) {
+        pagedMode = false
+        pageSnap.attachToRecyclerView(null)
+        pageDots.isVisible = false
+        drawerShowing = null
+        val side = (appsGv.width * 0.12f).toInt()
+        appsGv.setPadding(side, 0, side, 0)
+        appsGv.layoutManager = GridLayoutManager(context, 7)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -2804,7 +2915,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
         bar.findViewById<View>(R.id.top_forward_btn).setOnClickListener { goForward() }
-        bar.findViewById<View>(R.id.top_spotlight_btn).setOnClickListener { toggleAppMenu() }
+        bar.findViewById<View>(R.id.top_spotlight_btn).setOnClickListener { toggleSpotlight() }
         bar.findViewById<View>(R.id.top_recents_btn).setOnClickListener {
             performGlobalAction(GLOBAL_ACTION_RECENTS)
         }
@@ -2938,6 +3049,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         searchEt = appMenu!!.findViewById(R.id.menu_et)
         powerBtn = appMenu!!.findViewById(R.id.power_btn)
         appsGv = appMenu!!.findViewById(R.id.menu_applist_lv)
+        pageDots = appMenu!!.findViewById(R.id.page_dots)
         appsGv.setHasFixedSize(true)
         appsGv.layoutManager = GridLayoutManager(context, 5)
         favoritesGv = appMenu!!.findViewById(R.id.fav_applist_lv)
