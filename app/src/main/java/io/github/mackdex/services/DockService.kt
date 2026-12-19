@@ -1100,7 +1100,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     override fun onDockAppClicked(app: DockApp, anchor: View) {
-        if (app.packageName == TERMINAL_KEY) { openTerminal(); return }
+        if (app.packageName == TERMINAL_KEY) { onTerminalClicked(); return }
         if (minimizeIfInFront(app.packageName)) return
         if (app.tasks.isEmpty()) {
             magnifier.clear(immediate = true)
@@ -1177,7 +1177,53 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
+    /**
+     * HyperOS (and some other launchers) keep their own home screen at the bottom of the home
+     * task, with MackDex's desktop on top. When the desktop is closed or dies, or the system
+     * resets the home task, the device's own launcher shows through while the taskbar is still
+     * up. Desktop mode means MackDex is the home screen, so when another launcher stays in front
+     * for a moment the desktop is brought back. Recents is not affected: it is shown by the
+     * launcher's own overlay, not as a new window of the home activity staying in front.
+     */
+    private var frontWindowPackage = ""
+    private var frontWindowClass = ""
+    private var lastDesktopRestoreAt = 0L
+    private val desktopWatchdog = Runnable {
+        val stockHome = launcherPackages.contains(frontWindowPackage) && frontWindowPackage != packageName
+        if (!stockHome || serviceStopped || !DesktopMode.isOn(this)) return@Runnable
+        val now = SystemClock.uptimeMillis()
+        // Do not fight the system: at most a few restores in quick succession.
+        if (now - lastDesktopRestoreAt < 1500) return@Runnable
+        lastDesktopRestoreAt = now
+        Log.w("MackDex/Desktop", "Stock launcher $frontWindowClass in front during desktop mode; restoring the desktop")
+        try {
+            startActivity(
+                Intent(this, LauncherActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            )
+        } catch (e: Exception) {
+            Log.w("MackDex/Desktop", "Could not restore the desktop", e)
+        }
+    }
+
+    private fun watchDesktop(event: AccessibilityEvent) {
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
+        val pkg = event.packageName?.toString() ?: return
+        // Only real activity windows change the answer; the status bar and keyboards do not.
+        if (pkg.contains("systemui") || pkg.contains("inputmethod")) return
+        frontWindowPackage = pkg
+        frontWindowClass = event.className?.toString().orEmpty()
+        frontAppHandler.removeCallbacks(desktopWatchdog)
+        if (launcherPackages.contains(pkg) && pkg != packageName) frontAppHandler.postDelayed(desktopWatchdog, 900)
+    }
+
+    /** True for the task that holds the desktop: closing it would only expose the stock launcher. */
+    private fun isDesktopTask(task: ActivityManager.RunningTaskInfo) =
+        task.topActivity?.className.orEmpty().endsWith("LauncherActivity") && task.topActivity?.packageName == packageName ||
+            task.baseActivity?.packageName?.let { it in launcherPackages && it != packageName } == true
+
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        watchDesktop(event)
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
             || event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) scheduleFrontAppRefresh()
@@ -1400,6 +1446,28 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private val weatherTick = Runnable { updateWeatherButton() }
 
     private val TERMINAL_KEY get() = "$packageName.terminal"
+
+    private fun terminalTask(): ActivityManager.RunningTaskInfo? = try {
+        if (activityManagerWrapper == null) initWrappers()
+        activityManagerWrapper?.getRunningTasks(20).orEmpty().firstOrNull {
+            it.topActivity?.className == io.github.mackdex.activities.TerminalActivity::class.java.name
+        }
+    } catch (e: Exception) { null }
+
+    /** Like any app icon: opens the terminal, minimises it when it is in front, brings it back when it is not. */
+    private fun onTerminalClicked() {
+        val task = terminalTask()
+        if (task == null) { openTerminal(); return }
+        // The topmost visible app task is the terminal itself (the keyboard or a toast in front must not hide that).
+        val topApp = try {
+            activityManagerWrapper?.getRunningTasks(12).orEmpty().firstOrNull { !isDesktopTask(it) && it.baseActivity?.packageName?.contains("systemui") != true }
+        } catch (e: Exception) { null }
+        val inFront = topApp?.taskId == task.taskId && !minimizedWindows.containsKey(task.taskId)
+        if (inFront) { minimizeTask(task); return }
+        restoreMinimized(packageName)
+        try { activityManager.moveTaskToFront(task.taskId, 0) } catch (e: Exception) { openTerminal() }
+        scheduleFrontAppRefresh()
+    }
 
     private fun openTerminal() = launchApp(null, null, Intent(context, io.github.mackdex.activities.TerminalActivity::class.java))
 
@@ -4924,8 +4992,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      * screen edge, because Android has no call to hide one window: going home would
      * instead shrink every floating window into a corner on some devices.
      */
-    private fun minimizeFrontApp() {
-        val task = frontTask()
+    private fun minimizeFrontApp() = minimizeTask(frontTask())
+
+    private fun minimizeTask(task: ActivityManager.RunningTaskInfo?) {
         if (task == null || !isFloating(task)) {
             performGlobalAction(GLOBAL_ACTION_HOME)
             return
@@ -5006,6 +5075,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun closeFrontApp() {
         val task = frontTask() ?: return needsShizukuToast()
+        if (isDesktopTask(task)) return
         try {
             activityManagerWrapper?.removeTask(task.taskId)
         } catch (e: Exception) {

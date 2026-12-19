@@ -2,6 +2,8 @@
 
 ## 0.2.0 (2026-12-20)
 
+- Fixed: the device's own launcher (HyperOS home) could show through with the taskbar still on screen. While desktop mode is on, MackDex now brings its desktop back within about a second whenever the stock launcher stays in front, and the window close button never closes the desktop task.
+- The terminal icon behaves like every other app icon: click to open, click again to minimise, click once more to bring it back.
 - Fixed the desktop showing only the wallpaper with no bar or dock: Android switches the dock service off when MackDex is force-stopped (for example when apps are cleared from recents), so the desktop now turns it back on by itself when it is the home screen. Also stopped two internal receivers from leaking.
 - Layouts are now named after the system they imitate: macOS, Windows 11, Windows 10 and ChromeOS. The layout switcher, Tablet Mode, Take Screenshot, Account, About, system settings, lock and power, which were only in the macOS menu, are now in the other layouts too: long-press or right-click the Start button (Windows 11 and 10) or long-press or right-click the launcher (ChromeOS, where it also has Overview), in each layout's own style.
 - The terminal now opens **zsh 5.9** on arm64 devices (built for Android and bundled in the app, about 3 MB; see docs/ZSH.md), with completion, history, a colour prompt and aliases. Other devices keep Android's sh.
