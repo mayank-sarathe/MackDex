@@ -61,8 +61,18 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
     private lateinit var appsGv: RecyclerView
     private lateinit var notesEt: EditText
     private lateinit var sharedPreferences: SharedPreferences
+    private var contextMenu: View? = null
     private var x = 0f
     private var y = 0f
+    private fun dismissDesktopMenu() {
+        val menu = contextMenu ?: return
+        contextMenu = null
+        try {
+            (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(menu)
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_launcher)
@@ -84,10 +94,10 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
             layoutParams.x = x.toInt()
             layoutParams.y = y.toInt()
             val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+            dismissDesktopMenu()
+            contextMenu = view
             view.setOnTouchListener { _, event ->
-                if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                    windowManager.removeView(view)
-                }
+                if (event.action == MotionEvent.ACTION_OUTSIDE) dismissDesktopMenu()
                 false
             }
             val actionsLv = view.findViewById<ListView>(R.id.tasks_lv)
@@ -110,7 +120,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
                         Settings.ACTION_DISPLAY_SETTINGS
                     )
                 )
-                windowManager.removeView(view)
+                dismissDesktopMenu()
             }
             windowManager.addView(view, layoutParams)
             true
@@ -176,6 +186,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
     }
 
     override fun onPause() {
+        dismissDesktopMenu()
         isShowing = false
         super.onPause()
         if (sharedPreferences.getBoolean("show_notes", false))

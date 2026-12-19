@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Top bar: the round notification counter is gone; a small red dot beside the clock shows when notifications are waiting.
+- Touch: a slow tap on a Launchpad icon (held under about a second without moving) now opens the app instead of being ignored; Launchpad is rebuilt whenever the layout or screen size changed since it was last opened, which fixes pages drawn on top of each other. The desktop right-click menu no longer stays on screen after an app opens.
+
 - Signal indicator follows the SIM: 5G (including 5G on a 4G tower), 4G or LTE (your choice under Appearance), 3G, 2G, live signal bars, and a dimmed crossed icon with no label when there is no SIM or no service. With Wi-Fi calling it shows the cellular radio, not IWLAN.
 - MackDex's own screens follow the active desktop layout: macOS (grouped rounded cards, coloured icon tiles, blue), Windows 11 (bordered cards, cyan glyphs), Windows 10 (flat rows, blue glyphs), ChromeOS (large rounded cards, tonal chips). They switch at once when the layout changes, are dark only, and sit in a centred column on wide screens.
 

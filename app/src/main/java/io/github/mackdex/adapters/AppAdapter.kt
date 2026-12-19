@@ -231,11 +231,8 @@ class AppAdapter(
                             drag.onDragEnd(event.rawX, event.rawY, event.actionMasked == MotionEvent.ACTION_CANCEL)
                             return@setOnTouchListener true
                         }
-                        // Held but not dragged: that is not a tap, so do not launch the app.
-                        if (armed) {
-                            armed = false
-                            return@setOnTouchListener true
-                        }
+                        // Held a little but not moved: still a tap, so the app launches.
+                        armed = false
                     }
                 }
                 false

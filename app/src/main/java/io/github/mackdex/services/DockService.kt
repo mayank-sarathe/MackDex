@@ -1913,9 +1913,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val entries = launchpadStore.arrange(drawerApps)
         launchpadEntries = entries
         val chunks = entries.map { launchpadItem(it) }.chunked(perPage)
-        if (drawerShowing == "pages:${chunks.size}:$perPage:$launchpadVersion" && pagedMode) {
+        val key = "pages:${chunks.size}:$perPage:$launchpadVersion:$pageWidth:$pageHeight:${shellLayout.id}"
+        if (drawerShowing == key && pagedMode) {
             // Opened again: start on the first page, snapped, however it was left.
+            appsGv.stopScroll()
             appsGv.scrollToPosition(0)
+            appsGv.post { appsGv.requestLayout() }
             return
         }
         folderHeader.visibility = View.GONE
@@ -1946,7 +1949,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     AppAdapter(context, chunks[position], this@DockService, true, iconPackUtils, launchpadDrag)
             }
         }
-        drawerShowing = "pages:${chunks.size}:$perPage:$launchpadVersion"
+        drawerShowing = key
         pageDots.removeAllViews()
         val dot = Utils.dpToPx(context, 7)
         repeat(chunks.size) {
@@ -2658,8 +2661,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun updateQuickSettings() {
         if (barDockLayout) {
             // The top bar always shows the full tray; the dock's own tray is hidden.
-            listOf(notificationBtn, bluetoothBtn, batteryBtn, wifiBtn, volumeBtn, dateTv, statusArea)
+            listOf(bluetoothBtn, batteryBtn, wifiBtn, volumeBtn, dateTv, statusArea)
                 .forEach { it.isVisible = true }
+            notificationBtn.visibility = View.GONE
             pinBtn.isVisible = false
             return
         }
@@ -4872,6 +4876,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun updateNotificationCount() {
         val count = notificationBridge?.notificationCount ?: 0
+        if (barDockLayout) {
+            // macOS style: no counter, just a red dot beside the clock while something is waiting.
+            notificationBtn.visibility = View.GONE
+            topBar?.findViewById<View>(R.id.notification_dot)?.isVisible = count > 0
+            return
+        }
         if (count > 0) {
             notificationBtn.setBackgroundResource(R.drawable.circle)
             notificationBtn.text = count.toString()

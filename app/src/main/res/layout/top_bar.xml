@@ -85,11 +85,17 @@
         </LinearLayout>
     </LinearLayout>
 
-    <TextClock
-        android:id="@+id/date_btn"
+    <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
         android:layout_gravity="center_horizontal"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextClock
+        android:id="@+id/date_btn"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
         android:format12Hour="EEE MMM d   h:mm a"
         android:format24Hour="EEE MMM d   HH:mm"
         android:gravity="center_vertical"
@@ -98,6 +104,17 @@
         android:textColor="@android:color/white"
         android:textSize="13sp"
         android:textStyle="bold" />
+
+
+        <View
+            android:id="@+id/notification_dot"
+            android:layout_width="7dp"
+            android:layout_height="7dp"
+            android:layout_marginStart="-6dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/notification_dot"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <LinearLayout
         android:layout_width="wrap_content"
