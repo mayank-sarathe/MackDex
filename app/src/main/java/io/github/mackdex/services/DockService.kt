@@ -3044,14 +3044,21 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             lastFrontState = state
             Log.d("MackDex/Front", state)
         }
-        if (docked != lastDocked) {
+        // An app in front, full screen or in a window, gets its buttons in the top bar. A bar
+        // wrapped around a floating window always trails it a little, so there is none.
+        val hasApp = front != null
+        if (hasApp != lastDocked) {
             // The buttons take room the menus may need, or give it back.
-            lastDocked = docked
+            lastDocked = hasApp
             fittedBarWidth = -1
         }
-        windowControls.forEach { it.isVisible = docked }
-        titleBar?.isVisible = docked && !keyguardManager.isKeyguardLocked
-        if (floating && !keyguardManager.isKeyguardLocked) showFloatingBar(front!!.second, label)
+        windowControls.forEach { it.isVisible = hasApp }
+        topBar?.findViewById<ImageView>(R.id.top_maximize_btn)?.apply {
+            val icon = if (floating) R.drawable.ic_win_maximize else R.drawable.ic_win_restore
+            if (tag != icon) { tag = icon; setImageResource(icon) }
+        }
+        titleBar?.isVisible = hasApp && !keyguardManager.isKeyguardLocked
+        if (SHOW_FLOATING_WRAPPER && floating && !keyguardManager.isKeyguardLocked) showFloatingBar(front!!.second, label)
         else hideFloatingBar()
 
     }
@@ -3311,6 +3318,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
+    private val SHOW_FLOATING_WRAPPER = false
     private val MOVE_GAP_MS: Long = 25L
     private val APP_LAG_MS = 330L
     private val moveThread by lazy { android.os.HandlerThread("MackDex-move").also { it.start() } }
