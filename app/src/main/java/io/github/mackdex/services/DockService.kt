@@ -826,7 +826,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         // MackDex's own helper: start it in the background when the built-in adb connection is available.
         io.github.mackdex.engine.Engine.addReadyListener { dockHandler.post { initWrappers() } }
-        Thread { io.github.mackdex.engine.Engine.ensureStarted(applicationContext) }.start()
+        io.github.mackdex.engine.Engine.startWithRetry(applicationContext)
     }
 
     private fun destroyWrappers() {
@@ -2402,9 +2402,18 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         val actionsLv = view.findViewById<ListView>(R.id.tasks_lv)
         actionsLv.adapter = AppActionsAdapter(context, getDockAppActions(app))
+        // "Left" and "Right" appear in two submenus: moving the icon and snapping the window.
+        var snapMenuOpen = false
         actionsLv.setOnItemClickListener { adapterView, _, position, _ ->
             if (adapterView.getItemAtPosition(position) is Action) {
                 val action = adapterView.getItemAtPosition(position) as Action
+                if (snapMenuOpen && (action.text == getString(R.string.left) || action.text == getString(R.string.right))) {
+                    val side = if (action.text == getString(R.string.left)) "tiled-left" else "tiled-right"
+                    activityManagerWrapper?.resizeTask(app.tasks[0].id, AppUtils.makeLaunchBounds(this, side, dockHeight))
+                    windowManager.removeView(view)
+                    return@setOnItemClickListener
+                }
+                snapMenuOpen = action.text == getString(R.string.snap)
                 if (action.text == getString(R.string.pin) || action.text == getString(R.string.unpin)) {
                     if (AppUtils.isPinned(context, app, AppUtils.DOCK_PINNED_LIST))
                         AppUtils.unpinApp(

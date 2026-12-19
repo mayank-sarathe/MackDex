@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The helper now survives Wi-Fi changes: once connected, MackDex moves the debug daemon from Wireless debugging to plain TCP (until the next restart), restarts the helper by itself if it stops, and keeps retrying in the background after a reboot.
+- Bluetooth switching and window lists go through dedicated helper calls (the framework objects carry binders that cannot be copied across processes).
+- Fixed: dock menu Snap > Left and Snap > Right moved the icon instead of snapping the window (inherited from Smart Dock).
+- Developer aid: a file named `selfcheck` in the app's files folder makes the next start log a PASS/FAIL line for every privileged feature.
+
 - MackDex's own helper process for window control, so Shizuku is no longer needed: after pairing (or `adb tcpip`) MackDex starts a small helper as the shell user. It lists, resizes and closes windows, takes the window pictures used by Mission Control and Task View, and makes the Wi-Fi and Bluetooth calls. It listens on the loopback address only and answers only requests carrying a secret token. Shizuku is still used if the helper is not running. Tested on the Redmi Pad Pro: Mission Control with live pictures, and closing a window. The helper stops when the device restarts.
 
 - Pair with Wireless debugging from inside MackDex, no computer and no Shizuku: a new setup screen (and a notification where you type the six-digit code, so the Settings dialog stays open). Includes the SPAKE2 pairing handshake (native code adapted from Shizuku, Apache-2.0), TLS login with MackDex's own key, and automatic discovery of the pairing and connect ports. Tested end to end on the Redmi Pad Pro. Android asks to pair again after a restart.

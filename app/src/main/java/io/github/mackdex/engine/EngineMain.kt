@@ -26,6 +26,7 @@ object EngineMain {
     const val OP_SNAPSHOT = 2
     const val OP_QUIT = 3
     const val OP_TASKS = 4
+    const val OP_BLUETOOTH = 5
 
     private var token = ""
     private val services = HashMap<String, IBinder?>()
@@ -55,6 +56,7 @@ object EngineMain {
                     OP_TRANSACT -> transact(input, output)
                     OP_SNAPSHOT -> snapshot(input, output)
                     OP_TASKS -> tasks(input, output)
+                    OP_BLUETOOTH -> bluetooth(input, output)
                     OP_QUIT -> { output.writeInt(1); output.flush(); Runtime.getRuntime().halt(0) }
                 }
                 output.flush()
@@ -113,6 +115,26 @@ object EngineMain {
             output.writeUTF(base?.flattenToString() ?: "")
             output.writeUTF(top?.flattenToString() ?: "")
             output.writeBoolean(running); output.writeInt(activities); output.writeInt(mode)
+        }
+    }
+
+    /** Turns Bluetooth on or off. The call needs an attribution object that carries a binder, so it is built here. */
+    private fun bluetooth(input: DataInputStream, output: DataOutputStream) {
+        val enable = input.readBoolean()
+        try {
+            val raw = service("bluetooth_manager") ?: run { output.writeInt(-1); return }
+            val mgr = Class.forName("android.bluetooth.IBluetoothManager\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, raw)!!
+            val source = android.content.AttributionSource.Builder(2000).setPackageName("com.android.shell").build()
+            val name = if (enable) "enable" else "disable"
+            val m = mgr.javaClass.methods.first { it.name == name }
+            val result = when (m.parameterTypes.size) {
+                1 -> m.invoke(mgr, source)
+                else -> m.invoke(mgr, source, true)
+            }
+            output.writeInt(if (result == false) 0 else 1)
+        } catch (e: Throwable) {
+            System.err.println("bluetooth: $e")
+            output.writeInt(-2)
         }
     }
 

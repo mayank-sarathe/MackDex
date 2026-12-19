@@ -44,6 +44,7 @@ class BluetoothManagerWrapper {
 
     @RequiresApi(Build.VERSION_CODES.S)
     fun setBluetoothEnabled(enabled: Boolean): Boolean {
+        if (viaEngine) return io.github.mackdex.engine.Engine.setBluetooth(enabled)
         val packageName = "com.android.shell"
         val attributionSource =
             AttributionSource.Builder(if (viaEngine) io.github.mackdex.engine.Engine.SHELL_UID else Shizuku.getUid()).setPackageName(packageName).build()

@@ -108,7 +108,25 @@ object AdbShell {
         throw last ?: IllegalStateException("no adb port")
     }
 
-    private fun runOn(command: String, timeoutMs: Int): Output {
+    /** True when the last connection used the Wireless debugging port rather than the plain TCP port. */
+    val viaWirelessDebugging: Boolean get() = port != DEFAULT_PORT
+
+    /**
+     * Makes the debug daemon listen on plain TCP [DEFAULT_PORT] (what `adb tcpip` does). Unlike Wireless
+     * debugging this keeps working when Wi-Fi is switched off or changes network, until the device restarts.
+     * The daemon restarts itself, so anything started through the old connection must be started again after.
+     */
+    fun enableTcp(): Boolean {
+        try { runOn("tcpip:$DEFAULT_PORT", 3_000, raw = true) } catch (e: Exception) { Log.d(TAG, "tcpip request ended: ${e.javaClass.simpleName}") }
+        repeat(20) {
+            Thread.sleep(500)
+            port = DEFAULT_PORT
+            try { if (runOn("true", 2_000).exitOk) { lastResult = true; lastCheck = System.currentTimeMillis(); return true } } catch (_: Exception) {}
+        }
+        return false
+    }
+
+    private fun runOn(command: String, timeoutMs: Int, raw: Boolean = false): Output {
         val ctx = appContext ?: throw IllegalStateException("AdbShell.init was not called")
         val key = key(ctx)
         Socket().use { socket ->
@@ -159,8 +177,14 @@ object AdbShell {
             if (msg.cmd != A_CNXN) throw IllegalStateException("adb did not accept the connection")
             socket.soTimeout = timeoutMs
 
-            send(A_OPEN, 1, 0, "shell,v2,raw:$command\u0000".toByteArray())
+            send(A_OPEN, 1, 0, (if (raw) command else "shell,v2,raw:$command").plus("\u0000").toByteArray())
             msg = read()
+            if (raw) {
+                // A plain service such as "tcpip:5555": it answers with a line of text, then the daemon closes the link.
+                val text = StringBuilder()
+                try { while (true) { val m = read(); if (m.cmd == A_WRTE) text.append(String(m.data)) else if (m.cmd == A_CLSE) break } } catch (_: Exception) {}
+                return Output(text.toString(), true)
+            }
             if (msg.cmd != A_OKAY) throw IllegalStateException("adb refused the shell")
             val remote = msg.a0
             val out = ByteArrayOutputStream()

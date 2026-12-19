@@ -589,4 +589,6 @@
     <string name="pair_notification_text">Open Wireless debugging, tap Pair device with pairing code, then enter the six-digit code here.</string>
     <string name="pair_enter_code">Enter code</string>
     <string name="pair_no_port">Could not find the pairing dialog. Keep Pair device with pairing code open and try again.</string>
+    <string name="check_button">Check everything</string>
+    <string name="check_running">Checking…</string>
 </resources>

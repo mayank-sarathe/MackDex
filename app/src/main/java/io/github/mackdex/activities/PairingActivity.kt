@@ -54,6 +54,16 @@ class PairingActivity : AppCompatActivity() {
         })
         col.addView(portEt); col.addView(codeEt)
         col.addView(Button(this).apply { setText(R.string.pair_button); setOnClickListener { pair() } })
+        col.addView(Button(this).apply {
+            setText(R.string.check_button)
+            setOnClickListener {
+                status.setText(R.string.check_running)
+                scope.launch {
+                    val items = withContext(Dispatchers.IO) { io.github.mackdex.engine.SelfCheck.run(this@PairingActivity) }
+                    status.text = items.joinToString("\n") { (if (it.ok) "✓ " else "✗ ") + it.name + " — " + it.detail }
+                }
+            }
+        })
         status = TextView(this).apply { textSize = 15f; setPadding(0, pad, 0, 0); gravity = Gravity.START }
         col.addView(status)
         setContentView(ScrollView(this).apply { addView(col) })

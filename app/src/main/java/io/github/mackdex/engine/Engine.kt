@@ -25,12 +25,47 @@ object Engine {
 
     fun addReadyListener(l: () -> Unit) { synchronized(readyListeners) { readyListeners.add(l) } }
 
+    @Volatile private var restarting = false
+    @Volatile private var retrying = false
+
+    /**
+     * Starts the helper, and keeps trying in the background if it cannot yet: right after a restart the
+     * network, and with it Wireless debugging, comes up some time after MackDex does.
+     */
+    fun startWithRetry(context: Context) {
+        appContext = context.applicationContext
+        if (retrying) return
+        retrying = true
+        Thread {
+            try {
+                var attempt = 0
+                while (!ensureStarted(context)) {
+                    // Only keep trying on a device that has worked before; otherwise pairing is still to be done.
+                    if (prefs()?.getBoolean("everWorked", false) != true) break
+                    attempt++
+                    Thread.sleep(if (attempt < 20) 15_000L else 120_000L)
+                }
+            } finally { retrying = false }
+        }.start()
+    }
+
+    /** Called when a call to the helper failed: tries to bring it back, at most once at a time. */
+    private fun scheduleRestart() {
+        val ctx = appContext ?: return
+        if (restarting) return
+        restarting = true
+        Thread {
+            try { Thread.sleep(1_000); ensureStarted(ctx) } finally { restarting = false }
+        }.start()
+    }
+
     /** True when the helper answers. Cached for a couple of seconds. */
     fun isRunning(): Boolean {
         val now = System.currentTimeMillis()
         if (now - lastPing < 2_000) return lastAlive
         lastAlive = try { loopback { connect().use { s -> DataOutputStream(s.getOutputStream()).apply { writeInt(EngineMain.OP_PING); flush() }; DataInputStream(s.getInputStream()).readInt() == 1 } } } catch (e: Exception) { false }
         lastPing = now
+        if (!lastAlive && appContext != null && prefs()?.getInt("port", 0) != 0) scheduleRestart()
         return lastAlive
     }
 
@@ -59,10 +94,16 @@ object Engine {
     }
 
     /** Starts the helper if needed. Blocks; run off the main thread. Needs the built-in adb connection. */
-    fun ensureStarted(context: Context): Boolean {
+    @Synchronized fun ensureStarted(context: Context): Boolean {
         appContext = context.applicationContext
         if (isRunning()) return true
         if (!AdbShell.connectNow(context)) return false
+        // Wireless debugging disappears when Wi-Fi is switched off or changes network, taking the helper's
+        // starter with it. Move the daemon to plain TCP once, before starting the helper (which a restart would end).
+        if (AdbShell.viaWirelessDebugging) {
+            if (AdbShell.enableTcp()) Log.i(TAG, "Debug daemon moved to TCP; independent of Wi-Fi now")
+            else Log.w(TAG, "Could not move the debug daemon to TCP")
+        }
         val apk = context.applicationInfo.sourceDir
         val rnd = java.security.SecureRandom()
         val port = 41000 + rnd.nextInt(10000)
@@ -80,7 +121,10 @@ object Engine {
             lastPing = 0
             if (isRunning()) {
                 Log.i(TAG, "Helper started")
+                prefs()?.edit()?.putBoolean("everWorked", true)?.apply()
                 synchronized(readyListeners) { readyListeners.toList() }.forEach { it() }
+                runCatching { kotlinx.coroutines.runBlocking { io.github.mackdex.privileged.ShizukuManager.grantAll(context) } }
+                debugSelfCheck(context)
                 return true
             }
         }
@@ -121,6 +165,22 @@ object Engine {
         try { target.javaClass.getField(field).set(target, value) } catch (e: Throwable) { Log.w(TAG, "cannot set $field", e) }
     }
 
+    /** Developer aid: a file named `selfcheck` in the app's files folder makes the next start log a full check. */
+    private fun debugSelfCheck(context: Context) {
+        val flag = java.io.File(context.filesDir, "selfcheck")
+        if (!flag.exists()) return
+        flag.delete()
+        SelfCheck.run(context).forEach { Log.i("MackDex/SelfCheck", (if (it.ok) "PASS " else "FAIL ") + it.name + " - " + it.detail) }
+    }
+
+    /** Turns Bluetooth on or off through the helper. True if the system accepted the request. */
+    fun setBluetooth(enable: Boolean): Boolean = try { loopback {
+        connect().use { s ->
+            val out = DataOutputStream(s.outputStream); out.writeInt(EngineMain.OP_BLUETOOTH); out.writeBoolean(enable); out.flush()
+            DataInputStream(s.inputStream).readInt() == 1
+        }
+    } } catch (e: Exception) { Log.w(TAG, "bluetooth failed", e); false }
+
     /** A JPEG of the task's last picture, or null. */
     fun snapshot(taskId: Int): ByteArray? = try { loopback {
         connect().use { s ->
@@ -143,7 +203,11 @@ object Engine {
         override fun linkToDeath(recipient: IBinder.DeathRecipient, flags: Int) {}
         override fun unlinkToDeath(recipient: IBinder.DeathRecipient, flags: Int) = true
 
-        override fun transact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean = loopback {
+        override fun transact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean = try { transactOnce(code, data, reply, flags) } catch (e: java.io.IOException) {
+            lastPing = 0; scheduleRestart(); throw android.os.RemoteException("helper unreachable: ${e.message}")
+        }
+
+        private fun transactOnce(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean = loopback {
             val bytes = data.marshall()
             connect().use { s ->
                 val out = DataOutputStream(s.outputStream)
