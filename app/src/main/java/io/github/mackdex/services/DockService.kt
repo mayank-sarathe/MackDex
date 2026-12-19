@@ -725,7 +725,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
         // None of these desktops has Back and Home buttons in its bar; the title bar and
         // the launcher button cover them. The pin button has no job in a reserved strip.
-        listOf(backBtn, homeBtn, assistBtn, pinBtn).forEach { it.isVisible = false }
+        listOf(backBtn, homeBtn, pinBtn).forEach { it.isVisible = false }
+        // Gemini sits where Windows keeps Copilot / Cortana and ChromeOS keeps its Assistant.
+        assistBtn.isVisible = true
+        assistBtn.setImageResource(R.drawable.ic_gemini)
+        assistBtn.clearColorFilter()
+        assistBtn.setBackgroundResource(if (layout == ShellLayout.CLASSIC) R.drawable.win10_hover_bg else R.drawable.win_hover_bg)
+        val geminiPad = Utils.dpToPx(context, 9)
+        assistBtn.setPadding(geminiPad, geminiPad, geminiPad, geminiPad)
+        assistBtn.contentDescription = getString(R.string.ask_gemini)
         recentBtn.isVisible = windows
         if (sharedPreferences.getString("menu_icon_uri", "default") == "default") {
             appsBtn.setImageResource(
@@ -1370,8 +1378,21 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             KeyEvent.KEYCODE_TAB -> toggleMissionControl()
             KeyEvent.KEYCODE_S -> toggleAppMenu()
             KeyEvent.KEYCODE_I -> launchApp(null, packageName)
-            KeyEvent.KEYCODE_A -> { if (appMenuVisible) hideAppMenu(); controlPanel?.toggle(panelOffset(), fromBottom = true) }
-            KeyEvent.KEYCODE_N -> { if (appMenuVisible) hideAppMenu(); notificationCenter?.toggle(panelOffset(), fromBottom = true) }
+            KeyEvent.KEYCODE_A -> {
+                if (shellLayout == ShellLayout.SHELF) launchAssistant() else {
+                    if (appMenuVisible) hideAppMenu()
+                    if (spotlight.isShowing) spotlight.hide()
+                    notificationCenter?.hide()
+                    controlPanel?.toggle(panelOffset(), fromBottom = true)
+                }
+            }
+            KeyEvent.KEYCODE_C -> launchAssistant()
+            KeyEvent.KEYCODE_N -> {
+                if (appMenuVisible) hideAppMenu()
+                if (spotlight.isShowing) spotlight.hide()
+                controlPanel?.hide()
+                notificationCenter?.toggle(panelOffset(), fromBottom = true)
+            }
             KeyEvent.KEYCODE_DPAD_LEFT -> tileFrontApp("tiled-left")
             KeyEvent.KEYCODE_DPAD_RIGHT -> tileFrontApp("tiled-right")
             KeyEvent.KEYCODE_DPAD_UP -> tileFrontApp("maximized")
@@ -1386,6 +1407,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val key = event.keyCode
         // App switcher: Cmd+Tab (or Alt+Tab) opens it, Tab cycles, letting go of Cmd switches.
         if (barDockLayout) {
+            if (down && event.isCtrlPressed && event.isAltPressed && key == KeyEvent.KEYCODE_G) { launchAssistant(); return true }
             if (!down && (key == KeyEvent.KEYCODE_META_LEFT || key == KeyEvent.KEYCODE_META_RIGHT ||
                         key == KeyEvent.KEYCODE_ALT_LEFT || key == KeyEvent.KEYCODE_ALT_RIGHT) && appSwitcher.isShowing) {
                 appSwitcher.commit()
@@ -1844,10 +1866,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun toggleSpotlight() {
         if (appMenuVisible) hideAppMenu()
+        controlPanel?.hide()
+        notificationCenter?.hide()
         spotlight.toggle()
     }
 
     private fun toggleAppMenu() {
+        if (spotlight.isShowing) spotlight.hide()
         if (appMenuVisible)
             hideAppMenu()
         else
@@ -3033,9 +3058,24 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun launchAssistant() {
         val assistant = sharedPreferences.getString("app_assistant", "")
         if (assistant!!.isNotEmpty()) launchApp(null, assistant) else {
-            try {
-                startActivity(Intent(Intent.ACTION_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (_: ActivityNotFoundException) {
+            // The Gemini app when installed; else the assistant the system has chosen, then the
+            // Google app, then whatever answers the intent (which may open a chooser).
+            if (packageManager.getLaunchIntentForPackage("com.google.android.apps.bard") != null) {
+                launchApp(null, "com.google.android.apps.bard")
+                return
+            }
+            val chosen = Settings.Secure.getString(contentResolver, "assistant")
+                ?.let { android.content.ComponentName.unflattenFromString(it)?.packageName }
+            val candidates = listOfNotNull(chosen, "com.google.android.googlequicksearchbox", null).distinct()
+            for (pkg in candidates) {
+                try {
+                    startActivity(
+                        Intent(Intent.ACTION_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            .apply { if (pkg != null) setPackage(pkg) }
+                    )
+                    return
+                } catch (_: ActivityNotFoundException) {
+                }
             }
         }
     }
@@ -3698,6 +3738,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             dateTv.setOnClickListener {
                 if (DeviceUtils.isServiceRunning(this, NotificationService::class.java)) {
                     if (appMenuVisible) hideAppMenu()
+                    if (spotlight.isShowing) spotlight.hide()
                     controlPanel?.hide()
                     center.toggle(panelOffset(), fromBottom = !barDockLayout)
                 } else
@@ -3714,6 +3755,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             controlPanel = panel
             statusArea.setOnClickListener {
                 if (appMenuVisible) hideAppMenu()
+                if (spotlight.isShowing) spotlight.hide()
                 notificationCenter?.hide()
                 panel.toggle(panelOffset(), fromBottom = !barDockLayout)
             }
@@ -3866,6 +3908,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
         bar.findViewById<View>(R.id.top_forward_btn).setOnClickListener { goForward() }
+        bar.findViewById<View>(R.id.top_assist_btn).setOnClickListener { launchAssistant() }
         bar.findViewById<View>(R.id.top_spotlight_btn).setOnClickListener { toggleSpotlight() }
         bar.findViewById<View>(R.id.top_recents_btn).setOnClickListener { toggleMissionControl() }
         bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener { minimizeFrontApp() }

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Gemini in all four layouts: a Gemini sparkle in the macOS top bar (where Siri sits), next to Task View on the Windows 11 and Windows 10 taskbars (where Copilot / Cortana sit) and next to the launcher on the ChromeOS shelf. It opens the Gemini app. Shortcuts: Win+C on Windows, Search+A on ChromeOS, Ctrl+Alt+G on macOS.
+- Panels no longer overlap in any layout: Quick Settings, the notification list, Spotlight and the launcher/Start menu each close the others, including when opened with Win+A / Win+N.
+
 - First-time desktop chooser: the first time the MackDex desktop opens on a fresh install it asks which style to use (macOS, Windows 11, Windows 10 or ChromeOS) and applies it at once. Closing it keeps macOS; people who already chose a layout are not asked. The style can still be changed any time under Appearance.
 
 - Fixed a crash dialog ("Something went wrong ... BadTokenException") when switching MackDex desktop off from the Quick Settings tile: the desktop rebuilt itself after the system restored the navigation mode, just as the service was stopping.

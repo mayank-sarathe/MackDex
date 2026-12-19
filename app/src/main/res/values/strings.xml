@@ -557,4 +557,5 @@
     <string name="chrome_float">Float on top</string>
     <string name="choose_layout_title">Choose your desktop</string>
     <string name="choose_layout_message">Pick the style you like. You can change it later in MackDex settings under Appearance.</string>
+    <string name="ask_gemini">Ask Gemini</string>
 </resources>
