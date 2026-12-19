@@ -183,7 +183,7 @@ object EngineMain {
         val raw = service("activity_task") ?: return null
         val manager = Class.forName("android.app.IActivityTaskManager\$Stub")
             .getMethod("asInterface", IBinder::class.java).invoke(null, raw)!!
-        val method = manager.javaClass.methods.filter { it.name == "getTaskSnapshot" }.minByOrNull { it.parameterCount }!!
+        val method = manager.javaClass.methods.filter { it.name == "getTaskSnapshot" }.maxByOrNull { it.parameterCount }!!
         val args = when (method.parameterTypes.size) {
             2 -> arrayOf<Any>(taskId, false)
             3 -> arrayOf<Any>(taskId, false, true)

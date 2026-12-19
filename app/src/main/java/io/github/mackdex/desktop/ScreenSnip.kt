@@ -56,6 +56,17 @@ class ScreenSnip(
         val view = SnipView(service, shot, accent())
         overlay = view
         windowManager.addView(view, params)
+        // Back closes it, and so does anything else taking the screen (Home, another app).
+        view.isFocusable = true
+        view.isFocusableInTouchMode = true
+        view.requestFocus()
+        view.setOnKeyListener { _, code, e ->
+            if (code == android.view.KeyEvent.KEYCODE_BACK && e.action == android.view.KeyEvent.ACTION_UP) { hide(); true } else false
+        }
+        val shownAt = android.os.SystemClock.uptimeMillis()
+        view.viewTreeObserver.addOnWindowFocusChangeListener { focused ->
+            if (!focused && android.os.SystemClock.uptimeMillis() - shownAt > 600) hide()
+        }
     }
 
     fun hide() {

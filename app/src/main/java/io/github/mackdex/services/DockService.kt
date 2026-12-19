@@ -155,6 +155,7 @@ import java.io.UnsupportedEncodingException
 import java.net.URLEncoder
 
 const val DOCK_SERVICE_CONNECTED = "service_connected"
+const val DOCK_SERVICE_WINDOW_ADDED = "window_added"
 const val ACTION_BIND_NOTIFICATION_SERVICE = "bind_notification_service"
 const val ACTION_LAUNCH_APP = "launch_app"
 const val DRAG_OFF_DP = 70
@@ -1122,6 +1123,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
             || event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) scheduleFrontAppRefresh()
+        // A panel or menu opening closes the desktop's right-click menu.
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED &&
+            event.windowChanges and AccessibilityEvent.WINDOWS_CHANGE_ADDED != 0
+        ) sendBroadcast(Intent(DOCK_SERVICE_ACTION).setPackage(packageName).putExtra("action", DOCK_SERVICE_WINDOW_ADDED))
         if (!isPinned)
             return
 
@@ -1242,7 +1247,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 }
             }
 
-            override fun snapshot(taskId: Int) = try { activityManagerWrapper?.getTaskSnapshot(taskId) } catch (_: Throwable) { null }
+            override fun snapshot(taskId: Int) = (try { activityManagerWrapper?.getTaskSnapshot(taskId) } catch (_: Throwable) { null }) ?: windowPicture(taskId)
 
             override fun switchTo(window: io.github.mackdex.desktop.TaskView.Window) {
                 restoreMinimized(window.packageName)
@@ -1273,6 +1278,28 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun flyoutBottom() = if (shellLayout.hasTopBar) 0 else dockHeight
     private fun flyoutTop() = if (shellLayout.hasTopBar) topBarHeight else 0
+
+    /** A picture of a window that is on screen, for tasks the system holds no saved picture of (freeform windows). */
+    private fun windowPicture(taskId: Int): android.graphics.Bitmap? {
+        if (Build.VERSION.SDK_INT < 34) return null
+        val pkg = try { activityManagerWrapper?.getRunningTasks(30)?.firstOrNull { it.taskId == taskId }?.let { it.baseActivity?.packageName ?: it.topActivity?.packageName } } catch (_: Throwable) { null } ?: return null
+        val window = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.root?.packageName == pkg
+        } ?: return null
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var result: android.graphics.Bitmap? = null
+        takeScreenshotOfWindow(window.id, mainExecutor, object : TakeScreenshotCallback {
+            override fun onSuccess(shot: ScreenshotResult) {
+                try {
+                    result = android.graphics.Bitmap.wrapHardwareBuffer(shot.hardwareBuffer, shot.colorSpace)?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                    shot.hardwareBuffer.close()
+                } finally { latch.countDown() }
+            }
+            override fun onFailure(errorCode: Int) { latch.countDown() }
+        })
+        latch.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
+        return result
+    }
 
     private fun toggleClipboard() {
         val wasShowing = clipboardHistory.isShowing

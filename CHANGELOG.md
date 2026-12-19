@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Control panel footer: the action buttons now fill the row where the clipboard button used to be.
+- The desktop right-click menu closes when a panel or another menu opens. Snip also closes with Back. Task View and Mission Control show live pictures of freeform windows.
+
 - Control panel upgrade in all four layouts: long-press (or the arrow on) the Wi-Fi and Bluetooth cards opens a page inside the panel. Wi-Fi: switch, current network, scan, join open or password networks, rejoin saved ones, forget. Bluetooth: switch, paired devices with connect, disconnect and forget, nearby scan and pairing. Pages follow the radio's state (off shows only the switch).
 - The Vibrate button only shows on a device that has a vibration motor (the Redmi Pad Pro has none, so the button could never do anything).
 - A Bluetooth icon that is off no longer sits in the bar in any layout; only active indicators show. The clipboard moved out of the control panel to the bar: top-right in macOS, next to the tray in Windows 11, Windows 10 and Chrome OS.

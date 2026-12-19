@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.content.pm.ShortcutInfo
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -62,6 +63,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
     private lateinit var notesEt: EditText
     private lateinit var sharedPreferences: SharedPreferences
     private var contextMenu: View? = null
+    private var menuShownAt = 0L
     private lateinit var widgets: io.github.mackdex.desktop.DesktopWidgets
     private var x = 0f
     private var y = 0f
@@ -100,6 +102,7 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
             val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
             dismissDesktopMenu()
             contextMenu = view
+            menuShownAt = SystemClock.uptimeMillis()
             view.setOnTouchListener { _, event ->
                 if (event.action == MotionEvent.ACTION_OUTSIDE) dismissDesktopMenu()
                 false
@@ -148,6 +151,8 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
                     when (intent.getStringExtra("action")) {
                         DOCK_SERVICE_CONNECTED -> serviceBtn.visibility = View.GONE
                         DESKTOP_APP_PINNED -> loadDesktopApps()
+                        io.github.mackdex.services.DOCK_SERVICE_WINDOW_ADDED ->
+                            if (SystemClock.uptimeMillis() - menuShownAt > 600) dismissDesktopMenu()
                     }
                 }
             }, IntentFilter(DOCK_SERVICE_ACTION),
