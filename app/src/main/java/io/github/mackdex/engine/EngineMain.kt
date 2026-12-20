@@ -31,7 +31,7 @@ object EngineMain {
     const val OP_WIFI_ENABLE = 7
 
     /** Raised whenever the conversation with the app changes, so an older helper left running is replaced. */
-    const val PROTOCOL = 4
+    const val PROTOCOL = 5
     private const val SERVICE_CLASS = "io.github.mackdex.services.DockService"
     private const val DESKTOP_CLASS = "io.github.mackdex.activities.LauncherActivity"
 
@@ -104,6 +104,8 @@ object EngineMain {
     private const val WATCH_PERIOD_MS = 4_000L
     private const val FIRST_RETRY_MS = 15_000L
     private const val LONGEST_RETRY_MS = 5 * 60_000L
+    /** How long after the app comes back the helper also checks that the desktop, not the stock launcher, is in front. */
+    private const val RECOVERY_WINDOW_MS = 60_000L
 
     private fun processName(pid: Int): String = try {
         java.io.File("/proc/$pid/cmdline").readText().substringBefore('\u0000').trim()
@@ -117,6 +119,18 @@ object EngineMain {
             if (processName(pid) == name) return pid
         }
         return -1
+    }
+
+    /** True when MackDex is the home screen and one of the device's own launchers is what is in front. */
+    private fun stockHomeInFront(pkg: String): Boolean {
+        val top = sh("dumpsys activity activities | grep -m1 topResumedActivity").orEmpty()
+        if (top.isEmpty() || top.contains("$pkg/")) return false
+        val homes = sh("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+            .orEmpty().lines().map { it.trim().substringBefore('/') }.filter { it.contains('.') && it != pkg }
+        if (homes.none { top.contains("$it/") }) return false
+        val home = sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+            ?.lines()?.lastOrNull().orEmpty()
+        return home.startsWith("$pkg/")
     }
 
     /**
@@ -138,6 +152,9 @@ object EngineMain {
         var gone = 0
         var notInstalled = 0
         var retryDelay = FIRST_RETRY_MS
+        var lastPid = -1
+        var recoverUntil = 0L
+        var stockSeen = 0
         while (true) {
             try {
                 Thread.sleep(WATCH_PERIOD_MS)
@@ -145,7 +162,23 @@ object EngineMain {
                 val owner = try { java.io.File(pidFile(pkg)).readText().trim() } catch (e: Throwable) { me }
                 if (owner != me) Runtime.getRuntime().halt(0)
                 if (appPid <= 0 || processName(appPid) != pkg) appPid = findProcess(pkg)
-                if (appPid > 0) { gone = 0; notInstalled = 0; retryDelay = FIRST_RETRY_MS; continue }
+                if (appPid > 0) {
+                    gone = 0; notInstalled = 0; retryDelay = FIRST_RETRY_MS
+                    if (appPid != lastPid) { lastPid = appPid; recoverUntil = System.currentTimeMillis() + RECOVERY_WINDOW_MS; stockSeen = 0 }
+                    if (System.currentTimeMillis() < recoverUntil) {
+                        // The app is back, but the system may hold its dock service off for a while after it was killed
+                        // (it waits longer after every kill), and then nothing inside the app notices that the device's
+                        // own launcher is showing. For a minute after each start, look from here.
+                        if (stockHomeInFront(pkg)) {
+                            if (++stockSeen >= 2) {
+                                System.err.println("the device's own launcher is in front while MackDex is the home screen; opening the desktop")
+                                sh("am start -a android.intent.action.MAIN -c android.intent.category.HOME -n $pkg/$DESKTOP_CLASS")
+                                stockSeen = 0
+                            }
+                        } else stockSeen = 0
+                    }
+                    continue
+                }
                 if (++gone < 2) continue
                 // MackDex was uninstalled: leave. Asked several times, so one failed command is not taken for it.
                 val path = sh("pm path $pkg 2>/dev/null; true")

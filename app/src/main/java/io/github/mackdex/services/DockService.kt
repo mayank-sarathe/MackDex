@@ -827,7 +827,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
                 .mapNotNull { it.root?.packageName?.toString() }
                 .firstOrNull { !it.contains("systemui") && !it.contains("inputmethod") }
-        } catch (e: Exception) { null } ?: return
+        } catch (e: Exception) { null }.also { Log.d("MackDex/Desktop", "Looked for the desktop at start: front app is $it") } ?: return
         if (launcherPackages.contains(top) && top != packageName) {
             frontWindowPackage = top
             frontWindowClass = "(found at start)"
