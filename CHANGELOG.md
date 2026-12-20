@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.9 (2026-12-20)
+
+- **MackDex now fits the screen it is on.** The top bar, dock, taskbar, menus, panels and window buttons are drawn at a size worked out from the display's short side: about 0.7 to 0.8 times on a phone, normal on a tablet (checked on a 2560x1600 tablet and a simulated 4K display), and larger on a TV or monitor (up to 1.8 times, a little more for a very big screen watched from a distance). It follows a display being plugged in, unplugged or changing resolution, rebuilding by itself when the scale changes; turning the screen does not change it. Settings, Appearance, **Interface size** lets you choose another size (Smallest to Largest) instead of Automatic.
+- **Bars that do not overflow.** On a narrow screen the top bar and the taskbar hide their least important items (network speed, SIM, small status icons, search box, menus) until the rest fits, and bring them back when there is room. The apps in the middle of the shelf and taskbars no longer run under the buttons on either side; the list scrolls.
+- "Check everything" now explains what to do on Realme, OPPO and OnePlus phones, which refuse to grant MackDex the secure-settings permission until "Disable permission monitoring" (or "USB debugging (Security settings)") is on in Developer options. The install guide has a section for them.
+
 ## 0.2.8 (2026-12-20)
 
 - **Pairing on Android 12 and older.** The Pairing button wrongly said "Notifications are off for MackDex" on phones before Android 13 (found on a Realme 7 Pro), because those versions have no notification permission to check. It now asks Android whether notifications are really on, and if not, offers a button that opens the notification settings and says this is not the same as Notification access.
