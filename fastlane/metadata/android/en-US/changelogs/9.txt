@@ -1,0 +1,2 @@
+New: the Control Center tile moves to the first screen by itself; setup dialogs now appear one at a time.
+Fixed: the dock service is switched back on if it is turned off while desktop mode is on; the helper cleans its files after uninstall; a leaked receiver.

@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.7 (2026-12-20)
 
 - **The dock service comes back by itself.** If it is switched off while desktop mode is on (for example from Settings in a floating window), MackDex now notices within a few seconds and switches it on again, instead of leaving a bare wallpaper. Switching desktop mode off from the tile is not affected.
 - **Tile goes to the front.** After you add the "MackDex desktop" tile it is moved to the first screen of Control Center (through the helper, since apps may not read that setting on every system). It happens once.
 - **First-run dialogs one at a time:** dock layout, then the Control Center tile, then permissions. They used to stack on top of each other.
 - **Uninstall leaves nothing behind.** The helper now also deletes its log and pid file in /data/local/tmp after MackDex is removed.
 - A leaked receiver in the dock service is fixed.
+- Also checked and found fine: the stock Recents screen and a service restart while desktop mode is on (bar and dock stay), screen rotation in all four directions, three uninstall/reinstall cycles in a row (one paired entry, no leftovers), and the ChromeOS shelf (no empty square).
 - Tested on a Redmi Pad Pro 5G (HyperOS 3, Android 16): install by hand and from a computer, wrong pairing code, denied notification permission, Wi-Fi off with helper restart, helper killed, app force-stopped, service switched off, rapid tile taps, uninstall while desktop mode is on.
 
 ## 0.2.6 (2026-12-20)
