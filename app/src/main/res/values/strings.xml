@@ -805,4 +805,11 @@
     <string name="clipboard_image_size">Image %1$d × %2$d</string>
     <string name="cancel_label">Cancel</string>
     <string name="save_label">Save</string>
+    <string name="clipboard_set_images">Remember pictures</string>
+    <string name="clipboard_set_images_hint">Copied pictures are kept as well as text.</string>
+    <string name="clipboard_set_keep_marked">Clear history keeps pinned and starred</string>
+    <string name="clipboard_set_keep_marked_hint">Turn off to clear everything.</string>
+    <string name="clipboard_set_size">History size</string>
+    <string name="clipboard_cleared">History cleared (%1$d removed).</string>
+    <string name="clipboard_cleared_kept">History cleared (%1$d removed, %2$d pinned or starred kept).</string>
 </resources>

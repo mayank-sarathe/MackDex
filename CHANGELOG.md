@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Clipboard Private mode** now does what it says: with it on the panel shrinks to the Private mode switch and Settings, nothing is read from the clipboard or remembered (text or pictures), and the clipboard button in the bar is dimmed. Turning it off brings the history back.
+- **Clear history works**: it removes the history and the pictures stored for it, empties the clipboard, and tells you how many entries went and how many pinned or starred ones stayed.
+- **Clipboard Settings** are the clipboard's own now (not MackDex's): remember pictures, whether Clear history keeps pinned and starred entries, and the history size (20, 40, 80 or 150).
+- Internal: the power menu (`PowerMenu`) moved out of `DockService`.
+
 ## 0.2.2 (2026-12-20)
 
 A line-by-line audit of the whole codebase; the full list of what was found, fixed and left open is in `docs/AUDIT.md`.

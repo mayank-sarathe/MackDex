@@ -215,7 +215,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var dockHandle: Button? = null
     private var appMenu: LinearLayout? = null
     private lateinit var searchLayout: LinearLayout
-    private var powerMenu: LinearLayout? = null
     private lateinit var searchEntry: LinearLayout
     private lateinit var dockLayout: RelativeLayout
     private lateinit var windowManager: WindowManager
@@ -564,7 +563,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var drawerShowing: Any? = null
     private lateinit var folderHeader: View
     private lateinit var folderTitleTv: TextView
-    private var powerMenuVisible = false
     private var isPinned = false
     private var systemApp = false
     private var preferSecondaryDisplay = false
@@ -867,6 +865,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     /** How far the panels sit from the edge they hang off: the top bar, or the taskbar. */
     /** Opens (or closes) the notification list; set when the dock is built. */
     private var toggleNotifications: () -> Unit = {}
+
+    /** The clipboard button of every bar is dimmed while Private mode is on: nothing is being remembered. */
+    private fun applyClipboardIcon() {
+        val privateMode = sharedPreferences.getBoolean("clipboard_private", false)
+        listOf(dock, topBar).forEach { bar ->
+            bar?.findViewById<View>(R.id.tray_clipboard)?.alpha = if (privateMode) 0.35f else 1f
+        }
+    }
 
     private fun panelOffset() = if (barDockLayout) topBarHeight else dockHeight
     private lateinit var bluetoothManager: BluetoothManager
@@ -1381,7 +1387,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private val clipboardHistory by lazy {
         io.github.mackdex.desktop.ClipboardHistory(
             context, windowManager, { shellLayout },
-            openSettings = { launchApp(null, packageName) },
             openFile = { launchApp(null, null, it) },
             paste = { pasteIntoFocus(it) }
         ).closedWith { it.hide() }
@@ -2842,6 +2847,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             updateCorners()
         else if (preference == SEARCH_SMALL_PREF)
             applySearchSize()
+        else if (preference == "clipboard_private")
+            applyClipboardIcon()
         else if (preference == NetworkStatus.PREF_PINNED || preference == "sim_lte_label")
             tray.refreshNow()
         else if (preference.startsWith("enable_nav_")) {
@@ -3240,63 +3247,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             .toTypedArray()
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun showPowerMenu() {
-        val layoutParams = Utils.makeWindowParams(
-            Utils.dpToPx(context, 400),
-            Utils.dpToPx(context, 120), context, preferSecondaryDisplay
-        )
-        layoutParams.gravity = Gravity.CENTER
-        layoutParams.x = Utils.dpToPx(context, 10)
-        layoutParams.flags = (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
-        powerMenu = LayoutInflater.from(context).inflate(R.layout.power_menu, null) as LinearLayout
-        powerMenu!!.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_OUTSIDE)
-                hidePowerMenu()
-
-            false
-        }
-        val powerOffBtn = powerMenu!!.findViewById<ImageButton>(R.id.power_off_btn)
-        val restartBtn = powerMenu!!.findViewById<ImageButton>(R.id.restart_btn)
-        val softRestartBtn = powerMenu!!.findViewById<ImageButton>(R.id.soft_restart_btn)
-        val lockBtn = powerMenu!!.findViewById<ImageButton>(R.id.lock_btn)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, powerOffBtn)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, restartBtn)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, softRestartBtn)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, lockBtn)
-        powerOffBtn.setOnClickListener {
-            hidePowerMenu()
-            DeviceUtils.shutdown()
-        }
-        restartBtn.setOnClickListener {
-            hidePowerMenu()
-            DeviceUtils.reboot()
-        }
-        softRestartBtn.setOnClickListener {
-            hidePowerMenu()
-            DeviceUtils.softReboot()
-        }
-        lockBtn.setOnClickListener {
-            hidePowerMenu()
-            lockScreen()
-        }
-        ColorUtils.applyMainColor(context, sharedPreferences, powerMenu!!)
-        windowManager.addView(powerMenu, layoutParams)
-        topRightCorner!!.visibility = if (sharedPreferences.getBoolean(
-                "enable_corner_top_right",
-                false
-            )
-        ) View.VISIBLE else View.GONE
-        powerMenuVisible = true
+    private val power: PowerMenu by lazy {
+        PowerMenu(context, windowManager, sharedPreferences, preferSecondaryDisplay) { lockScreen() }
     }
 
-    private fun hidePowerMenu() {
-        val menu = powerMenu
-        powerMenu = null
-        powerMenuVisible = false
-        if (menu != null && menu.isAttachedToWindow) try { windowManager.removeViewImmediate(menu) } catch (_: IllegalArgumentException) {}
-    }
+    private fun showPowerMenu() = power.show()
+    private fun hidePowerMenu() = power.hide()
+
 
     fun applyTheme() {
         updateDockBackgroundColor()
@@ -3726,6 +3683,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         dockWindowManager().addView(dock, dockLayoutParams)
         dock!!.findViewById<View>(R.id.tray_clipboard).setOnClickListener { toggleClipboard() }
+        applyClipboardIcon()
         // ChromeOS: the files button beside the status area opens the pinned files and screen captures.
         dock!!.findViewById<View>(R.id.tray_holding).apply {
             isVisible = shellLayout == ShellLayout.SHELF
@@ -3812,6 +3770,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         bar.findViewById<View>(R.id.top_forward_btn).setOnClickListener { goForward() }
         bar.findViewById<View>(R.id.top_spotlight_btn).setOnClickListener { toggleSpotlight() }
         bar.findViewById<View>(R.id.tray_clipboard).setOnClickListener { toggleClipboard() }
+        bar.findViewById<View>(R.id.tray_clipboard).alpha = if (sharedPreferences.getBoolean("clipboard_private", false)) 0.35f else 1f
         bar.findViewById<View>(R.id.top_recents_btn).setOnClickListener { toggleMissionControl() }
         bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener { minimizeFrontApp() }
         bar.findViewById<View>(R.id.top_maximize_btn).setOnClickListener { toggleMaximize() }
@@ -3976,7 +3935,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val avatarIv = appMenu!!.findViewById<ImageView>(R.id.avatar_iv)
         powerBtn.setOnClickListener {
             if (sharedPreferences.getBoolean("enable_power_menu", false)) {
-                if (powerMenuVisible) hidePowerMenu() else showPowerMenu()
+                power.toggle()
             } else performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
             hideAppMenu()
         }
@@ -5038,7 +4997,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         safely { hideFloatingBar() }
         safely { hideFolderPopup() }
         safely { banner.hide(false) }
-        safely { if (powerMenuVisible) hidePowerMenu() }
+        safely { power.hide() }
         panelClosers.forEach { safely(it) }
         safely { startMenu?.hide() }
         safely { chromeLauncher?.hide() }

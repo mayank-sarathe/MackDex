@@ -37,6 +37,21 @@ class ClipStore(private val context: Context) {
     private val folder = File(context.filesDir, "clip").apply { mkdirs() }
     val items = ArrayList<Item>()
 
+    /** Whether pictures are remembered at all (text always is, unless Private mode is on). */
+    var keepImages: Boolean
+        get() = prefs.getBoolean(KEEP_IMAGES, true)
+        set(value) = prefs.edit { putBoolean(KEEP_IMAGES, value) }
+
+    /** How many entries the history holds before the oldest unpinned, unstarred one goes. */
+    var limit: Int
+        get() = prefs.getInt(LIMIT, 40).coerceIn(10, 200)
+        set(value) = prefs.edit { putInt(LIMIT, value) }
+
+    /** Whether Clear history also removes pinned and starred entries. */
+    var clearKeepsMarked: Boolean
+        get() = prefs.getBoolean(CLEAR_KEEPS, true)
+        set(value) = prefs.edit { putBoolean(CLEAR_KEEPS, value) }
+
     /** While on, nothing new is remembered. */
     var private: Boolean
         get() = prefs.getBoolean(PRIVATE, false)
@@ -94,7 +109,7 @@ class ClipStore(private val context: Context) {
 
     /** Remembers a picture, scaled down so that many of them do not fill the storage. */
     fun addImage(bitmap: Bitmap) {
-        if (private) return
+        if (private || !keepImages) return
         val scaled = scale(bitmap, MAX_SIDE)
         val bytes = java.io.ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
         val digest = hash(bytes)
@@ -113,14 +128,22 @@ class ClipStore(private val context: Context) {
         save()
     }
 
-    /** Clears the history but keeps what is pinned or starred. */
-    fun clearUnkept() {
-        items.filter { !it.pinned && !it.starred }.toList().forEach { delete(it) }
+    /**
+     * Clears the history. Pinned and starred entries stay unless the setting says otherwise.
+     * Returns how many entries were removed and how many were kept.
+     */
+    fun clear(): Pair<Int, Int> {
+        val victims = items.filter { !clearKeepsMarked || (!it.pinned && !it.starred) }.toList()
+        victims.forEach { items.remove(it) }
+        // Picture files go once nothing refers to them.
+        victims.forEach { v -> v.image?.let { name -> if (items.none { it.image == name }) File(folder, name).delete() } }
+        save()
+        return victims.size to items.size
     }
 
     private fun trim() {
         // The oldest go first, but never something pinned or starred.
-        while (items.size > MAX) {
+        while (items.size > limit) {
             val victim = items.lastOrNull { !it.pinned && !it.starred } ?: break
             delete(victim)
         }
@@ -149,7 +172,9 @@ class ClipStore(private val context: Context) {
         private const val KEY_V1 = "clipboard_history"
         private const val KEY_V2 = "clipboard_items_v2"
         private const val PRIVATE = "clipboard_private"
-        private const val MAX = 40
+        private const val KEEP_IMAGES = "clipboard_keep_images"
+        private const val LIMIT = "clipboard_limit"
+        private const val CLEAR_KEEPS = "clipboard_clear_keeps_marked"
         private const val MAX_SIDE = 1600
     }
 }

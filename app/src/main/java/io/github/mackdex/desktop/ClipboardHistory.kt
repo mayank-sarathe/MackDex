@@ -22,6 +22,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
+import android.widget.Toast
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -39,7 +40,6 @@ class ClipboardHistory(
     private val context: Context,
     private val windowManager: WindowManager,
     private val layout: () -> ShellLayout,
-    private val openSettings: () -> Unit,
     private val openFile: (Intent) -> Unit,
     private val paste: (String) -> Unit
 ) {
@@ -74,6 +74,8 @@ class ClipboardHistory(
 
     /** Android only lets the focused app read the clipboard, so an invisible activity does it. */
     private fun readWithFocus() {
+        // Private mode: nothing is recorded, so nothing is even read.
+        if (store.private) return
         current = this
         try {
             context.startActivity(Intent(context, io.github.mackdex.activities.ClipboardReadActivity::class.java)
@@ -107,6 +109,7 @@ class ClipboardHistory(
         p.x = dp(10)
         params = p
         query = ""; editing = null
+        fullHeight = height
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(WinStyle(layout()).panel)
@@ -116,19 +119,92 @@ class ClipboardHistory(
             setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) hide(); false }
         }
         root = panel
-        panel.addView(searchRow(), LinearLayout.LayoutParams(-1, dp(40)))
-        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        body = list
-        panel.addView(ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(list) },
-            LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
-        panel.addView(footer(), LinearLayout.LayoutParams(-1, -2))
-        shelf = FilesShelf(context, layout, openFile).also { shelfView = it.build() }
+        settingsOpen = false
+        buildPanel()
         windowManager.addView(panel, p)
         panel.alpha = 0f
         panel.animate().alpha(1f).setDuration(140).setInterpolator(DecelerateInterpolator()).start()
-        renderBody()
         // Android does not tell background apps when something is copied, so look when the panel opens.
         readWithFocus()
+    }
+
+    private var fullHeight = 0
+    private var settingsOpen = false
+
+    /**
+     * The panel has three looks. Normally: search, the history and the files cards, then the Private
+     * mode switch and the buttons. With Private mode on nothing is being recorded, so only the
+     * switch and Settings are left, as in the Linux clipboard managers. And the settings page.
+     */
+    private fun buildPanel() {
+        val panel = root ?: return
+        val p = params ?: return
+        typing(false)
+        panel.removeAllViews()
+        shelf?.release(); shelf = null; shelfView = null; body = null
+        editing = null
+        when {
+            settingsOpen -> { p.height = -2; panel.addView(settingsPage(), LinearLayout.LayoutParams(-1, -2)) }
+            store.private -> { p.height = -2; panel.addView(footer(), LinearLayout.LayoutParams(-1, -2)) }
+            else -> {
+                p.height = fullHeight
+                query = ""
+                panel.addView(searchRow(), LinearLayout.LayoutParams(-1, dp(40)))
+                val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+                body = list
+                panel.addView(ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(list) },
+                    LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+                panel.addView(footer(), LinearLayout.LayoutParams(-1, -2))
+                shelf = FilesShelf(context, layout, openFile).also { shelfView = it.build() }
+                renderBody()
+            }
+        }
+        try { windowManager.updateViewLayout(panel, p) } catch (_: Exception) {}
+    }
+
+    /** The clipboard's own settings: what is remembered and how Clear history behaves. */
+    private fun settingsPage(): View {
+        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
+        head.addView(TextView(context).apply {
+            text = "‹"; setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f); setPadding(dp(6), 0, dp(14), dp(4))
+            setOnClickListener { settingsOpen = false; buildPanel() }
+        })
+        head.addView(TextView(context).apply {
+            text = context.getString(R.string.clipboard_settings); setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f); setTypeface(typeface, Typeface.BOLD)
+        })
+        box.addView(head, LinearLayout.LayoutParams(-1, dp(40)))
+        fun toggle(label: Int, hint: Int, value: Boolean, change: (Boolean) -> Unit) {
+            val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(10), dp(4), dp(10)) }
+            val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            texts.addView(TextView(context).apply { text = context.getString(label); setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f) })
+            texts.addView(TextView(context).apply { text = context.getString(hint); setTextColor(0x99FFFFFF.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f) })
+            row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+            row.addView(Switch(context).apply { isChecked = value; setOnCheckedChangeListener { _, on -> change(on) } })
+            box.addView(row)
+        }
+        toggle(R.string.clipboard_set_images, R.string.clipboard_set_images_hint, store.keepImages) { store.keepImages = it }
+        toggle(R.string.clipboard_set_keep_marked, R.string.clipboard_set_keep_marked_hint, store.clearKeepsMarked) { store.clearKeepsMarked = it }
+        // How many entries the history holds.
+        val size = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), dp(10), dp(4), dp(10)) }
+        size.addView(TextView(context).apply { text = context.getString(R.string.clipboard_set_size); setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f) },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        val sizes = intArrayOf(20, 40, 80, 150)
+        val chips = ArrayList<TextView>()
+        fun paint() = chips.forEachIndexed { i, c ->
+            c.setTextColor(if (store.limit == sizes[i]) Color.BLACK else Color.WHITE)
+            c.background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(if (store.limit == sizes[i]) accent else 0x22FFFFFF) }
+        }
+        sizes.forEach { n ->
+            chips += TextView(context).apply {
+                text = n.toString(); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setPadding(dp(10), dp(6), dp(10), dp(6)); gravity = Gravity.CENTER
+                setOnClickListener { store.limit = n; paint() }
+            }.also { size.addView(it, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) }) }
+        }
+        paint()
+        box.addView(size)
+        return box
     }
 
     // The window takes the keyboard only while something in it is being typed into.
@@ -171,14 +247,18 @@ class ClipboardHistory(
 
     private fun footer(): View {
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        box.addView(View(context).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(6) })
+        if (!store.private) box.addView(View(context).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(6) })
         val private = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(8), dp(4), dp(8)) }
         private.addView(TextView(context).apply {
             text = context.getString(R.string.clipboard_private); setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         private.addView(Switch(context).apply {
             isChecked = store.private
-            setOnCheckedChangeListener { _, on -> store.private = on }
+            setOnCheckedChangeListener { _, on ->
+                store.private = on
+                // On: the history goes out of sight and the panel shrinks to the switch and Settings.
+                buildPanel()
+            }
         })
         box.addView(private)
         fun action(label: Int, tap: () -> Unit) = box.addView(TextView(context).apply {
@@ -186,8 +266,9 @@ class ClipboardHistory(
             setPadding(dp(4), dp(10), dp(4), dp(10)); isClickable = true
             setOnClickListener { tap() }
         })
-        action(R.string.clipboard_settings) { hide(); openSettings() }
-        action(R.string.clipboard_clear_history) { store.clearUnkept(); renderBody() }
+        action(R.string.clipboard_settings) { settingsOpen = true; buildPanel() }
+        // Private mode keeps nothing, so there is nothing to clear.
+        if (!store.private) action(R.string.clipboard_clear_history) { clearHistory() }
         return box
     }
 
@@ -200,6 +281,16 @@ class ClipboardHistory(
     private fun iconButton(res: Int, tint: Int, tap: () -> Unit) = icon(res, tint, 18).apply {
         setPadding(dp(5), dp(5), dp(5), dp(5)); isClickable = true
         setOnClickListener { tap() }
+    }
+
+    private fun clearHistory() {
+        val (removed, kept) = store.clear()
+        // What is on the clipboard now would be remembered again at the next look, so it goes too.
+        suppressUntil = android.os.SystemClock.uptimeMillis() + 3_000
+        try { clipboard.clearPrimaryClip() } catch (_: Exception) {}
+        renderBody()
+        Toast.makeText(context, if (kept > 0) context.getString(R.string.clipboard_cleared_kept, removed, kept)
+        else context.getString(R.string.clipboard_cleared, removed), Toast.LENGTH_SHORT).show()
     }
 
     private fun renderBody() {
