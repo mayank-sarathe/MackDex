@@ -150,6 +150,35 @@
 
     <!-- Keyboard page -->
     <string name="keyboard">Keyboard</string>
+    <string name="custom_shortcuts_title">Custom shortcuts</string>
+    <string name="custom_shortcuts_summary">Record your own keys for showing the desktop, locking, snapping windows and more</string>
+    <string name="custom_shortcuts_note">Pick a job to record a new shortcut for it. Without a recorded one, each job answers to Ctrl+Alt plus its letter.</string>
+    <string name="shortcut_press_keys">Press the shortcut you want, with Ctrl, Alt or Shift held.</string>
+    <string name="shortcut_save">Save</string>
+    <string name="shortcut_reset">Use default</string>
+    <string name="shortcut_not_set">No built-in shortcut</string>
+    <string name="shortcut_taken">Already used for %1$s: saving moves it here.</string>
+    <string name="shortcut_default_suffix">default</string>
+    <string name="sc_desktop">Show the desktop</string>
+    <string name="sc_files">Open Files</string>
+    <string name="sc_lock">Lock the screen</string>
+    <string name="sc_menu">Open the app menu or search</string>
+    <string name="sc_control">Control panel</string>
+    <string name="sc_notifications">Notifications</string>
+    <string name="sc_clipboard">Clipboard</string>
+    <string name="sc_emoji">Emoji picker</string>
+    <string name="sc_assistant">Assistant</string>
+    <string name="sc_settings">MackDex settings</string>
+    <string name="sc_minimize">Minimise the window</string>
+    <string name="sc_close">Close the window</string>
+    <string name="sc_tile_left">Snap window left</string>
+    <string name="sc_tile_right">Snap window right</string>
+    <string name="sc_maximize">Maximise the window</string>
+    <string name="sc_snip">Screen snip</string>
+    <string name="sc_screenshot">Screenshot</string>
+    <string name="sc_terminal">Open the terminal</string>
+    <string name="sc_overview">Overview of all windows</string>
+
     <string name="apps">Apps</string>
     <string name="general">General</string>
     <string name="enable_open_menu_title">Meta or Home to open the apps menu</string>

@@ -33,6 +33,44 @@ class ShortcutRouter(private val actions: Actions) {
         fun closeFrontApp()
         fun minimizeFrontApp()
         fun tileFrontApp(mode: String)
+        /** The shortcuts the person has recorded themselves. */
+        val customBindings: Map<CustomShortcuts.Act, CustomShortcuts.Binding>
+    }
+
+    /** Does [act]. */
+    private fun run(act: CustomShortcuts.Act) {
+        when (act) {
+            CustomShortcuts.Act.DESKTOP -> actions.showDesktop()
+            CustomShortcuts.Act.FILES -> actions.openFiles()
+            CustomShortcuts.Act.LOCK -> actions.lockScreen()
+            CustomShortcuts.Act.MENU -> actions.toggleAppMenu()
+            CustomShortcuts.Act.CONTROL -> actions.toggleControlPanel()
+            CustomShortcuts.Act.NOTIFICATIONS -> actions.toggleNotifications()
+            CustomShortcuts.Act.CLIPBOARD -> actions.toggleClipboard()
+            CustomShortcuts.Act.EMOJI -> actions.toggleEmoji()
+            CustomShortcuts.Act.ASSISTANT -> actions.launchAssistant()
+            CustomShortcuts.Act.SETTINGS -> actions.openShellSettings()
+            CustomShortcuts.Act.MINIMIZE -> actions.minimizeFrontApp()
+            CustomShortcuts.Act.CLOSE -> actions.closeFrontApp()
+            CustomShortcuts.Act.TILE_LEFT -> actions.tileFrontApp("tiled-left")
+            CustomShortcuts.Act.TILE_RIGHT -> actions.tileFrontApp("tiled-right")
+            CustomShortcuts.Act.MAXIMIZE -> actions.tileFrontApp("maximized")
+            CustomShortcuts.Act.SNIP -> actions.startSnip()
+            CustomShortcuts.Act.SCREENSHOT -> actions.takeScreenshot()
+            CustomShortcuts.Act.TERMINAL -> actions.openTerminal()
+            CustomShortcuts.Act.OVERVIEW -> actions.toggleMissionControl()
+        }
+    }
+
+    /** A shortcut the person recorded: true when [event] is one and its job was done. */
+    fun handleCustom(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
+        val bindings = actions.customBindings
+        if (bindings.isEmpty()) return false
+        val pressed = CustomShortcuts.bindingOf(event) ?: return false
+        val act = bindings.entries.firstOrNull { it.value == pressed }?.key ?: return false
+        run(act)
+        return true
     }
 
     private val layout get() = actions.layout
@@ -119,6 +157,8 @@ class ShortcutRouter(private val actions: Actions) {
         if (!event.isCtrlPressed || !event.isAltPressed || event.isMetaPressed) return false
         val key = event.keyCode
         if (key == KeyEvent.KEYCODE_ESCAPE) { actions.toggleAppMenu(); return true }
+        // A job the person gave a shortcut of their own no longer answers to its built-in Ctrl+Alt key.
+        CustomShortcuts.Act.byAlias[key]?.let { if (it in actions.customBindings) return false }
         val aliased = when (key) {
             KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_E, KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_V,
             KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_N, KeyEvent.KEYCODE_I, KeyEvent.KEYCODE_PERIOD,

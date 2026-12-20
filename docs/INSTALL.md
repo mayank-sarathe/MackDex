@@ -95,3 +95,5 @@ MackDex sizes its bars, dock and menus for the screen they are on: smaller on a 
 When you cast to a TV with Miracast, the TV shows a copy of the tablet's screen. MackDex keeps its normal size on the tablet and does not try to put apps or the dock on the cast screen.
 
 On Xiaomi HyperOS the system reads the Windows/Cmd key before MackDex, so Win alone and Win+A open HyperOS's own deck and control centre. Use **Ctrl+Alt plus the same letter** instead (for example Ctrl+Alt+A for the control panel, Ctrl+Alt+D for the desktop), and **Ctrl+Esc** for the menu.
+
+To choose your own keys, open MackDex, Keyboard, **Custom shortcuts**, pick a job and press the combination you want (hold Ctrl, Alt or Shift with it).

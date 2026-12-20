@@ -1254,6 +1254,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         override fun closeFrontApp() = windowActions.closeFront()
         override fun minimizeFrontApp() = windowActions.minimizeFront()
         override fun tileFrontApp(mode: String) = windowActions.tile(mode)
+        override val customBindings get() = CustomShortcuts.load(sharedPreferences)
     })
 
     private val drawer: AppDrawer by lazy {
@@ -1367,9 +1368,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var chordAliasKey = -1
 
     private fun handleKey(event: KeyEvent): Boolean {
+        if (CustomShortcuts.recording) return false
         trackModifiers(event)
         if (event.action == KeyEvent.ACTION_UP && event.keyCode == chordAliasKey) { chordAliasKey = -1; return true }
-        if (event.action == KeyEvent.ACTION_DOWN && shortcuts.handleChordAlias(event)) { chordAliasKey = event.keyCode; return true }
+        if (event.action == KeyEvent.ACTION_DOWN && (shortcuts.handleCustom(event) || shortcuts.handleChordAlias(event))) { chordAliasKey = event.keyCode; return true }
         // Letting go of Alt or Cmd picks the highlighted window, as on a PC or a Mac. The key
         // handlers below only see keys going down, so the release is caught here.
         if (event.action == KeyEvent.ACTION_UP && appSwitcher.isShowing &&

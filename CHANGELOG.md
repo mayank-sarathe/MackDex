@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Keyboard shortcuts that work on HyperOS.** HyperOS reads the Windows/Cmd key before MackDex can, so Win alone opened its deck and Win+A opened its control centre and took a screenshot. Every Windows/Cmd shortcut now also works as **Ctrl+Alt plus the same key** (Ctrl+Alt+D desktop, +E files, +L lock, +A control panel, +N notifications, +V clipboard, +S search, +. emoji, +I settings, +H/M minimise, +Q/W close, +arrows to snap windows), and **Ctrl+Esc** opens the menu, which HyperOS leaves alone. Alt+F4 closes the window in every layout.
+- **Custom shortcuts.** Settings, Keyboard, **Custom shortcuts** lists the jobs (show the desktop, files, lock, app menu, control panel, notifications, clipboard, emoji, assistant, settings, minimise, close, snap left/right, maximise, snip, screenshot, terminal, overview). Pick one, press the keys you want, and Save; "Use default" puts the built-in Ctrl+Alt key back. A recorded shortcut replaces the built-in one for that job, and recording it from another job moves it.
 - Letting go of a modifier key after using it in a shortcut (Right Ctrl+C, Win+D) no longer also runs that key's single-key action (Back, open the menu).
 - Win+arrow on the desktop with no window in front no longer says it needs advanced permissions.
 

@@ -1,4 +1,8 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <Preference
+        android:key="custom_shortcuts_open"
+        android:title="@string/custom_shortcuts_title"
+        android:summary="@string/custom_shortcuts_summary" />
     <PreferenceCategory
         android:title="@string/general">
         <SwitchPreferenceCompat
