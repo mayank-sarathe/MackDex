@@ -169,7 +169,6 @@ private const val TOP_BAR_MIN_HEIGHT_DP = 30
 internal const val FLOATING_DOCK_MARGIN_DP = 8
 private const val WINDOW_ANIMATION_MS = 900L
 /** Windows 11: true when the search is the magnifier alone, false for the full pill. */
-private const val SEARCH_SMALL_PREF = "win11_search_small"
 
 private const val FRONT_TICK_MS = 33L
 private const val FRONT_TRACK_MS = 1_400L
@@ -483,124 +482,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      * Dresses the bottom bar for the layout it stands in for. The parts are the same in
      * every layout; what changes is which of them show and how they are drawn.
      */
-    private fun searchIsSmall() = shellLayout == ShellLayout.CENTERED && sharedPreferences.getBoolean(SEARCH_SMALL_PREF, false)
-
-    /** Windows 11: the search as a pill with a label (large) or as the magnifier alone (small). */
-    private fun applySearchSize() {
-        val bar = dock ?: return
-        val small = searchIsSmall()
-        bar.findViewById<View>(R.id.dock_search_btn).isVisible = small
-        bar.findViewById<View>(R.id.dock_search_box).isVisible = shellLayout.isWindows && !small
-    }
-
-    private fun showSearchSizeMenu(anchor: View) {
-        val small = searchIsSmall()
-        showTaskbarPopup(anchor, 200) {
-            entry(getString(R.string.search_large), !small) { sharedPreferences.edit { putBoolean(SEARCH_SMALL_PREF, false) } }
-            entry(getString(R.string.search_small), small) { sharedPreferences.edit { putBoolean(SEARCH_SMALL_PREF, true) } }
-        }
-    }
-
-    private fun applyTaskbarStyle() {
-        val layout = shellLayout
-        if (layout == ShellLayout.BAR_DOCK) return
-        val bar = dock ?: return
-        val windows = layout == ShellLayout.CENTERED || layout == ShellLayout.CLASSIC
-        val searchBtn = bar.findViewById<View>(R.id.dock_search_btn)
-        val searchBox = bar.findViewById<View>(R.id.dock_search_box)
-        val showDesktop = bar.findViewById<View>(R.id.dock_show_desktop)
-
-        // None of these desktops has Back and Home buttons in its bar; the title bar and
-        // the launcher button cover them. The pin button has no job in a reserved strip.
-        listOf(backBtn, homeBtn, pinBtn).forEach { it.isVisible = false }
-        // The support heart: before the start button on Windows 11, after it on Windows 10, and in
-        // ChromeOS it takes the place of the assistant button.
-        val navPanel = bar.findViewById<LinearLayout>(R.id.nav_panel)
-        val heart = bar.findViewById<ImageView>(R.id.dock_heart_btn)
-        navPanel.removeView(heart)
-        navPanel.addView(heart, if (layout == ShellLayout.CLASSIC) navPanel.indexOfChild(appsBtn) + 1 else 0)
-        heart.isVisible = layout != ShellLayout.SHELF
-        // A white app tile with a red heart, like the icons next to it, so it stands out in every layout.
-        heart.setBackgroundResource(R.drawable.support_tile_bg)
-        Utils.dpToPx(context, 6).let { heart.setPadding(it, it, it, it) }
-        heart.contentDescription = getString(R.string.support_mackdex)
-        heart.setOnClickListener { openAccount(4) }
-        // The slot that held the assistant button: the support heart on ChromeOS, empty elsewhere.
-        // (The assistant itself is still on Ctrl+Alt+G and Win+C.)
-        assistBtn.isVisible = layout == ShellLayout.SHELF
-        if (layout == ShellLayout.SHELF) {
-            assistBtn.setImageResource(R.drawable.ic_support_heart)
-            assistBtn.contentDescription = getString(R.string.support_mackdex)
-            assistBtn.clearColorFilter()
-            assistBtn.setBackgroundResource(R.drawable.support_circle_bg)
-            Utils.dpToPx(context, 8).let { assistBtn.setPadding(it, it, it, it) }
-        }
-        recentBtn.isVisible = windows
-        if (sharedPreferences.getString("menu_icon_uri", "default") == "default") {
-            appsBtn.setImageResource(
-                if (windows) R.drawable.ic_start_tiles else R.drawable.ic_launcher_circle
-            )
-            if (layout.isWindows || layout == ShellLayout.SHELF) {
-                // Windows and ChromeOS: the MackDex M in place of the four-pane logo.
-                appsBtn.setImageResource(R.drawable.ic_mackdex_logo)
-                appsBtn.clearColorFilter()
-                appsBtn.setPadding(0, 0, 0, 0)
-                appsBtn.scaleType = ImageView.ScaleType.FIT_CENTER
-            } else appsBtn.clearColorFilter()
-        }
-        // Windows 11 shows a rounded search pill (or, if the user chose it, just the magnifier), Windows 10
-        // a wide box; the shelf and macOS have neither.
-        applySearchSize()
-        (searchBox as TextView).apply {
-            val pill = layout == ShellLayout.CENTERED
-            setBackgroundResource(if (pill) R.drawable.search_pill_win11 else R.drawable.search_box_bg)
-            text = getString(if (pill) R.string.search else R.string.taskbar_search_hint)
-            layoutParams = layoutParams.apply { width = Utils.dpToPx(context, if (pill) 176 else 230); height = Utils.dpToPx(context, if (pill) 36 else 32) }
-            val icon = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_search)?.mutate()
-            icon?.setTint(0xFFFFFFFF.toInt())
-            val size = Utils.dpToPx(context, 16)
-            icon?.setBounds(0, 0, size, size)
-            setCompoundDrawablesRelative(if (pill) icon else null, null, null, null)
-            compoundDrawablePadding = Utils.dpToPx(context, 10)
-        }
-        searchBtn.setOnClickListener { toggleAppMenu() }
-        searchBox.setOnClickListener { toggleAppMenu() }
-        // Windows 11 lets the search be small or large: press and hold, or right-click, to switch.
-        for (view in listOf(searchBtn, searchBox)) {
-            view.setOnLongClickListener { if (layout == ShellLayout.CENTERED) { showSearchSizeMenu(it); true } else false }
-            view.setOnContextClickListener { if (layout == ShellLayout.CENTERED) { showSearchSizeMenu(it); true } else false }
-        }
-        val weatherBtn = bar.findViewById<View>(R.id.dock_weather)
-        weatherBtn.isVisible = layout == ShellLayout.CENTERED
-        weatherBtn.setOnClickListener { toggleWidgetBoard() }
-        if (layout == ShellLayout.CENTERED) weather.attach(bar) else weather.release()
-        showDesktop.isVisible = windows
-        showDesktop.setOnClickListener { performGlobalAction(GLOBAL_ACTION_HOME) }
-
-        if (windows) {
-            // Task View in place of Recents, a flat tray, and a two-line clock.
-            recentBtn.setImageResource(R.drawable.ic_task_view)
-            recentBtn.setBackgroundResource(R.drawable.win_btn_bg)
-            val inset = Utils.dpToPx(context, 4)
-            recentBtn.setPadding(inset, inset, inset, inset)
-            statusArea.background = null
-            dateTv.format12Hour = "h:mm a\nd/M/yyyy"
-            dateTv.format24Hour = "HH:mm\nd/M/yyyy"
-            dateTv.isSingleLine = false
-            dateTv.setLines(2)
-            dateTv.gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            dateTv.textSize = 11f
-        } else {
-            // The shelf keeps its status in pills at the right.
-            dateTv.format12Hour = "h:mm"
-            dateTv.format24Hour = "HH:mm"
-            dateTv.setBackgroundResource(R.drawable.search_background)
-            val side = Utils.dpToPx(context, 12)
-            val edge = Utils.dpToPx(context, 6)
-            dateTv.setPadding(side, edge, side, edge)
-        }
-    }
-
     /** How far the panels sit from the edge they hang off: the top bar, or the taskbar. */
     /** Opens (or closes) the notification list; set when the dock is built. */
     private var toggleNotifications: () -> Unit = {}
@@ -1137,6 +1018,28 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     /** The weather at the left end of the Windows 11 taskbar; it falls back to a plain Widgets button. */
     private val weather: TaskbarWeather by lazy { TaskbarWeather(context, serviceScope) }
+
+    private val taskbarStyle: TaskbarStyle by lazy {
+        TaskbarStyle(context, sharedPreferences, object : TaskbarStyle.Host {
+            override val layout get() = shellLayout
+            override val dock get() = this@DockService.dock
+            override val backBtn get() = this@DockService.backBtn
+            override val homeBtn get() = this@DockService.homeBtn
+            override val pinBtn get() = this@DockService.pinBtn
+            override val appsBtn get() = this@DockService.appsBtn
+            override val assistBtn get() = this@DockService.assistBtn
+            override val recentBtn get() = this@DockService.recentBtn
+            override val statusArea get() = this@DockService.statusArea
+            override val dateTv get() = this@DockService.dateTv
+            override val weather get() = this@DockService.weather
+            override fun showTaskbarPopup(anchor: View, widthDp: Int, content: ShellMenus.TaskbarMenu.() -> Unit) =
+                this@DockService.showTaskbarPopup(anchor, widthDp, content)
+            override fun openAccount(page: Int) = this@DockService.openAccount(page)
+            override fun toggleAppMenu() = this@DockService.toggleAppMenu()
+            override fun toggleWidgetBoard() = this@DockService.toggleWidgetBoard()
+            override fun goHome() { performGlobalAction(GLOBAL_ACTION_HOME) }
+        })
+    }
 
     private val TERMINAL_KEY get() = "$packageName.terminal"
 
@@ -1743,8 +1646,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             updateDockTrigger()
         else if (preference.startsWith("enable_corner_"))
             updateCorners()
-        else if (preference == SEARCH_SMALL_PREF)
-            applySearchSize()
+        else if (preference == "win11_search_small")
+            taskbarStyle.applySearchSize()
         else if (preference == "clipboard_private")
             applyClipboardIcon()
         else if (preference == NetworkStatus.PREF_PINNED || preference == "sim_lte_label")
@@ -2525,7 +2428,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         loadPinnedApps()
         placeRunningApps()
 
-        applyTaskbarStyle()
+        taskbarStyle.apply()
         applyMacDockStyle()
         if (dockInReservedStrip) {
             // A full-width strip over the navigation buttons, with the dock centred in it.
