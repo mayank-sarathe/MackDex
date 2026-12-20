@@ -125,7 +125,6 @@ Ordered by how much they matter. None of these was changed.
 
 **Structure**
 
-- `DockService.kt` is 5,900 lines and holds many unrelated jobs (keyboard shortcuts, window tracking, dock, menus, panels). Splitting it is the largest single improvement left and should be done in steps, each tested on a device.
-- The old quick-settings panel in `DockService` cannot be opened any more but its code, and a network callback it uses, are still there.
+- `DockService.kt` was 5,960 lines and is 5,060 after this pass. Taken out of it: the network and tray status (`TrayStatus`, `NetworkStatus`), the bar and taskbar menus (`ShellMenus`), the notification banner (`NotificationBanner`) and the keyboard shortcuts (`ShortcutRouter`), each behind a small interface so it can be read and tested alone, and the old quick-settings panel, which could not be opened any more, was deleted together with three unused layouts. Still inside it, in order of size: window tracking and the floating title bar (about 1,300 lines, closely tied to the bar views), the app menu, Launchpad and drawer (about 900), building the dock, top bar and taskbar (about 700), and the app and dock context menus (about 400). Each should come out the same way, one at a time, with a test on the tablet in between.
 - `proguard-rules.pro` has a keep rule swallowed by a comment and none for the helper's entry point; harmless while minify is off.
 - `settings.gradle` still lists the closed `jcenter()` repository; `RestrictionBypass` is an unused dependency.

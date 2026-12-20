@@ -167,7 +167,6 @@ const val DOCK_SERVICE_ACTION = "dock_service_action"
 private const val WINDOW_CHANGE_SETTLE_MS = 150L
 private const val TOP_BAR_MIN_HEIGHT_DP = 30
 private const val FLOATING_DOCK_MARGIN_DP = 8
-private const val QS_REOPEN_GUARD_MS = 250L
 private const val WINDOW_ANIMATION_MS = 900L
 private const val FRONT_TICK_MS = 33L
 private const val FLOAT_STABLE_TICKS = 1
@@ -181,7 +180,6 @@ private const val FRONT_TRACK_MS = 1_400L
 /** Ticks with no change after which a tracking burst ends early (about 0.4 s; an open or close animation is shorter). */
 private const val FRONT_QUIET_TICKS = 12
 private const val FLOATING_TITLE_HEIGHT_DP = 30
-private const val BAR_MENU_WIDTH_DP = 250
 private const val FLOATING_TITLE_OVERLAP_DP = 20
 private const val FLOATING_FRAME_EDGE_DP = 3
 private const val WINDOWS_11_ACCENT = 0xFF4CC2FF.toInt()
@@ -189,9 +187,6 @@ private const val WINDOWS_11_ACCENT = 0xFF4CC2FF.toInt()
 class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, OnTouchListener,
     OnAppClickListener, OnDockAppClickListener, OnNotificationClickListener {
 
-    private var bluetoothButton: ImageView? = null
-    private var wifiButton: ImageView? = null
-    private var notificationsLv: RecyclerView? = null
     private var wifiManagerWrapper: WifiManagerWrapper? = null
     private var bluetoothManagerWrapper: BluetoothManagerWrapper? = null
     private var activityManagerWrapper: ActivityManagerWrapper? = null
@@ -218,7 +213,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var appMenu: LinearLayout? = null
     private lateinit var searchLayout: LinearLayout
     private var powerMenu: LinearLayout? = null
-    private var quickSettingsPanel: LinearLayout? = null
     private lateinit var searchEntry: LinearLayout
     private lateinit var dockLayout: RelativeLayout
     private lateinit var windowManager: WindowManager
@@ -230,7 +224,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private val minimizedWindows = HashMap<Int, Rect>()
     private var windowControls: List<View> = emptyList()
 
-    private var menuAnchor: View? = null
     private var dockLabel: TextView? = null
     private var draggingDockIcon = false
 
@@ -562,8 +555,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var floatingBar: View? = null
     private var floatingBarParams: WindowManager.LayoutParams? = null
     private var draggingFloatingBar = false
-    private var systemMenu: View? = null
-    private var systemMenuHiddenAt = 0L
     private var drawerApps: List<App> = emptyList()
     private var drawerGroups: List<FolderGroup> = emptyList()
     private var openFolder: AppFolder? = null
@@ -572,7 +563,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private lateinit var folderTitleTv: TextView
     private var powerMenuVisible = false
     private var isPinned = false
-    private var quickSettingsPanelVisible = false
     private var systemApp = false
     private var preferSecondaryDisplay = false
     private lateinit var dockLayoutParams: WindowManager.LayoutParams
@@ -595,7 +585,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var controlPanel: ControlPanel? = null
     private var notificationCenter: NotificationCenter? = null
     private var topBarHeight = 0
-    private var quickSettingsHiddenAt = 0L
     private var lockStateReceiver: BroadcastReceiver? = null
     private var navModeObserver: ContentObserver? = null
     @Volatile private var serviceStopped = false
@@ -1042,12 +1031,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
         }, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
 
-        connectivityManager.registerNetworkCallback(
-            NetworkRequest.Builder().addTransportType(
-                NetworkCapabilities.TRANSPORT_WIFI
-            ).build(), wifiNetworkCallback
-        )
-
 
         bindNotificationService()
 
@@ -1322,62 +1305,19 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         windowManager.addView(toast, layoutParams)
     }
 
-    private var banner: View? = null
-    private val bannerHandler = Handler(Looper.getMainLooper())
-    private val bannerHide = Runnable { hideNotificationBanner(true) }
-
-    /** The banner a Mac slides in at the top right when a notification arrives. */
-    private fun showNotificationBanner(sbn: StatusBarNotification) {
-        if (serviceStopped) return
-        if (!sharedPreferences.getBoolean("notification_banners", true)) return
-        val n = sbn.notification
-        if (sbn.packageName == packageName || keyguardManager.isKeyguardLocked) return
-        if (n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY) != 0) return
-        val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val text = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-        if (title.isEmpty() && text.isEmpty()) return
-        hideNotificationBanner(false)
-        val card = LayoutInflater.from(context).inflate(R.layout.notification_card, null)
-        card.findViewById<TextView>(R.id.notification_app_tv).text = appLabel(sbn.packageName)
-        card.findViewById<TextView>(R.id.notification_title_tv).text = title
-        card.findViewById<TextView>(R.id.notification_text_tv).text = text
-        card.findViewById<ImageView>(R.id.notification_icon_iv).setImageDrawable(AppUtils.getAppIcon(context, sbn.packageName))
-        card.findViewById<View>(R.id.notification_actions_layout).visibility = View.GONE
-        card.setOnClickListener {
-            hideNotificationBanner(false)
-            try {
-                n.contentIntent?.send()
-            } catch (_: Exception) {
-            }
-        }
-        val params = Utils.makeWindowParams(Utils.dpToPx(context, 360), -2, context, preferSecondaryDisplay)
-        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-        // A Mac slides it in under the top bar; Windows and ChromeOS toast it above the taskbar.
-        params.gravity = (if (barDockLayout) Gravity.TOP else Gravity.BOTTOM) or Gravity.END
-        params.x = Utils.dpToPx(context, 12)
-        params.y = (if (barDockLayout) topBarHeight else dockHeight) + Utils.dpToPx(context, 8)
-        card.translationX = Utils.dpToPx(context, 380).toFloat()
-        card.elevation = Utils.dpToPx(context, 6).toFloat()
-        if (shellLayout.hasPanels) card.setBackgroundResource(io.github.mackdex.desktop.WinStyle(shellLayout).panel)
-        windowManager.addView(card, params)
-        card.animate().translationX(0f).setDuration(280).setInterpolator(AccelerateDecelerateInterpolator()).start()
-        banner = card
-        bannerHandler.postDelayed(bannerHide, 5000)
-    }
-
-    private fun hideNotificationBanner(animate: Boolean) {
-        bannerHandler.removeCallbacks(bannerHide)
-        val card = banner ?: return
-        banner = null
-        fun remove() {
-            try {
-                windowManager.removeViewImmediate(card)
-            } catch (_: IllegalArgumentException) {
-            }
-        }
-        if (animate) card.animate().translationX(Utils.dpToPx(context, 380).toFloat()).setDuration(260)
-            .withEndAction { remove() }.start()
-        else remove()
+    private val banner: NotificationBanner by lazy {
+        NotificationBanner(object : NotificationBanner.Host {
+            override val context get() = this@DockService.context
+            override val windowManager get() = this@DockService.windowManager
+            override val preferSecondaryDisplay get() = this@DockService.preferSecondaryDisplay
+            override val barDockLayout get() = this@DockService.barDockLayout
+            override val topBarHeight get() = this@DockService.topBarHeight
+            override val dockHeight get() = this@DockService.dockHeight
+            override val layout get() = shellLayout
+            override val stopped get() = serviceStopped
+            override val keyguardLocked get() = keyguardManager.isKeyguardLocked
+            override fun appLabel(packageName: String) = this@DockService.appLabel(packageName)
+        }, sharedPreferences)
     }
 
     override fun onInterrupt() {}
@@ -1645,149 +1585,39 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
-    /** The shortcuts of a Mac keyboard, with Meta (the Windows key) as Command. True when used. */
-    /** Windows keys: Win+D/E/L/A/N/S/I/Tab, Win+arrows to snap, Alt+F4 to close. */
-    private var searchKeyAlone = false
-
-    /** ChromeOS shortcuts: Search key opens the launcher; Alt+[ / ] snap; Shift+Esc and F5 show overview; Ctrl+Shift+L locks. */
-    private fun handleChromeKeys(event: KeyEvent, down: Boolean): Boolean {
-        val key = event.keyCode
-        val isMeta = key == KeyEvent.KEYCODE_META_LEFT || key == KeyEvent.KEYCODE_META_RIGHT
-        if (isMeta) {
-            if (down && event.repeatCount == 0) searchKeyAlone = true
-            if (!down && searchKeyAlone) { searchKeyAlone = false; toggleAppMenu() }
-            return false
+    private val shortcuts = ShortcutRouter(object : ShortcutRouter.Actions {
+        override val layout get() = shellLayout
+        override val barDockLayout get() = this@DockService.barDockLayout
+        override val appSwitcher get() = this@DockService.appSwitcher
+        override fun showAppSwitcher(backwards: Boolean) = this@DockService.showAppSwitcher(backwards)
+        override fun launchAssistant() = this@DockService.launchAssistant()
+        override fun openTerminal() = this@DockService.openTerminal()
+        override fun openShellSettings() = launchApp(null, packageName)
+        override fun openFiles() = this@DockService.openFiles()
+        override fun showDesktop() { performGlobalAction(GLOBAL_ACTION_HOME) }
+        override fun toggleMissionControl() = this@DockService.toggleMissionControl()
+        override fun toggleAppMenu() = this@DockService.toggleAppMenu()
+        override fun toggleClipboard() = this@DockService.toggleClipboard()
+        override fun toggleEmoji() = this@DockService.toggleEmoji()
+        override fun toggleControlPanel() {
+            if (appMenuVisible) hideAppMenu()
+            if (spotlight.isShowing) spotlight.hide()
+            notificationCenter?.hide()
+            controlPanel?.toggle(panelOffset(), fromBottom = true)
         }
-        if (down) searchKeyAlone = false
-        if (!down || event.repeatCount != 0) return false
-        when {
-            event.isAltPressed && key == KeyEvent.KEYCODE_LEFT_BRACKET -> tileFrontApp("tiled-left")
-            event.isAltPressed && key == KeyEvent.KEYCODE_RIGHT_BRACKET -> tileFrontApp("tiled-right")
-            event.isAltPressed && key == KeyEvent.KEYCODE_EQUALS -> tileFrontApp("maximized")
-            event.isShiftPressed && key == KeyEvent.KEYCODE_ESCAPE -> toggleMissionControl()
-            key == KeyEvent.KEYCODE_F5 && !event.isCtrlPressed -> toggleMissionControl()
-            event.isCtrlPressed && event.isShiftPressed && key == KeyEvent.KEYCODE_L -> lockScreen()
-            event.isCtrlPressed && event.isShiftPressed && key == KeyEvent.KEYCODE_F5 -> startSnip()
-            event.isMetaPressed && key == KeyEvent.KEYCODE_V -> toggleClipboard()
-            event.isMetaPressed && key == KeyEvent.KEYCODE_PERIOD -> toggleEmoji()
-            else -> return false
+        override fun toggleNotifications() {
+            if (appMenuVisible) hideAppMenu()
+            if (spotlight.isShowing) spotlight.hide()
+            controlPanel?.hide()
+            notificationCenter?.toggle(panelOffset(), fromBottom = true)
         }
-        return true
-    }
-
-    private fun handleWindowsKeys(event: KeyEvent): Boolean {
-        val key = event.keyCode
-        // Alt+Tab switcher: Tab cycles while Alt is held, letting go of Alt switches.
-        val down = event.action == KeyEvent.ACTION_DOWN
-        if (!down && (key == KeyEvent.KEYCODE_ALT_LEFT || key == KeyEvent.KEYCODE_ALT_RIGHT) && appSwitcher.isShowing) {
-            appSwitcher.commit(); return false
-        }
-        if (down && appSwitcher.isShowing) when (key) {
-            KeyEvent.KEYCODE_TAB -> { if (event.isShiftPressed) appSwitcher.previous() else appSwitcher.next(); return true }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> { appSwitcher.next(); return true }
-            KeyEvent.KEYCODE_DPAD_LEFT -> { appSwitcher.previous(); return true }
-            KeyEvent.KEYCODE_ESCAPE -> { appSwitcher.hide(); return true }
-        }
-        if (down && key == KeyEvent.KEYCODE_TAB && event.isAltPressed && !event.isMetaPressed) {
-            showAppSwitcher(event.isShiftPressed); return true
-        }
-        if (shellLayout == ShellLayout.SHELF && handleChromeKeys(event, down)) return true
-        if (event.repeatCount != 0) return false
-        if (event.isAltPressed && key == KeyEvent.KEYCODE_F4) { closeFrontApp(); return true }
-        if (!event.isMetaPressed || event.isCtrlPressed) return false
-        if (event.isShiftPressed && key != KeyEvent.KEYCODE_S) return false
-        when (key) {
-            KeyEvent.KEYCODE_D -> performGlobalAction(GLOBAL_ACTION_HOME)
-            KeyEvent.KEYCODE_E -> openFiles()
-            KeyEvent.KEYCODE_L -> lockScreen()
-            KeyEvent.KEYCODE_TAB -> toggleMissionControl()
-            KeyEvent.KEYCODE_S -> if (event.isShiftPressed) startSnip() else toggleAppMenu()
-            KeyEvent.KEYCODE_V -> toggleClipboard()
-            KeyEvent.KEYCODE_PERIOD, KeyEvent.KEYCODE_SEMICOLON -> toggleEmoji()
-            KeyEvent.KEYCODE_I -> launchApp(null, packageName)
-            KeyEvent.KEYCODE_A -> {
-                if (shellLayout == ShellLayout.SHELF) launchAssistant() else {
-                    if (appMenuVisible) hideAppMenu()
-                    if (spotlight.isShowing) spotlight.hide()
-                    notificationCenter?.hide()
-                    controlPanel?.toggle(panelOffset(), fromBottom = true)
-                }
-            }
-            KeyEvent.KEYCODE_C -> launchAssistant()
-            KeyEvent.KEYCODE_N -> {
-                if (appMenuVisible) hideAppMenu()
-                if (spotlight.isShowing) spotlight.hide()
-                controlPanel?.hide()
-                notificationCenter?.toggle(panelOffset(), fromBottom = true)
-            }
-            KeyEvent.KEYCODE_DPAD_LEFT -> tileFrontApp("tiled-left")
-            KeyEvent.KEYCODE_DPAD_RIGHT -> tileFrontApp("tiled-right")
-            KeyEvent.KEYCODE_DPAD_UP -> tileFrontApp("maximized")
-            KeyEvent.KEYCODE_DPAD_DOWN -> minimizeFrontApp()
-            else -> return false
-        }
-        return true
-    }
-
-    private fun handleMacKeys(event: KeyEvent): Boolean {
-        val down = event.action == KeyEvent.ACTION_DOWN
-        val key = event.keyCode
-        // App switcher: Cmd+Tab (or Alt+Tab) opens it, Tab cycles, letting go of Cmd switches.
-        if (barDockLayout) {
-            if (down && event.isCtrlPressed && event.isAltPressed && key == KeyEvent.KEYCODE_G) { launchAssistant(); return true }
-            if (!down && (key == KeyEvent.KEYCODE_META_LEFT || key == KeyEvent.KEYCODE_META_RIGHT ||
-                        key == KeyEvent.KEYCODE_ALT_LEFT || key == KeyEvent.KEYCODE_ALT_RIGHT) && appSwitcher.isShowing) {
-                appSwitcher.commit()
-                return false
-            }
-            if (down && appSwitcher.isShowing) {
-                when (key) {
-                    KeyEvent.KEYCODE_TAB -> { if (event.isShiftPressed) appSwitcher.previous() else appSwitcher.next(); return true }
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> { appSwitcher.next(); return true }
-                    KeyEvent.KEYCODE_DPAD_LEFT -> { appSwitcher.previous(); return true }
-                    KeyEvent.KEYCODE_Q -> { appSwitcher.quitSelected(); return true }
-                    KeyEvent.KEYCODE_ESCAPE -> { appSwitcher.hide(); return true }
-                }
-            }
-            if (down && key == KeyEvent.KEYCODE_TAB && (event.isMetaPressed || event.isAltPressed) && !event.isCtrlPressed) {
-                showAppSwitcher(event.isShiftPressed)
-                return true
-            }
-        }
-        if (!down) return false
-        // Ctrl+Alt+T opens the terminal.
-        if (key == KeyEvent.KEYCODE_T && event.isCtrlPressed && event.isAltPressed) {
-            launchApp(null, null, Intent(context, io.github.mackdex.activities.TerminalActivity::class.java))
-            return true
-        }
-        // Cmd+Tab and Alt+Tab were handled above by MackDex's own App Switcher.
-        // Ctrl+Up and F3: Mission Control.
-        if ((key == KeyEvent.KEYCODE_DPAD_UP && event.isCtrlPressed && !event.isMetaPressed) ||
-            key == KeyEvent.KEYCODE_F3
-        ) {
-            toggleMissionControl()
-            return true
-        }
-        if (!barDockLayout) return handleWindowsKeys(event)
-        if (event.repeatCount != 0 || !event.isMetaPressed) return false
-        if (event.isCtrlPressed) when (key) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> { tileFrontApp("tiled-left"); return true }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> { tileFrontApp("tiled-right"); return true }
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_F -> { tileFrontApp("maximized"); return true }
-        }
-        if (event.isCtrlPressed && key == KeyEvent.KEYCODE_SPACE) { toggleEmoji(); return true }
-        if (event.isCtrlPressed || event.isAltPressed) return false
-        when (key) {
-            KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_M -> minimizeFrontApp()
-            KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_W -> closeFrontApp()
-            KeyEvent.KEYCODE_COMMA -> launchApp(null, packageName)
-            KeyEvent.KEYCODE_3 -> if (event.isShiftPressed) takeScreenshot() else return false
-            KeyEvent.KEYCODE_4 -> if (event.isShiftPressed) startSnip() else return false
-            KeyEvent.KEYCODE_V -> if (event.isShiftPressed) toggleClipboard() else return false
-            else -> return false
-        }
-        return true
-    }
+        override fun startSnip() = this@DockService.startSnip()
+        override fun takeScreenshot() = this@DockService.takeScreenshot()
+        override fun lockScreen() = this@DockService.lockScreen()
+        override fun closeFrontApp() = this@DockService.closeFrontApp()
+        override fun minimizeFrontApp() = this@DockService.minimizeFrontApp()
+        override fun tileFrontApp(mode: String) = this@DockService.tileFrontApp(mode)
+    })
 
     //Handle keyboard shortcuts
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -1800,7 +1630,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             appSwitcher.commit()
             return false
         }
-        if (event.action == KeyEvent.ACTION_DOWN && handleMacKeys(event)) return true
+        if (event.action == KeyEvent.ACTION_DOWN && shortcuts.handle(event)) return true
         // Ctrl+Space or Meta+Space: Spotlight, as Cmd+Space is on a Mac. It acts on the key
         // going down, so it works however the keyboard releases the modifier.
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
@@ -2194,8 +2024,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         //Hack to ensure the launched app is already on the top of the stack
         dockHandler.postDelayed({ updateRunningTasks() }, 1200)
 
-        if (quickSettingsPanelVisible)
-            hideQuickSettingsPanel()
     }
 
     private fun setOrientation() {
@@ -2996,7 +2824,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         else if (preference.startsWith("enable_corner_"))
             updateCorners()
         else if (preference == NetworkStatus.PREF_PINNED || preference == "sim_lte_label")
-            networkRefresh?.invoke()
+            tray.refreshNow()
         else if (preference.startsWith("enable_nav_")) {
             updateNavigationBar()
         } else if (preference.startsWith("enable_qs_")) {
@@ -3273,153 +3101,38 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (shellLayout.isWindows) assistBtn.visibility = View.GONE
     }
 
-    /** Set while a bar shows the network readout; runs it again at once, for when the pin changes. */
-    private var networkRefresh: (() -> Unit)? = null
+    private val menus: ShellMenus by lazy {
+        ShellMenus(object : ShellMenus.Host {
+            override val context get() = this@DockService.context
+            override val windowManager get() = this@DockService.windowManager
+            override val preferSecondaryDisplay get() = this@DockService.preferSecondaryDisplay
+            override val topBarHeight get() = this@DockService.topBarHeight
+            override val dockHeight get() = this@DockService.dockHeight
+            override val layout get() = shellLayout
+            override val screenWidth get() = screenBounds().width()
+        })
+    }
 
-    private fun networkPinned() = sharedPreferences.getBoolean(NetworkStatus.PREF_PINNED, true)
+    private fun showBarMenu(anchor: View, entries: List<MenuEntry>) = menus.showBarMenu(anchor, entries)
+    private fun showTaskbarPopup(anchor: View, widthDp: Int, content: ShellMenus.TaskbarMenu.() -> Unit) =
+        menus.showTaskbarPopup(anchor, widthDp, content)
+    private fun hideSystemMenu() = menus.hide()
 
-    /**
-     * Live download/upload speed and mobile signal for the bar, refreshed every second. It follows
-     * the connection: it shows "Offline" with no link, the speed with a link, a crossed signal icon
-     * with no SIM or no service, and nothing at all in airplane mode or once it has been unpinned.
-     * Press and hold (or right-click) it to unpin; pin it again from the bar's menu or Appearance.
-     */
-    private fun startNetworkIndicators(bar: View, windowsTray: Boolean = false) {
-        val speed = bar.findViewById<TextView>(R.id.net_speed)
-        val signal = bar.findViewById<ImageView>(R.id.sim_signal)
-        val type = bar.findViewById<TextView>(R.id.sim_type)
-        val drawable = io.github.mackdex.utils.SignalDrawable(0)
-        signal.setImageDrawable(drawable)
-        val status = NetworkStatus(this) { sharedPreferences.getString("sim_lte_label", "4G") ?: "4G" }
-        status.start()
-        val pieces = listOf<View>(speed, signal, type)
-        pieces.forEach { piece ->
-            piece.setOnLongClickListener { showNetworkMenu(speed); true }
-            piece.setOnContextClickListener { showNetworkMenu(speed); true }
-        }
-
-        lateinit var tick: Runnable
-        tick = Runnable {
-            if (!bar.isAttachedToWindow || serviceStopped) return@Runnable
-            // Nobody can see the tray while the screen is off or the bar is hidden (lock
-            // screen): look again in a while instead of polling the radios every second.
-            if (!bar.isShown || bar.display?.state != Display.STATE_ON) {
-                bar.postDelayed(tick, 5000)
-                return@Runnable
-            }
-            updateTray(bar, extrasOnly = windowsTray)
-            if (!networkPinned()) {
-                pieces.forEach { it.isVisible = false }
-                bar.postDelayed(tick, 3000)
-                return@Runnable
-            }
-            val now = status.sample()
-            if (now.airplane) {
-                // The aeroplane (from updateTray) stands in for the readout.
-                pieces.forEach { it.isVisible = false }
-                bar.postDelayed(tick, 2000)
-                return@Runnable
-            }
-            speed.isVisible = true
-            if (now.link == NetworkStatus.Link.OFFLINE) {
-                speed.text = getString(R.string.net_offline)
-                speed.alpha = 0.6f
-            } else {
-                speed.text = "↓ ${NetworkStatus.format(now.downBytesPerSecond)}\n↑ ${NetworkStatus.format(now.upBytesPerSecond)}"
-                // Dim while nothing moves, so activity stands out at a glance.
-                speed.alpha = if (now.idle) 0.65f else 1f
-            }
-
-            // No SIM (or one that is locked): a greyed-out, crossed icon and no label.
-            // A SIM without service (out of range): the same icon, no label.
-            signal.isVisible = true
-            drawable.crossed = !now.inService
-            drawable.bars = now.bars
-            type.text = now.type
-            type.isVisible = now.type.isNotEmpty()
-            signal.contentDescription = when {
-                !now.simReady -> getString(R.string.net_no_sim)
-                !now.inService -> getString(R.string.net_no_service)
-                else -> getString(R.string.net_signal_description, now.type, now.bars)
-            }
-            drawable.invalidateSelf()
-            bar.postDelayed(tick, 1000)
-        }
-        networkRefresh = { bar.removeCallbacks(tick); bar.post(tick) }
-        bar.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {}
-            override fun onViewDetachedFromWindow(v: View) {
-                status.stop()
-                bar.removeCallbacks(tick)
-                if (networkRefresh != null && bar.isAttachedToWindow.not()) networkRefresh = null
+    private val tray: TrayStatus by lazy {
+        TrayStatus(this, object : TrayStatus.Host {
+            override val stopped get() = serviceStopped
+            override val barDockLayout get() = this@DockService.barDockLayout
+            override val orientationSuffix get() = orientationValue
+            override fun showUnpinMenu(anchor: View, pinned: Boolean) {
+                val label = getString(if (pinned) R.string.net_unpin else R.string.net_pin)
+                if (barDockLayout) showBarMenu(anchor, listOf(MenuEntry(label) { tray.setPinned(!pinned) }))
+                else showTaskbarPopup(anchor, 250) { entry(label) { tray.setPinned(!pinned) } }
             }
         })
-        bar.post(tick)
-    }
-
-    /** Unpin (or pin) the speed and SIM readout, from a press and hold on it. */
-    private fun showNetworkMenu(anchor: View) {
-        val pinned = networkPinned()
-        val label = getString(if (pinned) R.string.net_unpin else R.string.net_pin)
-        if (barDockLayout) showBarMenu(anchor, listOf(MenuEntry(label) { setNetworkPinned(!pinned) }))
-        else showTaskbarPopup(anchor, 250) { entry(label) { setNetworkPinned(!pinned) } }
-    }
-
-    private fun setNetworkPinned(pinned: Boolean) {
-        sharedPreferences.edit { putBoolean(NetworkStatus.PREF_PINNED, pinned) }
-    }
-
-
-    /**
-     * The right side of the macOS menu bar follows the system: an icon shows only while its switch
-     * is on (Bluetooth, Wi-Fi, Do Not Disturb, Night Light, Dark Style, Battery Saver, Rotation Lock),
-     * the sound icon only when the ringer is on vibrate or silent, and airplane mode swaps Wi-Fi,
-     * SIM and speed for an aeroplane.
-     */
-    private fun updateTray(bar: View, extrasOnly: Boolean = false) {
-        fun icon(id: Int) = bar.findViewById<ImageView>(id)
-        fun show(id: Int, on: Boolean) = icon(id).apply {
-            isVisible = on
-            setColorFilter(android.graphics.Color.WHITE)
-        }
-        val global = { key: String -> Settings.Global.getInt(contentResolver, key, 0) }
-        val airplane = global(Settings.Global.AIRPLANE_MODE_ON) == 1
-        show(R.id.tray_airplane, airplane)
-        show(R.id.tray_dnd, global("zen_mode") != 0)
-        show(R.id.tray_night, Settings.Secure.getInt(contentResolver, "night_display_activated", 0) == 1)
-        val nightMode = Settings.Secure.getInt(contentResolver, "ui_night_mode", 0)
-        val dark = when (nightMode) {
-            2 -> true
-            1 -> false
-            else -> resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
-                    android.content.res.Configuration.UI_MODE_NIGHT_YES
-        }
-        show(R.id.tray_dark, dark)
-        show(R.id.tray_saver, (getSystemService(POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode)
-        show(R.id.tray_rotation, Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1) == 0)
-        // Bluetooth only while it is on, in every layout, and checked on each pass so that an icon
-        // can never linger after it was switched off. (The bar's own setting can still hide it.)
-        val bluetoothWanted = bluetoothIsOn() &&
-                (barDockLayout || sharedPreferences.getBoolean("enable_qs_bluetooth$orientationValue", true))
-        if (barDockLayout) show(R.id.bluetooth_btn, bluetoothWanted).setImageResource(R.drawable.ic_bluetooth)
-        else icon(R.id.bluetooth_btn).apply { isVisible = bluetoothWanted; setImageResource(R.drawable.ic_bluetooth) }
-        if (extrasOnly) {
-            // In airplane mode the SIM has no signal to show.
-            if (airplane) for (id in listOf(R.id.sim_signal, R.id.sim_type)) bar.findViewById<View>(id).visibility = View.GONE
-            return
-        }
-        show(R.id.wifi_btn, !airplane && wifiManager.isWifiEnabled)
-        for (id in listOf(R.id.net_speed, R.id.sim_signal, R.id.sim_type)) {
-            if (airplane) bar.findViewById<View>(id).visibility = View.GONE
-        }
-        val ringer = (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).ringerMode
-        show(R.id.volume_btn, ringer != android.media.AudioManager.RINGER_MODE_NORMAL).setImageResource(
-            if (ringer == android.media.AudioManager.RINGER_MODE_VIBRATE) R.drawable.ic_vibrate else R.drawable.ic_volume_off
-        )
     }
 
     private fun updateQuickSettings() {
-        if (shellLayout.isWindows || shellLayout == ShellLayout.SHELF) dock?.let { updateTray(it, extrasOnly = true) }
+        if (shellLayout.isWindows || shellLayout == ShellLayout.SHELF) dock?.let { tray.update(it, extrasOnly = true) }
         if (barDockLayout) {
             // The top bar always shows the full tray; the dock's own tray is hidden.
             listOf(batteryBtn, dateTv, statusArea)
@@ -3498,237 +3211,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         startActivity(Intent(Settings.Panel.ACTION_WIFI).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    private fun toggleQuickSettingsPanel(selectedTab: Int = 0) {
-        // A tap on the top bar while the panel is open first closes it as an outside touch;
-        // without this guard the same tap would then reopen it.
-        if (SystemClock.uptimeMillis() - quickSettingsHiddenAt < QS_REOPEN_GUARD_MS)
-            return
-        if (!quickSettingsPanelVisible)
-            showQuickSettingsPanel(selectedTab)
-        else
-            hideQuickSettingsPanel()
-    }
-
-    private fun hideQuickSettingsPanel() {
-        quickSettingsHiddenAt = SystemClock.uptimeMillis()
-        windowManager.removeView(quickSettingsPanel)
-        quickSettingsPanelVisible = false
-        quickSettingsPanel = null
-        notificationsLv = null
-        wifiButton = null
-        bluetoothButton = null
-    }
-
-    @SuppressLint("ClickableViewAccessibility", "MissingPermission")
-    private fun showQuickSettingsPanel(selectedTab: Int = 0) {
-        val audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
-        val layoutParams = Utils.makeWindowParams(
-            Utils.dpToPx(context, 400), Utils.dpToPx(context, 305), context,
-            preferSecondaryDisplay
-        )
-        layoutParams.flags =
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-        layoutParams.x = Utils.dpToPx(context, 2)
-        if (barDockLayout) {
-            layoutParams.y = Utils.dpToPx(context, 4) + topBarHeight
-            layoutParams.gravity = Gravity.TOP or Gravity.END
-        } else {
-            layoutParams.y = Utils.dpToPx(context, 2) + dockHeight
-            layoutParams.gravity = Gravity.BOTTOM or Gravity.END
-        }
-        quickSettingsPanel =
-            LayoutInflater.from(ContextThemeWrapper(context, R.style.AppTheme_Dock))
-                .inflate(R.layout.quick_settings_panel, null) as LinearLayout
-        quickSettingsPanel!!.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_OUTSIDE
-                && (barDockLayout || event.y < quickSettingsPanel!!.measuredHeight || event.x < quickSettingsPanel!!.x)
-            )
-                hideQuickSettingsPanel()
-
-            false
-        }
-        val tabLayout = quickSettingsPanel!!.findViewById<TabLayout>(R.id.qs_tab_layout)
-        val notificationArea =
-            quickSettingsPanel!!.findViewById<LinearLayout>(R.id.notifications_layout)
-        val quickSettingsArea =
-            quickSettingsPanel!!.findViewById<LinearLayout>(R.id.quick_settings_layout)
-        val cancelAllButton = quickSettingsPanel!!.findViewById<ImageView>(R.id.cancel_all_n_btn)
-        cancelAllButton.setOnClickListener { notificationBridge?.cancelAll() }
-        val volumeButton = quickSettingsPanel!!.findViewById<ImageView>(R.id.volume_btn)
-        val volumeSeekbar = quickSettingsPanel!!.findViewById<SeekBar>(R.id.volume_seekbar)
-        val brightnessButton = quickSettingsPanel!!.findViewById<ImageView>(R.id.brightness_btn)
-        val brightnessSeekbar = quickSettingsPanel!!.findViewById<SeekBar>(R.id.brightness_seekbar)
-        brightnessSeekbar.progress =
-            DeviceUtils.getSystemSetting(this, Settings.System.SCREEN_BRIGHTNESS, "0").toInt()
-        val canWriteSettings = DeviceUtils.canWriteSettings(this)
-        brightnessSeekbar.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
-            override fun onProgressChanged(
-                p0: SeekBar?,
-                p1: Int,
-                p2: Boolean
-            ) {
-                if (canWriteSettings) {
-                    DeviceUtils.putSystemSetting(
-                        this@DockService,
-                        Settings.System.SCREEN_BRIGHTNESS,
-                        p1.toString()
-                    )
-                } else
-                    showSettingsPermissionDialog()
-            }
-
-            override fun onStartTrackingTouch(p0: SeekBar?) {
-
-            }
-
-            override fun onStopTrackingTouch(p0: SeekBar?) {
-
-            }
-        })
-        volumeSeekbar.max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-        volumeSeekbar.progress = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-        volumeSeekbar.setOnSeekBarChangeListener(object : OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, progress, 0)
-            }
-
-            override fun onStartTrackingTouch(p1: SeekBar) {}
-            override fun onStopTrackingTouch(p1: SeekBar) {}
-        })
-
-        tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(p0: TabLayout.Tab?) {
-                notificationArea.isVisible = p0!!.position == 0
-                cancelAllButton.isVisible = p0.position == 0
-                quickSettingsArea.isVisible = p0.position == 1
-            }
-
-            override fun onTabUnselected(p0: TabLayout.Tab?) {
-
-            }
-
-            override fun onTabReselected(p0: TabLayout.Tab?) {
-
-            }
-
-        })
-        tabLayout.selectTab(tabLayout.getTabAt(selectedTab))
-        ColorUtils.applySecondaryColor(context, sharedPreferences, volumeButton)
-        wifiButton = quickSettingsPanel!!.findViewById(R.id.wifi_btn)
-        val wifiTile = quickSettingsPanel!!.findViewById<LinearLayout>(R.id.wifi_tile)
-        bluetoothButton = quickSettingsPanel!!.findViewById<ImageView>(R.id.bluetooth_btn)
-        val bluetoothTile = quickSettingsPanel!!.findViewById<LinearLayout>(R.id.bluetooth_tile)
-        val notificationsBtn = quickSettingsPanel!!.findViewById<ImageView>(R.id.notifications_btn)
-        val orientationBtn = quickSettingsPanel!!.findViewById<ImageView>(R.id.btn_orientation)
-        val touchModeBtn = quickSettingsPanel!!.findViewById<ImageView>(R.id.btn_touch_mode)
-        val screenshotBtn = quickSettingsPanel!!.findViewById<ImageView>(R.id.btn_screenshot)
-        val screencapBtn = quickSettingsPanel!!.findViewById<ImageView>(R.id.btn_screencast)
-        val settingsBtn = quickSettingsPanel!!.findViewById<ImageView>(R.id.btn_settings)
-        wifiButton!!.setOnClickListener {
-            if (DeviceUtils.hasShizukuPermission() && wifiManagerWrapper?.isAlive() == true)
-                wifiManagerWrapper?.setWifiEnabled(!wifiManager.isWifiEnabled)
-            else {
-                showSystemWiFiPanel()
-                hideQuickSettingsPanel()
-            }
-        }
-        wifiTile.setOnClickListener {
-            showSystemWiFiPanel()
-            hideQuickSettingsPanel()
-        }
-
-        bluetoothButton?.setOnClickListener {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                if (!bluetoothManager.adapter.isEnabled)
-                    bluetoothManager.adapter?.enable()
-                else
-                    bluetoothManager.adapter?.disable()
-            } else {
-                if (DeviceUtils.hasShizukuPermission() && bluetoothManagerWrapper?.isAlive() == true)
-                    bluetoothManagerWrapper?.setBluetoothEnabled(!bluetoothManager.adapter.isEnabled)
-                else {
-                    openBluetoothSettings()
-                }
-            }
-        }
-        bluetoothTile.setOnClickListener {
-            openBluetoothSettings()
-        }
-
-        notificationsLv = quickSettingsPanel!!.findViewById(R.id.notification_lv)
-
-        ColorUtils.applySecondaryColor(context, sharedPreferences, wifiTile)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, bluetoothTile)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, brightnessButton)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, notificationsBtn)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, orientationBtn)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, touchModeBtn)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, screencapBtn)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, screenshotBtn)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, settingsBtn)
-        touchModeBtn.setOnClickListener {
-            hideQuickSettingsPanel()
-            DockLayoutDialog(context, true)
-        }
-        orientationBtn.setImageResource(
-            if (sharedPreferences.getBoolean(
-                    "lock_landscape",
-                    true
-                )
-            ) R.drawable.ic_screen_rotation_off else R.drawable.ic_screen_rotation_on
-        )
-        orientationBtn.setOnClickListener {
-            sharedPreferences.edit {
-                putBoolean("lock_landscape", !sharedPreferences.getBoolean("lock_landscape", true))
-            }
-            orientationBtn
-                .setImageResource(
-                    if (sharedPreferences.getBoolean(
-                            "lock_landscape",
-                            true
-                        )
-                    ) R.drawable.ic_screen_rotation_off else R.drawable.ic_screen_rotation_on
-                )
-        }
-        screenshotBtn.setOnClickListener {
-            hideQuickSettingsPanel()
-            takeScreenshot()
-        }
-        screencapBtn.setOnClickListener {
-            hideQuickSettingsPanel()
-            launchApp("standard", sharedPreferences.getString("app_rec", "")!!)
-        }
-        settingsBtn.setOnClickListener {
-            hideQuickSettingsPanel()
-            launchApp("standard", packageName)
-        }
-        notificationsBtn.setImageResource(
-            if (sharedPreferences.getBoolean(
-                    "show_notifications",
-                    true
-                )
-            ) R.drawable.ic_notifications else R.drawable.ic_notifications_off
-        )
-        notificationsBtn.setOnClickListener {
-            val showNotifications = sharedPreferences.getBoolean("show_notifications", true)
-            sharedPreferences.edit { putBoolean("show_notifications", !showNotifications) }
-            notificationsBtn.setImageResource(
-                if (!showNotifications) R.drawable.ic_notifications else R.drawable.ic_notifications_off
-            )
-            if (showNotifications) Toast.makeText(
-                context,
-                R.string.popups_disabled,
-                Toast.LENGTH_LONG
-            ).show()
-        }
-        ColorUtils.applyMainColor(context, sharedPreferences, quickSettingsPanel!!)
-        windowManager.addView(quickSettingsPanel, layoutParams)
-        quickSettingsPanelVisible = true
-        updateNotificationArea()
-        updateWiFiStatus()
-        updateBluetoothStatus()
-    }
-
     /** Notifications to list in a panel: hidden apps removed, playing media first. */
     private fun panelNotifications(): Array<StatusBarNotification> {
         val all = notificationBridge?.notifications ?: return emptyArray()
@@ -3737,23 +3219,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             .sortedWith(
                 compareByDescending { AppUtils.isMediaNotification(it.notification) && it.isOngoing })
             .toTypedArray()
-    }
-
-    private fun updateNotificationArea() {
-        if (notificationBridge?.notifications != null) {
-            val notifications = panelNotifications()
-            var adapter = notificationsLv!!.adapter
-            if (adapter is NotificationAdapter)
-                adapter.updateNotifications(notifications)
-            else {
-                adapter = NotificationAdapter(
-                    context,
-                    notifications,
-                    this
-                )
-                notificationsLv!!.adapter = adapter
-            }
-        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -3959,7 +3424,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         release("pending work") {
             if (::dockHandler.isInitialized) dockHandler.removeCallbacksAndMessages(null)
             frontAppHandler.removeCallbacksAndMessages(null)
-            bannerHandler.removeCallbacksAndMessages(null)
+            banner.release()
             serviceScope.cancel()
             if (moveThreadStarted) { moveHandler.removeCallbacksAndMessages(null); moveThread.quitSafely() }
         }
@@ -3976,7 +3441,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         release("display listener") {
             if (::displayListener.isInitialized && ::displayManager.isInitialized) displayManager.unregisterDisplayListener(displayListener)
         }
-        release("network callback") { connectivityManager.unregisterNetworkCallback(wifiNetworkCallback) }
         // The notification listener lives on in this process and would keep calling this service.
         release("notification callback") { notificationBridge?.registerCallback(null) }
         release("notification service") { unbindService(notificationServiceConnection) }
@@ -4120,25 +3584,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             true
         }
 
-        notificationBtn.setOnClickListener {
-            if (sharedPreferences.getBoolean("enable_notif_panel", true)) {
-                if (DeviceUtils.isServiceRunning(this, NotificationService::class.java)) {
-                    toggleQuickSettingsPanel()
-                } else {
-                    NotificationPermissionDialog(this, true)
-                }
-            } else performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)
-        }
         pinBtn.setOnClickListener { togglePin() }
-        statusArea.setOnClickListener {
-            toggleQuickSettingsPanel(1)
-        }
-        dateTv.setOnClickListener {
-            launchApp(
-                null,
-                sharedPreferences.getString("app_clock", "com.android.deskclock")!!
-            )
-        }
         dateTv.setOnLongClickListener {
             launchApp(
                 null, null,
@@ -4269,13 +3715,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     }
                 }
             }
-            startNetworkIndicators(dock!!, windowsTray = true)
+            tray.start(dock!!, windowsTray = true)
             listOf(appsBtn, statusArea, dateTv).forEach { it.setBackgroundResource(if (shellLayout == ShellLayout.CLASSIC) R.drawable.win10_hover_bg else R.drawable.win_hover_bg) }
         }
 
         if (shellLayout == ShellLayout.SHELF) {
             // The Shelf's status area also shows state icons, SIM signal and the speed readout.
-            startNetworkIndicators(dock!!, windowsTray = true)
+            tray.start(dock!!, windowsTray = true)
             listOf(appsBtn, statusArea).forEach { it.setBackgroundResource(R.drawable.win_hover_bg) }
         }
 
@@ -4378,7 +3824,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             listOf(R.id.top_menu_btn, R.id.top_menus, R.id.date_btn, R.id.status_area)
                 .forEach { bar.findViewById<View>(it).isVisible = false }
         }
-        if (!titleOnly) startNetworkIndicators(bar)
+        if (!titleOnly) tray.start(bar)
         bar.isVisible = !titleOnly && !keyguardManager.isKeyguardLocked
         topBarWindowManager().addView(bar, params)
         watchLockState()
@@ -5327,7 +4773,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         separator(),
         item(R.string.menu_lock) { lockScreen() },
         separator(),
-        MenuEntry((if (networkPinned()) "✓ " else "    ") + getString(R.string.net_menu_entry)) { setNetworkPinned(!networkPinned()) },
+        MenuEntry((if (tray.pinned) "✓ " else "    ") + getString(R.string.net_menu_entry)) { tray.setPinned(!tray.pinned) },
         item(R.string.gm_mackdex_settings) { launchApp(null, packageName) },
         MenuEntry(getString(R.string.shell_layout_title), enabled = false)
     ) + listOf(
@@ -5478,102 +4924,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
-    /**
-     * Drops a menu from the top bar, under the item that was tapped: rows of text with an
-     * optional shortcut hint at the right, thin separators, and greyed section headers.
-     */
-    @SuppressLint("ClickableViewAccessibility")
-    private fun showBarMenu(anchor: View, entries: List<MenuEntry>) {
-        // The tap that closes an open menu as an outside touch must not reopen the same
-        // menu, but it may open a different one.
-        val reopening = menuAnchor === anchor &&
-                SystemClock.uptimeMillis() - systemMenuHiddenAt < QS_REOPEN_GUARD_MS
-        hideSystemMenu()
-        if (reopening) return
-        menuAnchor = anchor
-        fun dp(value: Int) = Utils.dpToPx(context, value)
-        val menu = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundResource(R.drawable.menu_glass)
-            setPadding(dp(5), dp(5), dp(5), dp(5))
-            minimumWidth = dp(230)
-            elevation = dp(8).toFloat()
-        }
-        for (entry in entries) {
-            if (entry.label == null) {
-                menu.addView(View(context).apply { setBackgroundColor(0x26FFFFFF) },
-                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
-                        setMargins(dp(9), dp(4), dp(9), dp(4))
-                    })
-                continue
-            }
-            val row = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(11), 0, dp(11), 0)
-                if (entry.enabled) {
-                    setBackgroundResource(R.drawable.menu_item_bg)
-                    isClickable = true
-                    setOnClickListener {
-                        hideSystemMenu()
-                        entry.action?.invoke()
-                    }
-                }
-            }
-            row.addView(TextView(context).apply {
-                text = entry.label
-                textSize = if (entry.enabled) 13.5f else 11.5f
-                setTextColor(if (entry.enabled) 0xF2FFFFFF.toInt() else 0x80FFFFFF.toInt())
-                isSingleLine = true
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            if (entry.shortcut != null) row.addView(TextView(context).apply {
-                text = entry.shortcut
-                textSize = 12.5f
-                setTextColor(0x80FFFFFF.toInt())
-                setPadding(dp(24), 0, 0, 0)
-            })
-            menu.addView(row, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(if (entry.enabled) 30 else 22)
-            ))
-        }
-        // A fixed width: the rows stretch their label, so the menu cannot size itself.
-        val layoutParams = Utils.makeWindowParams(dp(BAR_MENU_WIDTH_DP), -2, context, preferSecondaryDisplay)
-        layoutParams.gravity = Gravity.TOP or Gravity.START
-        layoutParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-        val location = IntArray(2)
-        anchor.getLocationOnScreen(location)
-        layoutParams.x = location[0]
-        layoutParams.y = topBarHeight + dp(3)
-        menu.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_OUTSIDE) hideSystemMenu()
-            false
-        }
-        windowManager.addView(menu, layoutParams)
-        systemMenu = menu
-    }
-
-    /** What a taskbar popup is filled with: rows, rules and headings, drawn in the layout's style. */
-    private inner class TaskbarMenu(val menu: LinearLayout, val rowHeight: Int) {
-        private fun dp(v: Int) = Utils.dpToPx(context, v)
-        fun heading(text: String) = menu.addView(TextView(context).apply {
-            this.text = text; textSize = 11.5f; setTextColor(0x99FFFFFF.toInt()); setPadding(dp(12), dp(8), dp(12), dp(4))
-        })
-        fun rule() = menu.addView(View(context).apply { setBackgroundColor(0x22FFFFFF) },
-            LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(dp(8), dp(4), dp(8), dp(4)) })
-        fun entry(label: String, mark: Boolean = false, action: () -> Unit) {
-            val row = LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(12), 0)
-                setBackgroundResource(R.drawable.menu_item_bg); isClickable = true
-                setOnClickListener { hideSystemMenu(); action() }
-            }
-            row.addView(TextView(context).apply { text = label; textSize = 14f; setTextColor(0xF2FFFFFF.toInt()); isSingleLine = true },
-                LinearLayout.LayoutParams(0, -2, 1f))
-            if (mark) row.addView(TextView(context).apply { text = "✓"; textSize = 14f; setTextColor(0xFF4CC2FF.toInt()) })
-            menu.addView(row, LinearLayout.LayoutParams(-1, dp(rowHeight)))
-        }
-    }
-
     /** The layout switcher and system shortcuts for the Windows and ChromeOS layouts, drawn in their style. */
     private fun showTaskbarMenu(anchor: View) = showTaskbarPopup(anchor, 250) {
         val layout = shellLayout
@@ -5588,7 +4938,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             entry(getString(name), l == layout) { sharedPreferences.edit { putString(ShellLayout.PREFERENCE, l.id) } }
         }
         rule()
-        entry(getString(R.string.net_menu_entry), networkPinned()) { setNetworkPinned(!networkPinned()) }
+        entry(getString(R.string.net_menu_entry), tray.pinned) { tray.setPinned(!tray.pinned) }
         entry(getString(R.string.gm_system_settings)) { launchApp(null, null, Intent(Settings.ACTION_SETTINGS)) }
         entry(getString(R.string.gm_mackdex_settings)) { launchApp(null, packageName) }
         entry(getString(R.string.menu_tablet_mode)) { switchToTabletMode() }
@@ -5596,47 +4946,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         rule()
         entry(getString(R.string.menu_lock)) { lockScreen() }
         entry(getString(R.string.menu_power)) { showPowerMenu() }
-    }
-
-    private fun showTaskbarPopup(anchor: View, widthDp: Int, content: TaskbarMenu.() -> Unit) {
-        val reopening = menuAnchor === anchor && SystemClock.uptimeMillis() - systemMenuHiddenAt < QS_REOPEN_GUARD_MS
-        hideSystemMenu()
-        if (reopening) return
-        menuAnchor = anchor
-        fun dp(v: Int) = Utils.dpToPx(context, v)
-        val layout = shellLayout
-        val chrome = layout == ShellLayout.SHELF
-        val win10 = layout == ShellLayout.CLASSIC
-        val menu = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(if (chrome) 0xF2303134.toInt() else if (win10) 0xF21F1F1F.toInt() else 0xF22C2C2C.toInt())
-                cornerRadius = dp(if (chrome) 20 else if (win10) 0 else 8).toFloat()
-                if (!chrome && !win10) setStroke(dp(1), 0x33FFFFFF)
-            }
-            setPadding(dp(6), dp(6), dp(6), dp(6)); elevation = dp(10).toFloat()
-        }
-        TaskbarMenu(menu, if (chrome) 44 else if (win10) 38 else 40).content()
-        val lp = Utils.makeWindowParams(dp(widthDp), -2, context, preferSecondaryDisplay)
-        lp.gravity = Gravity.BOTTOM or Gravity.START
-        lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-        val at = IntArray(2); anchor.getLocationOnScreen(at)
-        // Kept on screen: the readout it opens from sits at the right-hand end of the bar.
-        lp.x = at[0].coerceAtMost(screenBounds().width() - dp(widthDp) - dp(8)).coerceAtLeast(0); lp.y = dockHeight + dp(8)
-        menu.setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) hideSystemMenu(); false }
-        windowManager.addView(menu, lp)
-        systemMenu = menu
-    }
-
-    private fun hideSystemMenu() {
-        val menu = systemMenu ?: return
-        systemMenu = null
-        systemMenuHiddenAt = SystemClock.uptimeMillis()
-        try {
-            windowManager.removeViewImmediate(menu)
-        } catch (e: IllegalArgumentException) {
-            Log.w("MackDex/Menu", "System menu window was already gone", e)
-        }
     }
 
     private fun switchToTabletMode() {
@@ -5676,47 +4985,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun updateWiFiStatus() {
-        val wifiIcon = AppCompatResources.getDrawable(this, R.drawable.ic_wifi_on)!!
-        val enabled = wifiManager.isWifiEnabled
-        if (quickSettingsPanelVisible) {
-            if (enabled) {
-                wifiIcon.setColorFilter(
-                    getMainColors(sharedPreferences, context)[0],
-                    PorterDuff.Mode.SRC_ATOP
-                )
-                ColorUtils.applyColor(wifiButton!!, getColor(R.color.action))
-            } else {
-                ColorUtils.applyMainColor(context, sharedPreferences, wifiButton!!)
-            }
-            wifiButton?.setImageDrawable(wifiIcon)
-            val wifiSsidTv = quickSettingsPanel!!.findViewById<TextView>(R.id.wifi_ssid_tv)
-            wifiManagerWrapper?.getConnectionInfo()?.let {
-                if (it.ssid.startsWith("<") && it.ssid.endsWith(">"))
-                    wifiSsidTv.isVisible = false
-                else {
-                    wifiSsidTv.isVisible = true
-                    wifiSsidTv.text = it.ssid.replace("\"", "")
-                }
-            }
-        }
-        wifiBtn.setImageResource(if (enabled) R.drawable.ic_wifi_on else R.drawable.ic_wifi_off)
+        wifiBtn.setImageResource(if (wifiManager.isWifiEnabled) R.drawable.ic_wifi_on else R.drawable.ic_wifi_off)
     }
 
     private fun updateBluetoothStatus() {
-        val bluetoothIcon = AppCompatResources.getDrawable(this, R.drawable.ic_bluetooth)!!
         val enabled = bluetoothManager.adapter?.isEnabled ?: false
-        if (quickSettingsPanelVisible) {
-            if (enabled) {
-                bluetoothIcon.setColorFilter(
-                    getMainColors(sharedPreferences, context)[0],
-                    PorterDuff.Mode.SRC_ATOP
-                )
-                ColorUtils.applyColor(bluetoothButton!!, getColor(R.color.action))
-            } else {
-                ColorUtils.applyMainColor(context, sharedPreferences, bluetoothButton!!)
-            }
-            bluetoothButton?.setImageDrawable(bluetoothIcon)
-        }
         bluetoothBtn.setImageResource(R.drawable.ic_bluetooth)
         if (!barDockLayout) bluetoothBtn.isVisible =
             enabled && sharedPreferences.getBoolean("enable_qs_bluetooth$orientationValue", true)
@@ -5737,7 +5010,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         safely { hideDockLabel() }
         safely { hideFloatingBar() }
         safely { hideFolderPopup() }
-        safely { hideNotificationBanner(false) }
+        safely { banner.hide(false) }
         safely { if (powerMenuVisible) hidePowerMenu() }
         panelClosers.forEach { safely(it) }
         safely { startMenu?.hide() }
@@ -5801,10 +5074,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             notificationBridge = INotificationServiceBridge.Stub.asInterface(p1)
             notificationBridge?.registerCallback(object : INotificationCallback.Stub() {
                 override fun onNotificationPosted(sbn: StatusBarNotification?) {
-                    sbn?.let { showNotificationBanner(it) }
+                    sbn?.let { banner.show(it) }
                     notificationCenter?.refreshNotifications()
-                    if (quickSettingsPanelVisible)
-                        updateNotificationArea()
                     updateNotificationCount()
                     notificationLayout?.let {
                         it.updateNotificationLayout(sbn!!)
@@ -5817,8 +5088,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
                 override fun onNotificationRemoved(sbn: StatusBarNotification?) {
                     notificationCenter?.refreshNotifications()
-                    if (quickSettingsPanelVisible)
-                        updateNotificationArea()
                     updateNotificationCount()
                 }
 
@@ -5929,29 +5198,4 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         dialog.show()
     }
-
-    private val wifiNetworkCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) {
-            serviceScope.launch {
-                if (quickSettingsPanelVisible)
-                    updateWiFiStatus()
-            }
-        }
-
-        override fun onLost(network: Network) {
-            serviceScope.launch {
-                if (quickSettingsPanelVisible)
-                    updateWiFiStatus()
-            }
-        }
-
-    }
 }
-
-/** One row of a top bar menu. A null [label] is a separator; a disabled entry is a section header. */
-private class MenuEntry(
-    val label: String?,
-    val shortcut: String? = null,
-    val enabled: Boolean = true,
-    val action: (() -> Unit)? = null
-)
