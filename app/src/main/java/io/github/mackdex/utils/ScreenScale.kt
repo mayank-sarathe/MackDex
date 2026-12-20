@@ -27,6 +27,7 @@ object ScreenScale {
     private const val TABLET_DP = 800f
     private const val PHONE_FACTOR = 0.72f
     private const val MAX_FACTOR = 1.8f
+    private const val CAST_BOOST = 1.25f
 
     /**
      * The automatic scale for a display whose short side is [shortSideDp] dp and [shortSideInches] inches wide.
@@ -61,7 +62,11 @@ object ScreenScale {
         val m = metricsOf(base, displayId)
         val shortSideDp = min(m.widthPixels, m.heightPixels) / (m.densityDpi / 160f)
         val shortSideInches = if (m.ydpi > 0f && m.xdpi > 0f) min(m.widthPixels / m.xdpi, m.heightPixels / m.ydpi) else 0f
-        return autoFactor(shortSideDp, shortSideInches)
+        var auto = autoFactor(shortSideDp, shortSideInches)
+        // Casting: the TV repeats this screen at a smaller size and is watched from further away, so
+        // the interface is made larger while it is connected.
+        if (displayId == android.view.Display.DEFAULT_DISPLAY && DeviceUtils.isMirrorActive(base)) auto = (auto * CAST_BOOST).coerceAtMost(MAX_FACTOR)
+        return auto
     }
 
     /** [base] with its density changed by the scale for [displayId]; [base] itself when no change is needed. */

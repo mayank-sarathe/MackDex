@@ -645,13 +645,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 Log.i(packageName, "Display added $displayId")
                 if (preferSecondaryDisplay)
                     restartUI()
+                else rescaleIfNeeded()
             }
 
             override fun onDisplayRemoved(displayId: Int) {
-                Log.e(packageName, "Display removed $displayId")
+                Log.i(packageName, "Display removed $displayId")
                 if (preferSecondaryDisplay) {
                     restartUI()
-                }
+                } else rescaleIfNeeded()
             }
 
             override fun onDisplayChanged(displayId: Int) {

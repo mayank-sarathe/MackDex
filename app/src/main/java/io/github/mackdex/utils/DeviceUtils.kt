@@ -225,13 +225,40 @@ object DeviceUtils {
         return userIcon
     }
 
-    fun getDisplays(context: Context, category: String? = null): Array<Display> {
+    /** Every display Android reports, including mirrors. */
+    fun allDisplays(context: Context, category: String? = null): Array<Display> {
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
         return dm.getDisplays(category)
     }
 
+    /**
+     * True for a screen that only repeats another one: a Miracast/Wi-Fi display or a virtual cast display. Such a
+     * display cannot run apps of its own (Android reports it as unable to host tasks), so nothing is placed on it;
+     * the picture it shows is the main screen's.
+     */
+    @SuppressLint("DiscouragedPrivateApi")
+    fun isMirror(display: Display): Boolean {
+        if (display.displayId == Display.DEFAULT_DISPLAY) return false
+        val type = try {
+            Display::class.java.getMethod("getType").invoke(display) as Int
+        } catch (_: Throwable) {
+            // Cannot tell: a presentation-only display that is not wired is the usual cast screen.
+            return display.flags and Display.FLAG_PRESENTATION != 0 && !display.name.contains("HDMI", true)
+        }
+        return type == TYPE_WIFI || (type == TYPE_VIRTUAL && display.flags and Display.FLAG_PRESENTATION != 0)
+    }
+
+    private const val TYPE_WIFI = 3
+    private const val TYPE_VIRTUAL = 5
+
+    fun isMirrorActive(context: Context): Boolean = allDisplays(context).any { isMirror(it) }
+
+    /** The displays apps and the dock can use: the screen itself and any real external screen, not mirrors. */
+    fun getDisplays(context: Context, category: String? = null): Array<Display> =
+        allDisplays(context, category).filterNot { isMirror(it) }.toTypedArray()
+
     fun getSecondaryDisplay(context: Context): Display {
-        return getDisplays(context).last()
+        return getDisplays(context).lastOrNull() ?: allDisplays(context).first { it.displayId == Display.DEFAULT_DISPLAY }
     }
 
     fun getDisplayBounds(

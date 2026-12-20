@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Casting to a TV.** A Miracast or other Wi-Fi cast screen only repeats the tablet's picture and cannot run apps, so MackDex no longer treats it as a second screen to put apps and the dock on ("Prefer secondary displays" used to try). While one is connected, the interface is made 25% larger in Automatic mode, because the TV shows it smaller and from further away, and it goes back when the cast ends. Tested with a Xiaomi TV: connecting and disconnecting rebuilt the bars within a second, with no crash.
+
 ## 0.2.9 (2026-12-20)
 
 - **MackDex now fits the screen it is on.** The top bar, dock, taskbar, menus, panels and window buttons are drawn at a size worked out from the display's short side: about 0.7 to 0.8 times on a phone, normal on a tablet (checked on a 2560x1600 tablet and a simulated 4K display), and larger on a TV or monitor (up to 1.8 times, a little more for a very big screen watched from a distance). It follows a display being plugged in, unplugged or changing resolution, rebuilding by itself when the scale changes; turning the screen does not change it. Settings, Appearance, **Interface size** lets you choose another size (Smallest to Largest) instead of Automatic.
