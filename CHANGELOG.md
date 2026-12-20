@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 (2026-12-21)
 
 - **Fixed: panels too large while casting.** 0.3.0 made the whole interface 25% larger while a TV was connected, which made the control centre, clipboard and other panels look oversized on the tablet. That is removed: the interface keeps its normal size when you cast. Cast screens are still ignored for apps and the dock.
 
