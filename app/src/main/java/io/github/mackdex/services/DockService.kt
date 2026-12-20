@@ -168,6 +168,11 @@ private const val WINDOW_CHANGE_SETTLE_MS = 150L
 private const val TOP_BAR_MIN_HEIGHT_DP = 30
 private const val FLOATING_DOCK_MARGIN_DP = 8
 private const val WINDOW_ANIMATION_MS = 900L
+/** Windows 11: true when the search is the magnifier alone, false for the full pill. */
+private const val SEARCH_SMALL_PREF = "win11_search_small"
+
+/** How often the taskbar weather button looks for a fresher forecast (the forecast itself is kept for 30 minutes). */
+private const val WEATHER_REFRESH_MS = 15 * 60_000L
 private const val FRONT_TICK_MS = 33L
 private const val FLOAT_STABLE_TICKS = 1
 private const val FLOAT_FADE_MS = 120L
@@ -743,6 +748,24 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      * Dresses the bottom bar for the layout it stands in for. The parts are the same in
      * every layout; what changes is which of them show and how they are drawn.
      */
+    private fun searchIsSmall() = shellLayout == ShellLayout.CENTERED && sharedPreferences.getBoolean(SEARCH_SMALL_PREF, false)
+
+    /** Windows 11: the search as a pill with a label (large) or as the magnifier alone (small). */
+    private fun applySearchSize() {
+        val bar = dock ?: return
+        val small = searchIsSmall()
+        bar.findViewById<View>(R.id.dock_search_btn).isVisible = small
+        bar.findViewById<View>(R.id.dock_search_box).isVisible = shellLayout.isWindows && !small
+    }
+
+    private fun showSearchSizeMenu(anchor: View) {
+        val small = searchIsSmall()
+        showTaskbarPopup(anchor, 200) {
+            entry(getString(R.string.search_large), !small) { sharedPreferences.edit { putBoolean(SEARCH_SMALL_PREF, false) } }
+            entry(getString(R.string.search_small), small) { sharedPreferences.edit { putBoolean(SEARCH_SMALL_PREF, true) } }
+        }
+    }
+
     private fun applyTaskbarStyle() {
         val layout = shellLayout
         if (layout == ShellLayout.BAR_DOCK) return
@@ -790,9 +813,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 appsBtn.scaleType = ImageView.ScaleType.FIT_CENTER
             } else appsBtn.clearColorFilter()
         }
-        // Windows 11 shows a rounded search pill, Windows 10 a wide box; the shelf and macOS have neither.
-        searchBtn.isVisible = false
-        searchBox.isVisible = windows
+        // Windows 11 shows a rounded search pill (or, if the user chose it, just the magnifier), Windows 10
+        // a wide box; the shelf and macOS have neither.
+        applySearchSize()
         (searchBox as TextView).apply {
             val pill = layout == ShellLayout.CENTERED
             setBackgroundResource(if (pill) R.drawable.search_pill_win11 else R.drawable.search_box_bg)
@@ -807,6 +830,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         searchBtn.setOnClickListener { toggleAppMenu() }
         searchBox.setOnClickListener { toggleAppMenu() }
+        // Windows 11 lets the search be small or large: press and hold, or right-click, to switch.
+        for (view in listOf(searchBtn, searchBox)) {
+            view.setOnLongClickListener { if (layout == ShellLayout.CENTERED) { showSearchSizeMenu(it); true } else false }
+            view.setOnContextClickListener { if (layout == ShellLayout.CENTERED) { showSearchSizeMenu(it); true } else false }
+        }
         val weatherBtn = bar.findViewById<View>(R.id.dock_weather)
         weatherBtn.isVisible = layout == ShellLayout.CENTERED
         weatherBtn.setOnClickListener { toggleWidgetBoard() }
@@ -1350,7 +1378,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private val taskView by lazy { io.github.mackdex.desktop.TaskView(context, windowManager, taskHost).closedWith { it.hide() } }
     private var clipboardStarted = false
     private val clipboardHistory by lazy {
-        io.github.mackdex.desktop.ClipboardHistory(context, windowManager, { shellLayout }) { pasteIntoFocus(it) }.closedWith { it.hide() }
+        io.github.mackdex.desktop.ClipboardHistory(
+            context, windowManager, { shellLayout },
+            openSettings = { launchApp(null, packageName) },
+            openFile = { launchApp(null, null, it) },
+            paste = { pasteIntoFocus(it) }
+        ).closedWith { it.hide() }
     }
     private val emojiPicker by lazy {
         io.github.mackdex.desktop.EmojiPicker(context, windowManager, { shellLayout }) { insertIntoFocus(it) }.closedWith { it.hide() }
@@ -1359,7 +1392,20 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         io.github.mackdex.desktop.ScreenSnip(this, windowManager) { io.github.mackdex.desktop.WinStyle(shellLayout).accent }.closedWith { it.hide() }
     }
 
+    private val holdingSpace by lazy {
+        io.github.mackdex.desktop.HoldingSpace(context, windowManager, { shellLayout }) { launchApp(null, null, it) }.closedWith { it.hide() }
+    }
+
+    private fun toggleHoldingSpace() {
+        if (holdingSpace.isShowing) { holdingSpace.hide(); return }
+        hideFlyouts(); controlPanel?.hide(); notificationCenter?.hide()
+        if (appMenuVisible) hideAppMenu()
+        val b = screenBounds()
+        holdingSpace.show(flyoutBottom(), b.width(), b.height())
+    }
+
     private fun hideFlyouts() {
+        if (holdingSpace.isShowing) holdingSpace.hide()
         if (widgetBoard.isShowing) widgetBoard.hide()
         if (clipboardHistory.isShowing) clipboardHistory.hide()
         if (emojiPicker.isShowing) emojiPicker.hide()
@@ -1424,7 +1470,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
         }
         dockHandler.removeCallbacks(weatherTick)
-        dockHandler.postDelayed(weatherTick, 15 * 60_000L)
+        dockHandler.postDelayed(weatherTick, WEATHER_REFRESH_MS)
     }
 
     private val weatherTick = Runnable {
@@ -2823,6 +2869,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             updateDockTrigger()
         else if (preference.startsWith("enable_corner_"))
             updateCorners()
+        else if (preference == SEARCH_SMALL_PREF)
+            applySearchSize()
         else if (preference == NetworkStatus.PREF_PINNED || preference == "sim_lte_label")
             tray.refreshNow()
         else if (preference.startsWith("enable_nav_")) {
@@ -3705,6 +3753,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         dockWindowManager().addView(dock, dockLayoutParams)
         dock!!.findViewById<View>(R.id.tray_clipboard).setOnClickListener { toggleClipboard() }
+        // ChromeOS: the files button beside the status area opens the pinned files and screen captures.
+        dock!!.findViewById<View>(R.id.tray_holding).apply {
+            isVisible = shellLayout == ShellLayout.SHELF
+            setOnClickListener { toggleHoldingSpace() }
+        }
         if (shellLayout.isWindows) {
             dock!!.findViewById<View>(R.id.tray_chevron).apply {
                 isVisible = true
@@ -5077,7 +5130,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     sbn?.let { banner.show(it) }
                     notificationCenter?.refreshNotifications()
                     updateNotificationCount()
-                    notificationLayout?.let {
+                    // One card per notification: the layout's banner above, or the older heads-up
+                    // card when banners are switched off. Both at once showed every notification twice.
+                    if (!sharedPreferences.getBoolean("notification_banners", true)) notificationLayout?.let {
                         it.updateNotificationLayout(sbn!!)
                         windowManager.updateViewLayout(
                             it.notificationLayout,

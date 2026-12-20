@@ -150,11 +150,27 @@ class NetworkStatus(private val context: Context, private val lteLabel: () -> St
         /** Below this, in bytes a second, nothing is really moving. */
         const val IDLE_BPS = 1_000.0
 
-        fun format(bytesPerSecond: Double): String = when {
-            bytesPerSecond >= 1_000_000 -> String.format(java.util.Locale.US, "%.1f MB/s", bytesPerSecond / 1_000_000)
-            bytesPerSecond >= 1_000 -> String.format(java.util.Locale.US, "%.0f KB/s", bytesPerSecond / 1_000)
-            else -> String.format(java.util.Locale.US, "%.0f B/s", bytesPerSecond)
+        private val UNITS = arrayOf("B/s", "KB/s", "MB/s", "GB/s", "TB/s")
+
+        /**
+         * A speed as a number and the unit that suits it: bytes up to a thousand, then kilobytes,
+         * megabytes, gigabytes and terabytes a second, so 19 KB/s reads "19" "KB/s" and 2 MB/s
+         * reads "2.00" "MB/s". Large numbers lose their decimals to keep the text short.
+         */
+        fun parts(bytesPerSecond: Double): Pair<String, String> {
+            var value = bytesPerSecond.coerceAtLeast(0.0)
+            var unit = 0
+            while (value >= 1_000 && unit < UNITS.lastIndex) { value /= 1_000; unit++ }
+            val text = when {
+                unit == 0 -> String.format(java.util.Locale.US, "%.0f", value)
+                value >= 100 -> String.format(java.util.Locale.US, "%.0f", value)
+                value >= 10 -> String.format(java.util.Locale.US, "%.1f", value)
+                else -> String.format(java.util.Locale.US, "%.2f", value)
+            }
+            return text to UNITS[unit]
         }
+
+        fun format(bytesPerSecond: Double): String = parts(bytesPerSecond).let { "${it.first} ${it.second}" }
 
         /** The preference that pins or unpins the readout in the dock, taskbar and menu bar. */
         const val PREF_PINNED = "show_network_widget"

@@ -781,7 +781,8 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         var link = io.github.mackdex.utils.NetworkStatus.Link.OFFLINE
         var airplane = false; var noInternet = false
         var simBars = 0; var simCrossed = true; var simType = ""
-        var downMbps = 0f; var upMbps = 0f; var peakMbps = 0f
+        // All in bytes a second; the unit shown is chosen from the size of the number.
+        var downBps = 0f; var upBps = 0f; var peakBps = 0f
         var wifi: String? = null; var carrier = ""
         private var shown = 0f      // what the ring and the number are drawn at, eased towards the real value
         private var animator: android.animation.ValueAnimator? = null
@@ -797,6 +798,8 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         private val wifiOn = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ic_wifi_on)?.mutate()
         private val wifiOff = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ic_wifi_off)?.mutate()
         private val plane = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ic_airplane)?.mutate()
+        private val ethernet = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ic_ethernet)?.mutate()
+        private val mobileData = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ic_mobile_data)?.mutate()
 
         private val state get() = when {
             airplane -> bad
@@ -811,7 +814,7 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         fun push(down: Float, up: Float) {
             System.arraycopy(history, 1, history, 0, POINTS - 1); System.arraycopy(upHistory, 1, upHistory, 0, POINTS - 1)
             history[POINTS - 1] = down; upHistory[POINTS - 1] = up
-            downMbps = down; upMbps = up; peakMbps = maxOf(peakMbps, down)
+            downBps = down; upBps = up; peakBps = maxOf(peakBps, down)
             animator?.cancel()
             animator = android.animation.ValueAnimator.ofFloat(shown, down).apply {
                 duration = 800; interpolator = android.view.animation.DecelerateInterpolator()
@@ -825,11 +828,7 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         /** 0 to 1 along a scale that gives a trickle and a gigabit link each their place on the ring. */
         private fun fraction(mbps: Float) = (Math.log10(1.0 + mbps) / Math.log10(1.0 + 1000.0)).toFloat().coerceIn(0f, 1f)
 
-        private fun number(mbps: Float) = when {
-            mbps >= 100f -> String.format(java.util.Locale.US, "%.0f", mbps)
-            mbps >= 10f -> String.format(java.util.Locale.US, "%.1f", mbps)
-            else -> String.format(java.util.Locale.US, "%.2f", mbps)
-        }
+        private fun parts(bps: Float) = io.github.mackdex.utils.NetworkStatus.parts(bps.toDouble())
 
         private fun label(c: Canvas, text: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false, align: Paint.Align = Paint.Align.CENTER) {
             paint.style = Paint.Style.FILL; paint.color = color; paint.textSize = size; paint.textAlign = align
@@ -841,7 +840,7 @@ class WidgetCards(private val context: Context, private val accent: Int) {
             val side = minOf(width, height).toFloat()
             val cx = width / 2f; val cy = height / 2f
             val tint = state
-            val dim = if (live && shown < 0.01f) 0.55f else 1f
+            val dim = if (live && shown < io.github.mackdex.utils.NetworkStatus.IDLE_BPS) 0.55f else 1f
             val ringR = side * 0.40f; val ring = side * 0.05f
 
             // The disc inside the ring, lit from the state colour.
@@ -853,7 +852,7 @@ class WidgetCards(private val context: Context, private val accent: Int) {
             rect.set(cx - ringR, cy - ringR, cx + ringR, cy + ringR)
             paint.style = Paint.Style.STROKE; paint.strokeWidth = ring; paint.strokeCap = Paint.Cap.ROUND
             paint.color = 0x22FFFFFF; c.drawArc(rect, 0f, 360f, false, paint)
-            val sweep = if (live) 360f * fraction(shown) else if (state == warn) 360f * 0.08f else 0f
+            val sweep = if (live) 360f * fraction(shown * 8f / 1_000_000f) else if (state == warn) 360f * 0.08f else 0f
             if (sweep > 0.5f) {
                 for ((grow, alpha) in listOf(2.2f to 0x18, 1.6f to 0x30, 1.0f to 0xFF)) {
                     paint.strokeWidth = ring * grow
@@ -870,8 +869,9 @@ class WidgetCards(private val context: Context, private val accent: Int) {
 
             // The speed, large, with its unit.
             val showSpeed = live || state == warn
-            label(c, if (showSpeed) number(shown) else "–", cx, cy - side * 0.07f, side * 0.20f, Color.WHITE, true)
-            label(c, "Mbps", cx, cy - side * 0.07f + side * 0.085f, side * 0.07f, 0xB3FFFFFF.toInt())
+            val (speedText, speedUnit) = parts(shown)
+            label(c, if (showSpeed) speedText else "–", cx, cy - side * 0.07f, side * 0.20f, Color.WHITE, true)
+            label(c, if (showSpeed) speedUnit else "", cx, cy - side * 0.07f + side * 0.085f, side * 0.07f, 0xB3FFFFFF.toInt())
 
             // The state in words, between the number and the graph.
             val status = when {
@@ -889,7 +889,8 @@ class WidgetCards(private val context: Context, private val accent: Int) {
             // A graph of the last minute, inside the disc: download filled, upload as a line.
             val gx0 = cx - side * 0.25f; val gx1 = cx + side * 0.25f
             val gy1 = cy + side * 0.19f; val gh = side * 0.075f
-            val top = maxOf(history.max(), upHistory.max(), 5f)
+            // A trickle must not fill the graph: it never scales below 5 Mbps.
+            val top = maxOf(history.max(), upHistory.max(), 625_000f)
             fun gx(i: Int) = gx0 + (gx1 - gx0) * i / (POINTS - 1)
             fun gy(v: Float) = gy1 - (v / top) * gh
             path.reset(); path.moveTo(gx0, gy1)
@@ -903,8 +904,19 @@ class WidgetCards(private val context: Context, private val accent: Int) {
 
             // Upload and peak, at the foot of the disc.
             val fy = cy + side * 0.30f
-            label(c, "↑ " + number(upMbps), cx - side * 0.13f, fy, side * 0.06f, 0xFFFF9F0A.toInt(), true)
-            label(c, "▲ " + number(peakMbps), cx + side * 0.13f, fy, side * 0.06f, 0xCCFFFFFF.toInt(), true)
+            fun speedLabel(prefix: String, bps: Float, x: Float, color: Int) {
+                val (v, u) = parts(bps)
+                val text = "$prefix $v $u"
+                // Long values ("263 KB/s") get a smaller size rather than running into each other.
+                paint.typeface = Typeface.DEFAULT_BOLD
+                var size = side * 0.06f
+                paint.textSize = size
+                val limit = side * 0.29f
+                if (paint.measureText(text) > limit) size *= limit / paint.measureText(text)
+                label(c, text, x, fy, size, color, true)
+            }
+            speedLabel("↑", upBps, cx - side * 0.145f, 0xFFFF9F0A.toInt())
+            speedLabel("▲", peakBps, cx + side * 0.145f, 0xCCFFFFFF.toInt())
 
             // Side bubbles on the ring: the link on the left, the SIM on the right.
             fun bubble(x: Float, y: Float, color: Int, draw: (Float) -> Unit) {
@@ -914,8 +926,16 @@ class WidgetCards(private val context: Context, private val accent: Int) {
                 draw(r)
             }
             bubble(cx - ringR, cy, tint) { r ->
-                val icon = when { airplane -> plane; link == io.github.mackdex.utils.NetworkStatus.Link.OFFLINE -> wifiOff; else -> wifiOn }
-                icon?.setTint(if (link == io.github.mackdex.utils.NetworkStatus.Link.MOBILE && !airplane) 0x66FFFFFF else Color.WHITE)
+                // The left bubble is the way the device is online: Wi-Fi, mobile data (the SIM), Ethernet,
+                // or the state when it is not (offline, airplane).
+                val icon = when {
+                    airplane -> plane
+                    link == io.github.mackdex.utils.NetworkStatus.Link.OFFLINE -> wifiOff
+                    link == io.github.mackdex.utils.NetworkStatus.Link.ETHERNET -> ethernet
+                    link == io.github.mackdex.utils.NetworkStatus.Link.MOBILE -> mobileData
+                    else -> wifiOn
+                }
+                icon?.setTint(Color.WHITE)
                 icon?.setBounds((cx - ringR - r * 0.55f).toInt(), (cy - r * 0.55f).toInt(), (cx - ringR + r * 0.55f).toInt(), (cy + r * 0.55f).toInt())
                 icon?.draw(c)
             }
@@ -940,7 +960,7 @@ class WidgetCards(private val context: Context, private val accent: Int) {
             gauge.link = now.link; gauge.noInternet = now.noInternet && now.link != io.github.mackdex.utils.NetworkStatus.Link.OFFLINE
             gauge.simBars = now.bars; gauge.simCrossed = !now.inService; gauge.simType = now.type; gauge.carrier = now.carrier
             val offline = now.link == io.github.mackdex.utils.NetworkStatus.Link.OFFLINE
-            gauge.push(if (offline) 0f else (now.downBytesPerSecond * 8 / 1_000_000).toFloat(), if (offline) 0f else (now.upBytesPerSecond * 8 / 1_000_000).toFloat())
+            gauge.push(if (offline) 0f else now.downBytesPerSecond.toFloat(), if (offline) 0f else now.upBytesPerSecond.toFloat())
             if (now.link == io.github.mackdex.utils.NetworkStatus.Link.WIFI) {
                 if (System.currentTimeMillis() - wifiAt > 20_000) {
                     wifiAt = System.currentTimeMillis()

@@ -668,7 +668,7 @@
     <string name="ask_gemini">Ask Gemini</string>
     <string name="clipboard_title">Clipboard</string>
     <string name="clipboard_clear">Clear all</string>
-    <string name="clipboard_empty">Nothing copied yet. Text you copy shows up here.</string>
+    <string name="clipboard_empty">Nothing copied yet. Text and pictures you copy show up here.</string>
     <string name="clipboard_copied">Copied. Tap a text field and paste.</string>
     <string name="emoji_none_yet">Emoji you use will show up here.</string>
     <string name="snip_hint">Drag to select an area · tap, Back or Home to cancel</string>
@@ -787,4 +787,22 @@
     <string name="widget_net_sim_locked">SIM not ready</string>
     <string name="widget_net_sim_no_service">%1$s · no service</string>
     <string name="widget_net_roaming">%1$s · roaming</string>
+    <string name="search_large">Large search box</string>
+    <string name="search_small">Small search (icon only)</string>
+    <string name="files_pinned">Pinned files</string>
+    <string name="files_pinned_help">You can pin important files, including Google Drive files. To pin, press and hold an item in the suggestions below. Press and hold a pinned file to unpin it.</string>
+    <string name="files_suggested">Suggested files</string>
+    <string name="files_none">No recent files.</string>
+    <string name="files_waiting">Allowing file access…</string>
+    <string name="files_captures">Screen captures</string>
+    <string name="files_no_captures">Screenshots and snips you take show up here.</string>
+    <string name="holding_space">Files</string>
+    <string name="clipboard_search_hint">Type here to search…</string>
+    <string name="clipboard_private">Private mode</string>
+    <string name="clipboard_settings">Settings</string>
+    <string name="clipboard_clear_history">Clear history</string>
+    <string name="clipboard_no_match">Nothing matches.</string>
+    <string name="clipboard_image_size">Image %1$d × %2$d</string>
+    <string name="cancel_label">Cancel</string>
+    <string name="save_label">Save</string>
 </resources>

@@ -3,45 +3,63 @@ package io.github.mackdex.desktop
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
-import androidx.preference.PreferenceManager
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.github.mackdex.R
 import io.github.mackdex.utils.Utils
-import org.json.JSONArray
 
 /**
- * Remembers what was copied (text only) and shows it in a flyout: Win+V on Windows, the same on the
- * ChromeOS shelf, Ctrl+Alt+V on macOS. Tapping an entry pastes it into the field that has focus.
+ * The clipboard history: what was copied, as text or as pictures, in a flyout (Win+V on Windows and
+ * ChromeOS, Ctrl+Alt+V on macOS). Each entry can be pinned to the top, starred to survive "Clear
+ * history", edited (text) or deleted; the search box filters the text; Private mode stops anything
+ * new being remembered. Under the list are the pinned files and the latest screen captures.
+ * Tapping a text pastes it into the field that has focus; tapping a picture puts it on the clipboard.
  */
 class ClipboardHistory(
     private val context: Context,
     private val windowManager: WindowManager,
     private val layout: () -> ShellLayout,
+    private val openSettings: () -> Unit,
+    private val openFile: (Intent) -> Unit,
     private val paste: (String) -> Unit
 ) {
-    private val prefs = PreferenceManager.getDefaultSharedPreferences(context)
     private val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    private val items = ArrayList<String>()
+    private val store = ClipStore(context)
     private var root: LinearLayout? = null
+    private var params: WindowManager.LayoutParams? = null
+    private var body: LinearLayout? = null
+    private var shelf: FilesShelf? = null
+    private var query = ""
+    private var editing: ClipStore.Item? = null
     private var listener: ClipboardManager.OnPrimaryClipChangedListener? = null
 
     val isShowing get() = root != null
 
     private fun dp(v: Int) = Utils.dpToPx(context, v)
+    private val accent get() = WinStyle(layout()).accent
 
     fun start() {
         if (listener != null) return
-        load()
         listener = ClipboardManager.OnPrimaryClipChangedListener { readWithFocus() }
         clipboard.addPrimaryClipChangedListener(listener)
     }
@@ -58,134 +76,251 @@ class ClipboardHistory(
     private fun readWithFocus() {
         current = this
         try {
-            context.startActivity(android.content.Intent(context, io.github.mackdex.activities.ClipboardReadActivity::class.java)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
-        } catch (e: Exception) { android.util.Log.d("MackDexClip", "start failed", e); record() }
+            context.startActivity(Intent(context, io.github.mackdex.activities.ClipboardReadActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        } catch (e: Exception) { android.util.Log.d("MackDexClip", "start failed", e); recordText() }
     }
 
-    private fun add(text: String) {
-        items.remove(text)
-        items.add(0, text)
-        while (items.size > MAX) items.removeAt(items.size - 1)
-        save()
-        if (isShowing) render()
-    }
-
-    private fun record() {
+    private fun recordText() {
         val text = try {
             clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
         } catch (_: Exception) { null }
-        if (text.isNullOrBlank()) return
-        items.remove(text)
-        items.add(0, text)
-        while (items.size > MAX) items.removeAt(items.size - 1)
-        save()
-        if (isShowing) render()
+        if (!text.isNullOrBlank()) addText(text)
     }
 
-    private fun load() {
-        items.clear()
-        try {
-            val array = JSONArray(prefs.getString(KEY, "[]"))
-            for (i in 0 until array.length()) items.add(array.getString(i))
-        } catch (_: Exception) {}
-    }
-
-    private fun save() = prefs.edit().putString(KEY, JSONArray(items).toString()).apply()
+    private fun addText(text: String) { store.addText(text); if (isShowing) renderBody() }
+    private fun addImage(bitmap: Bitmap) { store.addImage(bitmap); if (isShowing) renderBody() }
 
     fun toggle(shelfHeight: Int, top: Int, screenWidth: Int, screenHeight: Int) =
         if (isShowing) hide() else show(shelfHeight, top, screenWidth, screenHeight)
 
     fun show(bottomInset: Int, top: Int, screenWidth: Int, screenHeight: Int) {
         if (isShowing) return
-        val width = dp(360).coerceAtMost(screenWidth - dp(24))
-        val height = dp(460).coerceAtMost(screenHeight - bottomInset - top - dp(24))
-        val params = Utils.makeWindowParams(width, height, context)
-        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+        val width = dp(380).coerceAtMost(screenWidth - dp(24))
+        val height = dp(640).coerceAtMost(screenHeight - bottomInset - top - dp(24))
+        val p = Utils.makeWindowParams(width, height, context)
+        p.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-        params.gravity = if (layout().hasTopBar) Gravity.TOP or Gravity.END else Gravity.BOTTOM or Gravity.END
-        if (layout().hasTopBar) params.y = top + dp(8) else params.y = bottomInset + dp(10)
-        params.x = dp(10)
+        p.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+        p.gravity = if (layout().hasTopBar) Gravity.TOP or Gravity.END else Gravity.BOTTOM or Gravity.END
+        if (layout().hasTopBar) p.y = top + dp(8) else p.y = bottomInset + dp(10)
+        p.x = dp(10)
+        params = p
+        query = ""; editing = null
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(WinStyle(layout()).panel)
             clipToOutline = true
             elevation = dp(10).toFloat()
-            setPadding(dp(14), dp(12), dp(14), dp(10))
+            setPadding(dp(12), dp(12), dp(12), dp(8))
             setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_OUTSIDE) hide(); false }
         }
         root = panel
-        windowManager.addView(panel, params)
+        panel.addView(searchRow(), LinearLayout.LayoutParams(-1, dp(40)))
+        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        body = list
+        panel.addView(ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(list) },
+            LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
+        panel.addView(footer(), LinearLayout.LayoutParams(-1, -2))
+        shelf = FilesShelf(context, layout, openFile).also { shelfView = it.build() }
+        windowManager.addView(panel, p)
         panel.alpha = 0f
         panel.animate().alpha(1f).setDuration(140).setInterpolator(DecelerateInterpolator()).start()
-        render()
+        renderBody()
         // Android does not tell background apps when something is copied, so look when the panel opens.
         readWithFocus()
     }
 
-    private fun render() {
+    // The window takes the keyboard only while something in it is being typed into.
+    private fun typing(on: Boolean) {
         val panel = root ?: return
-        panel.removeAllViews()
-        val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        head.addView(TextView(context).apply {
-            text = context.getString(R.string.clipboard_title)
-            setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        val p = params ?: return
+        p.flags = if (on) p.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() else p.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        try { windowManager.updateViewLayout(panel, p) } catch (_: Exception) {}
+    }
+
+    private fun showKeyboard(view: EditText) {
+        typing(true)
+        view.post {
+            view.requestFocus()
+            (context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun searchRow(): View {
+        val row = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply { setColor(0x33000000); cornerRadius = dp(12).toFloat(); setStroke(dp(1), 0x33FFFFFF) }
+            setPadding(dp(12), 0, dp(10), 0)
+        }
+        row.addView(icon(R.drawable.ic_search, 0xCCFFFFFF.toInt(), 18), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(10) })
+        val field = EditText(context).apply {
+            hint = context.getString(R.string.clipboard_search_hint)
+            setHintTextColor(0x88FFFFFF.toInt()); setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            background = null; isSingleLine = true
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) { query = s?.toString().orEmpty().trim(); renderBody() }
+            })
+            setOnTouchListener { v, e -> if (e.action == MotionEvent.ACTION_DOWN) showKeyboard(this); false }
+        }
+        row.addView(field, LinearLayout.LayoutParams(0, -2, 1f))
+        return row
+    }
+
+    private fun footer(): View {
+        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(View(context).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(6) })
+        val private = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(8), dp(4), dp(8)) }
+        private.addView(TextView(context).apply {
+            text = context.getString(R.string.clipboard_private); setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(TextView(context).apply {
-            text = context.getString(R.string.clipboard_clear)
-            setTextColor(WinStyle(layout()).accent); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-            setOnClickListener { items.clear(); save(); render() }
+        private.addView(Switch(context).apply {
+            isChecked = store.private
+            setOnCheckedChangeListener { _, on -> store.private = on }
         })
-        panel.addView(head)
-        if (items.isEmpty()) {
-            panel.addView(TextView(context).apply {
-                text = context.getString(R.string.clipboard_empty)
-                setTextColor(0xFFA0A0A0.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                setPadding(0, dp(24), 0, 0)
-            })
-            return
+        box.addView(private)
+        fun action(label: Int, tap: () -> Unit) = box.addView(TextView(context).apply {
+            text = context.getString(label); setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(dp(4), dp(10), dp(4), dp(10)); isClickable = true
+            setOnClickListener { tap() }
+        })
+        action(R.string.clipboard_settings) { hide(); openSettings() }
+        action(R.string.clipboard_clear_history) { store.clearUnkept(); renderBody() }
+        return box
+    }
+
+    // The list -----------------------------------------------------------------------------------------
+
+    private fun icon(res: Int, tint: Int, sizeDp: Int) = ImageView(context).apply {
+        setImageDrawable(ContextCompat.getDrawable(context, res)?.mutate()?.apply { setTint(tint) })
+    }
+
+    private fun iconButton(res: Int, tint: Int, tap: () -> Unit) = icon(res, tint, 18).apply {
+        setPadding(dp(5), dp(5), dp(5), dp(5)); isClickable = true
+        setOnClickListener { tap() }
+    }
+
+    private fun renderBody() {
+        val list = body ?: return
+        list.removeAllViews()
+        // A search looks in the text; pictures show only while the box is empty.
+        val visible = store.sorted().filter { if (it.isImage) query.isEmpty() else query.isEmpty() || it.text!!.contains(query, true) }
+        val pinned = visible.filter { it.pinned }
+        val rest = visible.filter { !it.pinned }
+        if (pinned.isNotEmpty()) {
+            pinned.forEach { list.addView(row(it), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }) }
+            list.addView(View(context).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(8); bottomMargin = dp(2) })
         }
-        val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        items.forEach { text ->
-            val row = LinearLayout(context).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(10), dp(6), dp(10))
-                background = GradientDrawable().apply { setColor(0x22FFFFFF); cornerRadius = dp(8).toFloat() }
-                isClickable = true
-                setOnClickListener { hide(); paste(text) }
-            }
+        rest.forEach { list.addView(row(it), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }) }
+        if (visible.isEmpty()) list.addView(TextView(context).apply {
+            text = context.getString(if (query.isEmpty()) R.string.clipboard_empty else R.string.clipboard_no_match)
+            setTextColor(0xFFA0A0A0.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setPadding(dp(4), dp(18), dp(4), dp(18))
+        })
+        // The files cards sit under the list; they were built once when the panel opened.
+        shelfView?.let { list.addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) }) }
+    }
+
+    private var shelfView: View? = null
+
+    private fun row(item: ClipStore.Item): View {
+        if (editing === item && !item.isImage) return editRow(item)
+        val row = LinearLayout(context).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(8), dp(4), dp(8))
+            background = GradientDrawable().apply { setColor(if (item.pinned) (accent and 0x00FFFFFF) or 0x2A000000 else 0x1FFFFFFF); cornerRadius = dp(10).toFloat() }
+            isClickable = true
+            setOnClickListener { choose(item) }
+        }
+        if (item.isImage) {
+            val thumb = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true
+                background = GradientDrawable().apply { setColor(0x33FFFFFF); cornerRadius = dp(6).toFloat() } }
+            store.thumbnail(item, 160)?.let { thumb.setImageBitmap(it) }
+            row.addView(thumb, LinearLayout.LayoutParams(dp(54), dp(40)).apply { marginEnd = dp(10) })
             row.addView(TextView(context).apply {
-                this.text = text
-                setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END
+                text = context.getString(R.string.clipboard_image_size, item.width, item.height)
+                setTextColor(0xCCFFFFFF.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); isSingleLine = true
             }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(icon(R.drawable.ic_clip_image, 0x66FFFFFF, 18), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(4) })
+        } else {
             row.addView(TextView(context).apply {
-                this.text = "✕"; setTextColor(0xFFB0B0B0.toInt()); setPadding(dp(10), dp(4), dp(10), dp(4))
-                setOnClickListener { items.remove(text); save(); render() }
-            })
-            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                text = item.text?.replace('\n', ' ')
+                setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+                isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+            row.addView(iconButton(R.drawable.ic_clip_edit, 0xCCFFFFFF.toInt()) { editing = item; renderBody() })
         }
-        panel.addView(ScrollView(context).apply { isVerticalScrollBarEnabled = false; addView(list) },
-            LinearLayout.LayoutParams(-1, 0, 1f))
+        row.addView(iconButton(R.drawable.ic_clip_pin, if (item.pinned) accent else 0x66FFFFFF) { item.pinned = !item.pinned; store.save(); renderBody() })
+        row.addView(iconButton(R.drawable.ic_clip_copy, 0xCCFFFFFF.toInt()) { copy(item) })
+        row.addView(iconButton(R.drawable.ic_clip_star, if (item.starred) 0xFFFFC83D.toInt() else 0xCCFFFFFF.toInt()) { item.starred = !item.starred; store.save(); renderBody() })
+        row.addView(iconButton(R.drawable.ic_clip_delete, 0xCCFFFFFF.toInt()) { store.delete(item); renderBody() })
+        return row
+    }
+
+    private fun editRow(item: ClipStore.Item): View {
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(8), dp(8))
+            background = GradientDrawable().apply { setColor(0x33000000); cornerRadius = dp(10).toFloat(); setStroke(dp(1), accent) }
+        }
+        val field = EditText(context).apply {
+            setText(item.text); setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            background = null; minLines = 2; maxLines = 6; gravity = Gravity.TOP or Gravity.START
+            setSelection(text.length)
+        }
+        box.addView(field)
+        val buttons = LinearLayout(context).apply { gravity = Gravity.END }
+        fun button(label: Int, tap: () -> Unit) = buttons.addView(TextView(context).apply {
+            text = context.getString(label); setTextColor(accent); setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setPadding(dp(12), dp(8), dp(8), dp(4))
+            setOnClickListener { tap() }
+        })
+        button(R.string.cancel_label) { typing(false); editing = null; renderBody() }
+        button(R.string.save_label) {
+            val edited = field.text.toString()
+            if (edited.isNotBlank()) { item.text = edited; store.save() }
+            typing(false); editing = null; renderBody()
+        }
+        box.addView(buttons)
+        showKeyboard(field)
+        return box
+    }
+
+    /** A tap: text goes into the field that has focus; a picture goes on the clipboard, ready to paste. */
+    private fun choose(item: ClipStore.Item) {
+        hide()
+        if (item.isImage) copy(item) else item.text?.let { paste(it) }
+    }
+
+    private fun copy(item: ClipStore.Item) {
+        suppressUntil = android.os.SystemClock.uptimeMillis() + 3_000
+        if (item.isImage) {
+            val file = store.file(item) ?: return
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.clips", file)
+            clipboard.setPrimaryClip(ClipData.newUri(context.contentResolver, "MackDex picture", uri))
+        } else clipboard.setPrimaryClip(ClipData.newPlainText("MackDex", item.text))
     }
 
     fun hide() {
         val panel = root ?: return
-        root = null
+        root = null; body = null; params = null
+        shelf?.release(); shelf = null; shelfView = null
+        editing = null
         try { windowManager.removeView(panel) } catch (_: IllegalArgumentException) {}
     }
 
     /** Puts [text] on the clipboard without it being counted as a new copy at the top twice. */
     fun setClip(text: String) {
+        suppressUntil = android.os.SystemClock.uptimeMillis() + 3_000
         clipboard.setPrimaryClip(ClipData.newPlainText("MackDex", text))
     }
 
     companion object {
         @Volatile private var current: ClipboardHistory? = null
-        fun deliver(text: String) { current?.add(text) }
-        private const val KEY = "clipboard_history"
-        private const val MAX = 30
+        @Volatile private var suppressUntil = 0L
+
+        private fun live() = current?.takeIf { android.os.SystemClock.uptimeMillis() > suppressUntil }
+        fun deliver(text: String) { live()?.addText(text) }
+        fun deliverImage(bitmap: Bitmap) { live()?.addImage(bitmap) }
     }
 }
