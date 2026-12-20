@@ -1,6 +1,6 @@
 # Installing MackDex
 
-This guide follows a real first-time install of MackDex 0.2.4 from the GitHub release onto a Xiaomi
+This guide follows a real first-time install of MackDex 0.2.5 from the GitHub release onto a Xiaomi
 tablet (HyperOS 3, Android 16), starting from nothing. Other brands word some screens differently;
 where this guide says "Xiaomi", the step is likely different elsewhere.
 
@@ -29,7 +29,7 @@ MackDex shows **Before you start**. It explains each permission. Do this in orde
 1. Tap **Open app settings** (this opens MackDex's App info).
 2. Switch on **Allow restricted settings**. On stock Android it is in the ⋮ menu at the top right; on Xiaomi it is at
    the bottom, under **Advanced settings**. Without it Android greys out the accessibility and notification switches.
-3. Switch off **Pause app activity if unused** (Xiaomi and some other brands). Otherwise Android can take the permissions back.
+3. Switch off **Pause app activity if unused** (Xiaomi and some other brands; it is in the same App info screen, above Advanced settings). Otherwise Android can take the permissions back.
 4. Go back and tap **Continue**. Android asks to allow notifications: tap **Allow**. MackDex uses a notification to receive the pairing code in step 5.
 
 ## 4. Required permissions
@@ -68,7 +68,7 @@ If the notification does not appear, check that MackDex is allowed to send notif
 ## 6. Switch the desktop on
 
 MackDex becomes your home app through the **MackDex desktop** Quick Settings tile:
-open Quick Settings, tap **Edit**, scroll to **App toggles**, tap the **+** on **MackDex desktop**, tap the tick, and then tap the tile. The first time, MackDex shows
+open Quick Settings, tap **Edit**, scroll to **App toggles**, tap the **+** on **MackDex desktop**, tap the tick, and then tap the tile. (Tested on a clean install: the tile appears under App toggles, and one tap switches the desktop on.) The first time, MackDex shows
 **Choose your desktop** (macOS, Windows 11, Windows 10, ChromeOS). You can change it later under **Appearance**.
 Tap the tile again to go back to the normal launcher.
 
