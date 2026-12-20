@@ -223,7 +223,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private val frontAppHandler = Handler(Looper.getMainLooper())
 
     /** Floating windows parked off screen by minimise, with the place they go back to. */
-    private val minimizedWindows = HashMap<Int, Rect>()
     private var windowControls: List<View> = emptyList()
 
     private var dockLabel: TextView? = null
@@ -1086,7 +1085,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      */
     private fun minimizeIfInFront(target: String): Boolean {
         if (frontAppPackage() != target) return false
-        minimizeFrontApp()
+        windowActions.minimizeFront()
         return true
     }
 
@@ -1097,7 +1096,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             magnifier.clear(immediate = true)
             anchor.findViewById<ImageView>(R.id.icon_iv)?.let { magnifier.bounce(it) }
         }
-        restoreMinimized(app.packageName)
+        windowActions.restoreMinimized(app.packageName)
         val tasks = app.tasks
         if (tasks.size == 1) {
             val taskId = tasks[0].id
@@ -1323,12 +1322,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             override fun snapshot(taskId: Int) = (try { activityManagerWrapper?.getTaskSnapshot(taskId) } catch (_: Throwable) { null }) ?: windowPicture(taskId)
 
             override fun switchTo(window: io.github.mackdex.desktop.TaskView.Window) {
-                restoreMinimized(window.packageName)
+                windowActions.restoreMinimized(window.packageName)
                 launchApp(null, window.packageName)
             }
 
             override fun close(window: io.github.mackdex.desktop.TaskView.Window) {
-                try { activityManagerWrapper?.removeTask(window.taskId) } catch (_: Exception) { needsShizukuToast() }
+                try { activityManagerWrapper?.removeTask(window.taskId) } catch (_: Exception) { Toast.makeText(context, R.string.win_needs_shizuku, Toast.LENGTH_LONG).show() }
             }
     }
 
@@ -1422,9 +1421,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             activityManagerWrapper?.getRunningTasks(12).orEmpty().firstOrNull { !isDesktopTask(it) && it.baseActivity?.packageName?.contains("systemui") != true }
         } catch (e: Exception) { null }
         val inFront = frontAppPackage() == packageName && topApp?.taskId == task.taskId &&
-            !minimizedWindows.containsKey(task.taskId)
-        if (inFront) { minimizeTask(task); return }
-        restoreMinimized(packageName)
+            !windowActions.isMinimized(task.taskId)
+        if (inFront) { windowActions.minimize(task); return }
+        windowActions.restoreMinimized(packageName)
         try { activityManager.moveTaskToFront(task.taskId, 0) } catch (e: Exception) { openTerminal() }
         scheduleFrontAppRefresh()
     }
@@ -1533,28 +1532,19 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     /** Tiles the front window to a side of the screen, first making it a floating window if it is full screen. */
-    private fun tileFrontApp(mode: String) {
-        val task = frontTask() ?: return needsShizukuToast()
-        val bounds = AppUtils.makeLaunchBounds(context, mode, dockHeight)
-        serviceScope.launch {
-            if (!isFloating(task)) {
-                if (mode == "maximized") return@launch
-                val target = task.baseActivity?.packageName ?: return@launch
-                val launcher = packageManager.getLaunchIntentForPackage(target)?.component ?: return@launch
-                ShizukuManager.exec(
-                    "am start --windowingMode $WINDOWING_MODE_FREEFORM -a android.intent.action.MAIN " +
-                            "-c android.intent.category.LAUNCHER -n ${launcher.flattenToShortString()}"
-                )
-                delay(450)
-            }
-            try {
-                activityManagerWrapper?.resizeTask(task.taskId, bounds)
-            } catch (e: Exception) {
-                Log.w("MackDex/Window", "Could not tile task ${task.taskId}", e)
-                needsShizukuToast()
-            }
-            scheduleFrontAppRefresh()
-        }
+    private val windowActions: WindowActions by lazy {
+        WindowActions(context, serviceScope, object : WindowActions.Host {
+            override val dockHeight get() = this@DockService.dockHeight
+            override val screenHeight get() = screenBounds().height()
+            override fun frontTask() = this@DockService.frontTask()
+            override fun frontAppPackage() = this@DockService.frontAppPackage()
+            override fun runningTasks(max: Int) = activityManagerWrapper?.getRunningTasks(max).orEmpty()
+            override fun resizeTask(taskId: Int, bounds: Rect) { activityManagerWrapper?.resizeTask(taskId, bounds) }
+            override fun removeTask(taskId: Int) { activityManagerWrapper?.removeTask(taskId) }
+            override fun isDesktopTask(task: ActivityManager.RunningTaskInfo) = this@DockService.isDesktopTask(task)
+            override fun showDesktop() { performGlobalAction(GLOBAL_ACTION_HOME) }
+            override fun refreshFront() = scheduleFrontAppRefresh()
+        })
     }
 
     private val shortcuts = ShortcutRouter(object : ShortcutRouter.Actions {
@@ -1586,9 +1576,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         override fun startSnip() = this@DockService.startSnip()
         override fun takeScreenshot() = this@DockService.takeScreenshot()
         override fun lockScreen() = this@DockService.lockScreen()
-        override fun closeFrontApp() = this@DockService.closeFrontApp()
-        override fun minimizeFrontApp() = this@DockService.minimizeFrontApp()
-        override fun tileFrontApp(mode: String) = this@DockService.tileFrontApp(mode)
+        override fun closeFrontApp() = windowActions.closeFront()
+        override fun minimizeFrontApp() = windowActions.minimizeFront()
+        override fun tileFrontApp(mode: String) = windowActions.tile(mode)
     })
 
     private val contextMenus: AppContextMenus by lazy {
@@ -1800,7 +1790,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         newInstance: Boolean = false,
         rememberMode: Boolean = true
     ) {
-        (packageName ?: app?.packageName)?.let { restoreMinimized(it) }
+        (packageName ?: app?.packageName)?.let { windowActions.restoreMinimized(it) }
         var launchMode = mode
         if (launchMode == null)
             launchMode = getDefaultLaunchMode(packageName)
@@ -3170,24 +3160,24 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             val close = bar.findViewById<ImageView>(R.id.top_tl_close)
             val minimize = bar.findViewById<ImageView>(R.id.top_tl_minimize)
             val zoom = bar.findViewById<ImageView>(R.id.top_tl_zoom)
-            close.setOnClickListener { closeFrontApp() }
-            minimize.setOnClickListener { minimizeFrontApp() }
-            zoom.setOnClickListener { toggleMaximize() }
+            close.setOnClickListener { windowActions.closeFront() }
+            minimize.setOnClickListener { windowActions.minimizeFront() }
+            zoom.setOnClickListener { windowActions.toggleMaximize() }
             zoom.setOnLongClickListener { showBarMenu(it, windowTileEntries()); true }
             bindTrafficLights(listOf(close, minimize, zoom))
         }
         bar.findViewById<View>(R.id.top_back_btn).setOnClickListener {
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
-        bar.findViewById<View>(R.id.top_forward_btn).setOnClickListener { goForward() }
+        bar.findViewById<View>(R.id.top_forward_btn).setOnClickListener { windowActions.goForward() }
         bar.findViewById<View>(R.id.top_spotlight_btn).setOnClickListener { toggleSpotlight() }
         bar.findViewById<View>(R.id.tray_clipboard).setOnClickListener { toggleClipboard() }
         bar.findViewById<View>(R.id.tray_clipboard).alpha = if (sharedPreferences.getBoolean("clipboard_private", false)) 0.35f else 1f
         bar.findViewById<View>(R.id.top_recents_btn).setOnClickListener { toggleMissionControl() }
-        bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener { minimizeFrontApp() }
-        bar.findViewById<View>(R.id.top_maximize_btn).setOnClickListener { toggleMaximize() }
+        bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener { windowActions.minimizeFront() }
+        bar.findViewById<View>(R.id.top_maximize_btn).setOnClickListener { windowActions.toggleMaximize() }
         bar.findViewById<View>(R.id.top_maximize_btn).setOnLongClickListener { showBarMenu(it, windowTileEntries()); true }
-        bar.findViewById<View>(R.id.top_close_btn).setOnClickListener { closeFrontApp() }
+        bar.findViewById<View>(R.id.top_close_btn).setOnClickListener { windowActions.closeFront() }
         // An app may already be in front when the bar is built, for example after a restart.
         scheduleFrontAppRefresh()
         bar.findViewById<View>(R.id.top_menu_btn).apply {
@@ -3535,7 +3525,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun taskBoundsOf(target: String): Rect? = try {
         activityManagerWrapper?.getRunningTasks(10).orEmpty().firstOrNull { task ->
-            task.baseActivity?.packageName == target && isShowing(task) &&
+            task.baseActivity?.packageName == target && Tasks.isShowing(task) &&
                     !(target == packageName && task.topActivity?.className.orEmpty().endsWith("LauncherActivity"))
         }?.let { taskWindowBounds(it) }
     } catch (e: Exception) {
@@ -3555,7 +3545,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             val top = task.topActivity?.className.orEmpty()
             val desktop = isLauncher(owner) && !(owner == packageName && !top.endsWith("LauncherActivity"))
             if (desktop || owner.contains("systemui") || owner in SYSTEM_DIALOG_PACKAGES ||
-                !isShowing(task)
+                !Tasks.isShowing(task)
             ) return@firstNotNullOfOrNull null
             val bounds = taskWindowBounds(task) ?: return@firstNotNullOfOrNull null
             if (!Rect.intersects(bounds, screen)) null else owner to bounds
@@ -3624,11 +3614,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 if (traffic) bindTrafficLights(created)
                 created.findViewById<View>(R.id.float_back_btn)
                     .setOnClickListener { performGlobalAction(GLOBAL_ACTION_BACK) }
-                created.findViewById<View>(R.id.float_forward_btn).setOnClickListener { goForward() }
+                created.findViewById<View>(R.id.float_forward_btn).setOnClickListener { windowActions.goForward() }
                 created.findViewById<View>(R.id.float_minimize_btn)
-                    .setOnClickListener { minimizeFrontApp() }
+                    .setOnClickListener { windowActions.minimizeFront() }
                 created.findViewById<View>(R.id.float_maximize_btn).apply {
-                    setOnClickListener { toggleMaximize() }
+                    setOnClickListener { windowActions.toggleMaximize() }
                     // Windows 11: the snap layouts open on long press or after hovering the button.
                     setOnLongClickListener { showBarMenu(it, windowTileEntries()); true }
                     if (shellLayout.hasPanels) {
@@ -3642,7 +3632,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                         }
                     }
                 }
-                created.findViewById<View>(R.id.float_close_btn).setOnClickListener { closeFrontApp() }
+                created.findViewById<View>(R.id.float_close_btn).setOnClickListener { windowActions.closeFront() }
                 created.findViewById<View>(R.id.float_title).setOnTouchListener(FloatingBarDrag())
                 val params = Utils.makeWindowParams(bounds.width(), height, context)
                 params.gravity = Gravity.TOP or Gravity.START
@@ -3879,7 +3869,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     taskStart = null
                     taskId = frontTask()?.taskId ?: -1
                     if (taskId != -1) serviceScope.launch {
-                        taskStart = taskBounds(taskId)
+                        taskStart = windowActions.taskBounds(taskId)
                     }
                 }
 
@@ -3942,151 +3932,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
-    private fun isShowing(task: ActivityManager.RunningTaskInfo): Boolean = try {
-        ActivityManager.RunningTaskInfo::class.java.getField("isVisible").getBoolean(task)
-    } catch (e: Exception) {
-        try {
-            ActivityManager.RunningTaskInfo::class.java.getMethod("isVisible").invoke(task) as Boolean
-        } catch (e: Exception) {
-            true
-        }
-    }
-
-    private fun isFloating(task: ActivityManager.RunningTaskInfo): Boolean = try {
-        ActivityManager.RunningTaskInfo::class.java.getMethod("getWindowingMode")
-            .invoke(task) as Int == WINDOWING_MODE_FREEFORM
-    } catch (e: Exception) {
-        false
-    }
-
-    private fun needsShizukuToast() =
-        Toast.makeText(context, R.string.win_needs_shizuku, Toast.LENGTH_LONG).show()
-
-    private fun goForward() {
-        serviceScope.launch {
-            val result = ShizukuManager.exec("input keyevent KEYCODE_FORWARD")
-            if (result.exitCode != 0) needsShizukuToast()
-        }
-    }
-
-    /**
-     * Minimises only the window in front and leaves its app running in the dock. A
-     * full-screen app is covered by the desktop. A floating window is parked below the
-     * screen edge, because Android has no call to hide one window: going home would
-     * instead shrink every floating window into a corner on some devices.
-     */
-    private fun minimizeFrontApp() = minimizeTask(frontTask())
-
-    private fun minimizeTask(task: ActivityManager.RunningTaskInfo?) {
-        if (task == null || !isFloating(task)) {
-            performGlobalAction(GLOBAL_ACTION_HOME)
-            return
-        }
-        serviceScope.launch {
-            val bounds = taskBounds(task.taskId)
-            if (bounds == null) {
-                performGlobalAction(GLOBAL_ACTION_HOME)
-                return@launch
-            }
-            val below = screenBounds().height() + Utils.dpToPx(context, 100)
-            try {
-                activityManagerWrapper?.resizeTask(
-                    task.taskId, Rect(bounds.left, below, bounds.right, below + bounds.height())
-                )
-                minimizedWindows[task.taskId] = bounds
-                scheduleFrontAppRefresh()
-            } catch (e: Exception) {
-                Log.w("MackDex/Window", "Could not park task ${task.taskId}", e)
-                performGlobalAction(GLOBAL_ACTION_HOME)
-            }
-        }
-    }
-
     private fun screenBounds() = DeviceUtils.getDisplayBounds(context, Display.DEFAULT_DISPLAY)
-
-    /**
-     * The exact bounds of a task. The window list cannot be used for this: some devices
-     * draw floating windows scaled, so what is on screen is not the task's own size.
-     */
-    private suspend fun taskBounds(taskId: Int): Rect? {
-        val result = ShizukuManager.exec("am stack list")
-        if (result.exitCode != 0) return null
-        val match = Regex("taskId=$taskId: .*? bounds=\\[(-?\\d+),(-?\\d+)]\\[(-?\\d+),(-?\\d+)]")
-            .find(result.stdout) ?: return null
-        val (left, top, right, bottom) = match.destructured
-        return Rect(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
-    }
-
-    /** Puts the minimised windows of [target] back where they were. */
-    private fun restoreMinimized(target: String) {
-        if (minimizedWindows.isEmpty()) return
-        try {
-            val running = activityManagerWrapper?.getRunningTasks(30).orEmpty()
-            // No answer from the helper is not "nothing is running": forgetting the saved places
-            // now would leave every minimised window parked off screen for good.
-            if (running.isEmpty()) return
-            // Forget windows whose app was closed while minimised or maximised.
-            val alive = running.map { it.taskId }.toSet()
-            minimizedWindows.keys.retainAll(alive)
-            floatingBounds.keys.retainAll(alive)
-            for (task in running) {
-                if (task.baseActivity?.packageName != target) continue
-                val bounds = minimizedWindows.remove(task.taskId) ?: continue
-                activityManagerWrapper?.resizeTask(task.taskId, bounds)
-            }
-        } catch (e: Exception) {
-            Log.w("MackDex/Window", "Could not restore minimised windows of $target", e)
-        }
-    }
-
-    /** Switches the app in front between full screen and a floating window. */
-    private fun toggleMaximize() {
-        val task = frontTask() ?: return needsShizukuToast()
-        val target = task.baseActivity?.packageName ?: return
-        // MackDex's own screens (Terminal, Account) are not what its launcher entry opens, so
-        // they are moved by their own activity; every other app by its launcher entry.
-        val launcher = if (target == packageName) task.baseActivity ?: task.topActivity
-        else packageManager.getLaunchIntentForPackage(target)?.component
-        if (launcher == null) {
-            Toast.makeText(context, R.string.win_cannot_float, Toast.LENGTH_LONG).show()
-            return
-        }
-        val wasFloating = isFloating(task)
-        val mode = if (wasFloating) WINDOWING_MODE_FULLSCREEN else WINDOWING_MODE_FREEFORM
-        serviceScope.launch {
-            // Remember where the window floated, so restoring it puts it back there instead
-            // of at the system's default size.
-            if (wasFloating) taskBounds(task.taskId)?.let { floatingBounds[task.taskId] = it }
-            // Starting the launcher entry of a running app brings its task forward as it
-            // is, and the windowing mode option moves that task into the new mode.
-            val result = ShizukuManager.exec(
-                "am start --windowingMode $mode -a android.intent.action.MAIN " +
-                        "-c android.intent.category.LAUNCHER -n ${launcher.flattenToShortString()}"
-            )
-            if (result.exitCode != 0) needsShizukuToast()
-            if (!wasFloating) floatingBounds.remove(task.taskId)?.let { bounds ->
-                delay(350)
-                try { activityManagerWrapper?.resizeTask(task.taskId, bounds) } catch (e: Exception) {
-                    Log.w("MackDex/Window", "Could not restore the size of task ${task.taskId}", e)
-                }
-            }
-            scheduleFrontAppRefresh()
-        }
-    }
-
-    /** Where each maximised window floated before, by task. */
-    private val floatingBounds = HashMap<Int, Rect>()
-
-    private fun closeFrontApp() {
-        val task = frontTask() ?: return needsShizukuToast()
-        if (isDesktopTask(task)) return
-        try {
-            activityManagerWrapper?.removeTask(task.taskId)
-        } catch (e: Exception) {
-            Log.w("MackDex/Window", "Could not close task ${task.taskId}", e)
-            needsShizukuToast()
-        }
-    }
 
     private var fittingMenus = false
     private var fittedBarWidth = -1
@@ -4134,23 +3980,23 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun sendKeys(command: String): () -> Unit = {
         serviceScope.launch {
-            if (ShizukuManager.exec("input $command").exitCode != 0) needsShizukuToast()
+            if (ShizukuManager.exec("input $command").exitCode != 0) Toast.makeText(context, R.string.win_needs_shizuku, Toast.LENGTH_LONG).show()
         }
     }
 
     /** The menu of the green button: tile the window to a side of the screen, or fill it. */
     private fun windowTileEntries(): List<MenuEntry> = if (shellLayout == ShellLayout.SHELF) listOf(
-        item(R.string.chrome_snap_left, "Alt+[") { tileFrontApp("tiled-left") },
-        item(R.string.chrome_snap_right, "Alt+]") { tileFrontApp("tiled-right") },
-        item(R.string.chrome_maximize, "Alt+=") { tileFrontApp("maximized") },
+        item(R.string.chrome_snap_left, "Alt+[") { windowActions.tile("tiled-left") },
+        item(R.string.chrome_snap_right, "Alt+]") { windowActions.tile("tiled-right") },
+        item(R.string.chrome_maximize, "Alt+=") { windowActions.tile("maximized") },
         separator(),
-        item(R.string.chrome_float) { toggleMaximize() }
+        item(R.string.chrome_float) { windowActions.toggleMaximize() }
     ) else listOf(
-        item(R.string.win_tile_left) { tileFrontApp("tiled-left") },
-        item(R.string.win_tile_right) { tileFrontApp("tiled-right") },
-        item(R.string.win_fill) { tileFrontApp("maximized") },
+        item(R.string.win_tile_left) { windowActions.tile("tiled-left") },
+        item(R.string.win_tile_right) { windowActions.tile("tiled-right") },
+        item(R.string.win_fill) { windowActions.tile("maximized") },
         separator(),
-        item(R.string.win_float) { toggleMaximize() }
+        item(R.string.win_float) { windowActions.toggleMaximize() }
     )
 
     /** The menu behind the logo, the counterpart of a desktop's system menu. */
@@ -4163,7 +4009,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             launchApp(null, "com.android.vending")
         },
         separator(),
-        item(R.string.gm_force_quit) { forceQuitFrontApp() },
+        item(R.string.gm_force_quit) { windowActions.forceQuitFront() },
         separator(),
         item(R.string.gm_sleep) { lockScreen() },
         item(R.string.gm_restart) { showPowerMenu() },
@@ -4192,14 +4038,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     )
 
     /** Force Quit: stops the app in front. Needs Shizuku; Home and MackDex are left alone. */
-    private fun forceQuitFrontApp() {
-        val target = frontAppPackage()
-        if (target == null || target == packageName) return
-        serviceScope.launch {
-            if (ShizukuManager.exec("am force-stop $target").exitCode != 0) needsShizukuToast()
-        }
-    }
-
     /**
      * Fills the top bar with the menus a desktop's menu bar has. Android apps do not hand
      * their own menus to the system, so these hold the actions that work for any app.
@@ -4232,10 +4070,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     )
                 },
                 separator(),
-                MenuEntry(getString(R.string.gm_hide_app, name), "Ctrl+H") { minimizeFrontApp() },
+                MenuEntry(getString(R.string.gm_hide_app, name), "Ctrl+H") { windowActions.minimizeFront() },
                 item(R.string.gm_all_windows, action = allWindows),
                 separator(),
-                MenuEntry(getString(R.string.gm_quit_app, name), "Ctrl+Q") { closeFrontApp() }
+                MenuEntry(getString(R.string.gm_quit_app, name), "Ctrl+Q") { windowActions.closeFront() }
             ))
         }
         val menus: List<Pair<Int, () -> List<MenuEntry>>> = listOf(
@@ -4248,7 +4086,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 ) else listOf(
                     item(R.string.gm_new_window, "Ctrl+N") { launchApp(null, target, newInstance = true) },
                     separator(),
-                    item(R.string.gm_close_window, "Ctrl+W") { closeFrontApp() }
+                    item(R.string.gm_close_window, "Ctrl+W") { windowActions.closeFront() }
                 )
             },
             R.string.gm_edit to {
@@ -4265,7 +4103,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             },
             R.string.gm_view to {
                 listOfNotNull(
-                    item(R.string.gm_toggle_full_screen) { toggleMaximize() }.takeIf { front() != null },
+                    item(R.string.gm_toggle_full_screen) { windowActions.toggleMaximize() }.takeIf { front() != null },
                     separator().takeIf { front() != null },
                     item(R.string.gm_show_desktop, action = home),
                     item(R.string.gm_all_windows, action = allWindows)
@@ -4274,7 +4112,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             R.string.gm_go to {
                 listOf(
                     item(R.string.win_back, "Alt+Left") { performGlobalAction(GLOBAL_ACTION_BACK) },
-                    item(R.string.win_forward, "Alt+Right") { goForward() },
+                    item(R.string.win_forward, "Alt+Right") { windowActions.goForward() },
                     separator(),
                     item(R.string.gm_home, action = home),
                     item(R.string.win_recents, action = allWindows)
@@ -4282,13 +4120,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             },
             R.string.gm_window to {
                 listOf(
-                    item(R.string.gm_minimize, "Ctrl+M") { minimizeFrontApp() },
-                    item(R.string.gm_zoom) { toggleMaximize() },
+                    item(R.string.gm_minimize, "Ctrl+M") { windowActions.minimizeFront() },
+                    item(R.string.gm_zoom) { windowActions.toggleMaximize() },
                     separator(),
                     item(R.string.gm_all_windows, action = allWindows),
                     item(R.string.gm_app_switcher, "Cmd+Tab") { showAppSwitcher() },
                     separator(),
-                    item(R.string.gm_close_window, "Ctrl+W") { closeFrontApp() }
+                    item(R.string.gm_close_window, "Ctrl+W") { windowActions.closeFront() }
                 )
             },
             R.string.gm_help to {
