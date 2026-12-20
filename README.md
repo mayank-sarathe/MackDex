@@ -223,11 +223,15 @@ MackDex controls windows through Android's own debug link (the one `adb` uses), 
 
 You need **Android 11 or newer** and the APK from the [Releases page](https://github.com/mayank-sarathe/MackDex/releases).
 
-**1. Install**
-- Download `MackDex-0.2.0.apk` and open it. If Android asks, allow installs from your browser or files app.
+> **Full step-by-step guide with every screen you will see: [docs/INSTALL.md](docs/INSTALL.md).**
+> Short version below. If Google Play Protect blocks the install, the guide says what to do.
 
-**2. Give the two basic permissions**
-- Open MackDex. It asks for **Display over other apps** and for the **MackDex accessibility service**. Turn both on.
+**1. Install**
+- Download the APK from the Releases page and open it from your browser's download list. Chrome warns "File might be harmful": tap **Download anyway**. If Android asks, allow installs from your browser.
+
+**2. Give the permissions**
+- Open MackDex and read **Before you start**. Tap **Open app settings** and switch on **Allow restricted settings** (needed after installing from a file), then come back, tap **Continue** and allow notifications.
+- Then grant the four required permissions: **Display over other apps**, **Accessibility service**, **Recent apps** and **Notification access**.
 
 **3. Choose your desktop**
 - The first time the desktop starts it asks: macOS, Windows 11, Windows 10 or ChromeOS. You can change it later in Appearance.
@@ -240,8 +244,8 @@ You need **Android 11 or newer** and the APK from the [Releases page](https://gi
 <sub>Shown on HyperOS 3. The panel looks different on other Android versions, but the tile is the same.</sub>
 
 **5. Recommended: pair once for the full experience**
-- Open **Settings, Developer options** and turn on **Wireless debugging**. (To show Developer options, tap Build number seven times.)
-- In MackDex, open the permissions dialog and tap the **advanced access** button. Follow the steps: choose *Pair device with pairing code* and type the six-digit code into the MackDex notification.
+- Allow restricted settings and notifications first (step 2), and connect to Wi-Fi. Turn on Developer options (tap Build number seven times).
+- In MackDex, open the permissions dialog, **Optional**, **Advanced access**, **Grant**, and tap **Type the code in a notification**. Turn on **Wireless debugging**, choose *Pair device with pairing code*, then pull down the notification shade and type the six-digit code into the MackDex notification. Do not leave the pairing dialog before typing it.
 - MackDex pairs, grants its remaining permissions and starts its helper. Done.
 
 Prefer a computer? Run these once instead of step 5:

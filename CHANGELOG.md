@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The "Before you start" text now says where "Allow restricted settings" is on Xiaomi.
+- New install guide: docs/INSTALL.md, written from a clean install of 0.2.4 from GitHub.
+
 ## 0.2.4 (2026-12-20)
 
 - **First-run welcome dialog.** Before the permission list, MackDex now explains what it asks for and why, has an "Open app settings" button for Android's "Allow restricted settings" step (needed after installing from a downloaded file), and asks to allow notifications up front.
