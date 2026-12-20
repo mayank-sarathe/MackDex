@@ -31,7 +31,7 @@ object EngineMain {
     const val OP_WIFI_ENABLE = 7
 
     /** Raised whenever the conversation with the app changes, so an older helper left running is replaced. */
-    const val PROTOCOL = 5
+    const val PROTOCOL = 6
     private const val SERVICE_CLASS = "io.github.mackdex.services.DockService"
     private const val DESKTOP_CLASS = "io.github.mackdex.activities.LauncherActivity"
 
@@ -182,7 +182,7 @@ object EngineMain {
                 if (++gone < 2) continue
                 // MackDex was uninstalled: leave. Asked several times, so one failed command is not taken for it.
                 val path = sh("pm path $pkg 2>/dev/null; true")
-                if (path != null && path.isEmpty()) { if (++notInstalled >= 3) Runtime.getRuntime().halt(0); continue }
+                if (path != null && path.isEmpty()) { if (++notInstalled >= 3) { restoreNavigation(pkg); Runtime.getRuntime().halt(0) }; continue }
                 notInstalled = 0
                 val home = sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
                     ?.lines()?.lastOrNull().orEmpty()
@@ -214,6 +214,27 @@ object EngineMain {
                 System.err.println("watch: $e")
             }
         }
+    }
+
+    /**
+     * MackDex is gone. If desktop mode had switched navigation to buttons, put the user's own style back
+     * (the app wrote it to a file for this): Xiaomi's gesture switch, or the standard navigation overlay.
+     * Xiaomi changes navigation a moment after the home screen changes, so the value is written, checked
+     * and written again a few times.
+     */
+    private fun restoreNavigation(pkg: String) {
+        val file = java.io.File("/data/local/tmp/mackdex_restore_$pkg")
+        val lines = try { file.readLines() } catch (e: Throwable) { return }
+        val fsg = lines.firstOrNull { it.startsWith("fsg=") }?.removePrefix("fsg=")?.trim()?.toIntOrNull()
+        val overlay = lines.firstOrNull { it.startsWith("overlay=") }?.removePrefix("overlay=")?.trim()
+            ?.takeIf { it.startsWith("com.android.internal.systemui.navbar.") && it.all { c -> c.isLetterOrDigit() || c == '.' } }
+        System.err.println("MackDex was uninstalled; restoring navigation (fsg=$fsg overlay=$overlay)")
+        repeat(4) {
+            if (fsg != null && sh("settings get global force_fsg_nav_bar") != fsg.toString()) sh("settings put global force_fsg_nav_bar $fsg")
+            if (overlay != null) sh("cmd overlay enable-exclusive --category $overlay")
+            try { Thread.sleep(1_500) } catch (_: InterruptedException) {}
+        }
+        try { file.delete() } catch (_: Throwable) {}
     }
 
     private fun service(name: String): IBinder? = synchronized(services) {

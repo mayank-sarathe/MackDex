@@ -140,19 +140,22 @@ class HelperActivity : AppCompatActivity() {
         card.addView(button(R.string.helper_view_command) {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.helper_view_command)
-                .setMessage(
-                    "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS\n" +
-                        "adb shell settings put global enable_freeform_support 1"
-                )
+                .setMessage(computerCommands())
                 .setPositiveButton(android.R.string.ok, null)
                 .setNeutralButton(R.string.helper_copy) { _, _ ->
                     val cm = getSystemService(android.content.ClipboardManager::class.java)
-                    cm.setPrimaryClip(android.content.ClipData.newPlainText("adb", "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS\nadb shell settings put global enable_freeform_support 1"))
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("adb", computerCommands()))
                 }
                 .show().also { d -> d.findViewById<TextView>(android.R.id.message)?.apply { typeface = Typeface.MONOSPACE; setTextIsSelectable(true) } }
         })
         return card
     }
+
+    /** What to run once from a computer. `tcpip` lets MackDex reach the debug daemon without Wireless debugging. */
+    private fun computerCommands() =
+        "adb shell pm grant $packageName android.permission.WRITE_SECURE_SETTINGS\n" +
+            "adb shell settings put global enable_freeform_support 1\n" +
+            "adb tcpip 5555"
 
     private fun showStatus(running: Boolean, shell: Boolean) {
         if (running) {

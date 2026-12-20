@@ -263,7 +263,15 @@ object AdbShell {
 
     fun keyPair(context: Context): KeyPair = key(context)
 
-    private fun key(context: Context): KeyPair {
+    @Volatile private var cachedKey: KeyPair? = null
+
+    /**
+     * The key, read from private storage once. Synchronised: two threads asking at the same time when no
+     * key exists yet (a connection check and a pairing, say) must not each make a different one, or the one
+     * that was paired would be overwritten by the other.
+     */
+    @Synchronized private fun key(context: Context): KeyPair {
+        cachedKey?.let { return it }
         val file = File(context.filesDir, "adb_key")
         if (file.exists()) {
             try {
@@ -272,15 +280,34 @@ object AdbShell {
                 val priv = KeyFactory.getInstance("RSA").generatePrivate(PKCS8EncodedKeySpec(bytes.copyOfRange(4, 4 + len)))
                 val pubBytes = bytes.copyOfRange(4 + len, bytes.size)
                 val pub = KeyFactory.getInstance("RSA").generatePublic(java.security.spec.X509EncodedKeySpec(pubBytes))
-                return KeyPair(pub, priv)
+                return KeyPair(pub, priv).also { cachedKey = it }
             } catch (e: Exception) { Log.w(TAG, "Stored key unreadable, making a new one", e) }
         }
         val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
         val priv = pair.private.encoded; val pub = pair.public.encoded
         file.writeBytes(ByteBuffer.allocate(4).putInt(priv.size).array() + priv + pub)
         file.setReadable(false, false); file.setReadable(true, true)
+        cachedKey = pair
         return pair
     }
+
+    /** This install's public key as the debug daemon lists it (base64, without the name). */
+    private fun ownKeyBase64(context: Context): String = String(publicKeyBlob(key(context))).substringBefore(' ')
+
+    /**
+     * Forgets every older "mackdex@tablet" in the Paired devices list, so reinstalling does not leave a
+     * new entry behind each time. Needs shell access; blocks; run off the main thread. Returns how many were removed.
+     */
+    fun forgetOldPairings(context: Context): Int = synchronized(tidyLock) { forgetOldPairingsLocked(context) }
+
+    private val tidyLock = Any()
+
+    private fun forgetOldPairingsLocked(context: Context): Int = try {
+        val apk = context.applicationInfo.sourceDir
+        val out = run("CLASSPATH=$apk app_process /system/bin io.github.mackdex.engine.PairedDevices ${ownKeyBase64(context)}", 15_000).text.trim()
+        Log.i(TAG, "Paired devices tidy-up (own key ${ownKeyBase64(context).take(12)}..): $out")
+        out.removePrefix("removed ").substringBefore(',').toIntOrNull() ?: 0
+    } catch (e: Exception) { Log.w(TAG, "Paired devices tidy-up failed: ${e.javaClass.simpleName}"); 0 }
 
     private fun sign(key: KeyPair, token: ByteArray): ByteArray =
         Signature.getInstance("NONEwithRSA").run {

@@ -82,14 +82,14 @@ object AdbPairing {
     fun discoverPort(context: Context, serviceType: String, timeoutMs: Long = 4_000): Int? {
         val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
         val latch = CountDownLatch(1)
-        var found: Int? = null
+        val found = java.util.concurrent.atomic.AtomicInteger(0)
         val resolveListener = object : NsdManager.ResolveListener {
             override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
             override fun onServiceResolved(info: NsdServiceInfo) {
                 // Any device on the network with Wireless debugging on announces the same service.
                 // Only this device's own is of use: its port is the one tried on localhost.
                 if (!isThisDevice(info)) return
-                found = info.port; latch.countDown()
+                found.set(info.port); latch.countDown()
             }
         }
         val discovery = object : NsdManager.DiscoveryListener {
@@ -109,7 +109,7 @@ object AdbPairing {
         } finally {
             try { nsd.stopServiceDiscovery(discovery) } catch (_: Exception) {}
         }
-        return found
+        return found.get().takeIf { it != 0 }
     }
 
     @Suppress("DEPRECATION")

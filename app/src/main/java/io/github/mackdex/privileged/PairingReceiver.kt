@@ -16,6 +16,8 @@ import io.github.mackdex.R
  */
 class PairingReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // A second reply while one is still being worked on must not start a second pairing with the same code.
+        if (!busy.compareAndSet(false, true)) return
         val code = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_CODE)?.toString()?.trim().orEmpty()
         // Pairing, connecting and starting the helper take longer than the ~10 s a broadcast may hold
         // goAsync(), and Android kills the app with an ANR if it is held longer. The work runs on its own
@@ -28,16 +30,22 @@ class PairingReceiver : BroadcastReceiver() {
                 if (port == null) { show(context, context.getString(R.string.pair_no_port), true); return@Thread }
                 val message = try {
                     if (!AdbPairing.pair(context, port, code)) context.getString(R.string.pair_failed)
-                    else if (AdbShell.connectNow(context)) { io.github.mackdex.engine.Engine.ensureStarted(context); context.getString(R.string.pair_connected) }
+                    else if (AdbShell.connectNow(context)) {
+                        io.github.mackdex.engine.Engine.ensureStarted(context)
+                        AdbShell.forgetOldPairings(context)
+                        context.getString(R.string.pair_connected)
+                    }
                     else context.getString(R.string.pair_paired_not_connected)
                 } catch (e: AdbPairing.WrongCode) { context.getString(R.string.pair_wrong_code) }
                   catch (e: Exception) { context.getString(R.string.pair_failed) + " (" + e.javaClass.simpleName + ")" }
                 show(context, message, false)
             } catch (e: Exception) { show(context, context.getString(R.string.pair_failed) + " (" + e.javaClass.simpleName + ")", false) }
+            finally { busy.set(false) }
         }.start()
     }
 
     companion object {
+        private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
         private const val CHANNEL = "pairing"
         private const val ID = 7301
         const val KEY_CODE = "code"

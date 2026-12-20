@@ -61,7 +61,7 @@ Before you begin: connect to Wi-Fi, allow restricted settings and notifications 
 5. Pull down the notification shade, expand the MackDex notification, tap **Enter code**, type the six digits and press Enter.
 6. The notification says "Pairing...". After about 20 seconds the helper starts. The MackDex Helper page says **MackDex Helper is running**, and Advanced access and **Write secure settings** show a tick under **Optional**. If it does not start by itself, tap **Start** on the page; the Starter window shows what happens.
 
-No Wi-Fi debugging on your device? The page's **Start by connecting to a computer** card shows the two adb commands to run once.
+No Wi-Fi debugging on your device? The page's **Start by connecting to a computer** card shows the three adb commands to run once (the last one, `adb tcpip 5555`, is what lets MackDex reach the debug daemon). If Android asks "Allow USB debugging?" for MackDex, tap Allow.
 
 If the notification does not appear, check that MackDex is allowed to send notifications (step 3).
 

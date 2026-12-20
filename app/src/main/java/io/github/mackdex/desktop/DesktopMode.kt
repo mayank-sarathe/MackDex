@@ -24,6 +24,7 @@ object DesktopMode {
     private const val KEY_PREVIOUS_HOME = "desktop_mode_previous_home"
     private const val KEY_PREVIOUS_GESTURES = "desktop_mode_previous_gestures"
     private const val KEY_PREVIOUS_NAV_MODE = "desktop_mode_previous_nav_mode"
+    private const val KEY_NAV_SAVED = "desktop_mode_nav_saved"
 
     // Xiaomi turns full-screen gestures off when a third-party launcher becomes the default
     // and does not turn them back on afterwards, so the value is saved and put back.
@@ -57,13 +58,24 @@ object DesktopMode {
         if (!ShizukuManager.hasPermission) return Result.NeedsShizuku
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         val previous = currentHome(context)?.takeIf { it.packageName != context.packageName }
-        val gestures = readGestures(context)
-        val navMode = if (gestures == null) readNavMode(context) else null
-        prefs.edit {
-            if (previous != null) putString(KEY_PREVIOUS_HOME, previous.flattenToString())
-            if (gestures != null) putInt(KEY_PREVIOUS_GESTURES, gestures)
-            if (navMode != null) putInt(KEY_PREVIOUS_NAV_MODE, navMode)
+        // The user's own navigation settings are saved once, the first time. If they were saved again on every
+        // switch, a restore that did not hold (or an uninstall in between) would leave the changed value behind
+        // and the next switch would then store that as the "original".
+        if (!prefs.getBoolean(KEY_NAV_SAVED, false)) {
+            val gestures = readGestures(context)
+            val navMode = if (gestures == null) readNavMode(context) else null
+            prefs.edit {
+                putBoolean(KEY_NAV_SAVED, true)
+                if (gestures != null) putInt(KEY_PREVIOUS_GESTURES, gestures)
+                if (navMode != null) putInt(KEY_PREVIOUS_NAV_MODE, navMode)
+            }
         }
+        if (previous != null) prefs.edit { putString(KEY_PREVIOUS_HOME, previous.flattenToString()) }
+        val gestures = prefs.getInt(KEY_PREVIOUS_GESTURES, -1).takeIf { it >= 0 }
+        val navMode = prefs.getInt(KEY_PREVIOUS_NAV_MODE, -1).takeIf { it >= 0 }
+        // Also written where the helper can read it: if MackDex is uninstalled while navigation is on buttons,
+        // the helper puts it back (nothing in the app can run after it is removed).
+        writeRestoreFile(context, gestures, navMode)
 
         val mine = ComponentName(context, LauncherActivity::class.java)
         setHome(context, mine)?.let { return it }
@@ -91,8 +103,12 @@ object DesktopMode {
             ?: return Result.Failure("No other home screen app is installed")
 
         setHome(context, previous)?.let { return it }
-        restoreGestures(prefs.getInt(KEY_PREVIOUS_GESTURES, -1).takeIf { it >= 0 })
+        // Xiaomi changes navigation a moment after the home screen changes, so a single write can be overwritten:
+        // write, wait, check, and write again.
+        keepGestures(context, prefs.getInt(KEY_PREVIOUS_GESTURES, -1).takeIf { it >= 0 })
         restoreStockNavigation(prefs.getInt(KEY_PREVIOUS_NAV_MODE, -1).takeIf { it >= 0 })
+        prefs.edit { remove(KEY_NAV_SAVED); remove(KEY_PREVIOUS_GESTURES); remove(KEY_PREVIOUS_NAV_MODE) }
+        ShizukuManager.exec("rm -f ${restoreFile(context)}")
         try {
             DeviceUtils.disableService(context)
         } catch (e: SecurityException) {
@@ -109,6 +125,22 @@ object DesktopMode {
         if (currentHome(context) == home) return null
         Log.w(TAG, "Home screen did not change: ${result.describeFailure()}")
         return Result.Failure("The system refused to change the home screen")
+    }
+
+    private fun restoreFile(context: Context) = "/data/local/tmp/mackdex_restore_${context.packageName}"
+
+    /** What the helper needs to put navigation back after an uninstall: one `name=value` per line. */
+    private suspend fun writeRestoreFile(context: Context, gestures: Int?, navMode: Int?) {
+        val lines = buildList {
+            if (gestures != null) add("fsg=$gestures")
+            if (navMode != null) add("overlay=" + when (navMode) {
+                NAV_GESTURE -> OVERLAY_GESTURE
+                NAV_TWO_BUTTON -> OVERLAY_TWO_BUTTON
+                else -> OVERLAY_THREE_BUTTON
+            })
+        }
+        if (lines.isEmpty()) return
+        ShizukuManager.exec("printf '%s\\n' ${lines.joinToString(" ") { "'$it'" }} > ${restoreFile(context)}")
     }
 
     /** Xiaomi's own full-screen-gesture switch. Null on every other device. */

@@ -474,8 +474,20 @@ class AccountActivity : AppCompatActivity() {
         content.addView(hero, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
         addGroup(group(
-            row(R.drawable.ic_user, 0xFF3A3A3E.toInt(), getString(R.string.about_creator_name),
-                getString(R.string.about_creator_alias)),
+            LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(16), dp(16), dp(8))
+                addView(ImageView(this@AccountActivity).apply {
+                    setImageResource(R.drawable.default_profile); scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF111113.toInt()) }
+                    clipToOutline = true
+                    contentDescription = getString(R.string.about_creator_name)
+                }, LinearLayout.LayoutParams(dp(72), dp(72)).apply { marginEnd = dp(16) })
+                val names = LinearLayout(this@AccountActivity).apply { orientation = LinearLayout.VERTICAL }
+                names.addView(text(getString(R.string.about_creator_name), 18f, bold = true))
+                names.addView(text(getString(R.string.about_creator_alias), 12.5f, 0xFF9A9AA0.toInt()))
+                addView(names, LinearLayout.LayoutParams(0, -2, 1f))
+            },
             LinearLayout(this).apply {
                 setPadding(dp(16), dp(4), dp(16), dp(16))
                 addView(text(getString(R.string.about_blurb), 13.5f, 0xFFC4C4C8.toInt()))

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Navigation style is put back.** Desktop mode switches to button navigation to keep room for the dock. Switching it off from the Control Center tile now checks that your gestures (or buttons) really came back and writes them again if Xiaomi overwrote them. Uninstalling MackDex while desktop mode is on also restores them: the helper does it a few seconds after the app is gone. Your original setting is saved once, so a switch that did not restore cannot replace it with the changed value.
+- **No more duplicate "mackdex@tablet" entries** under Wireless debugging, Paired devices. Every install has its own key, so every reinstall left another entry. MackDex now removes its own older entries when the helper starts (and after pairing). It only removes entries named mackdex@..., never the key it is using, and checks that each removal worked. The key itself stays in the app's private storage; it is deliberately not saved anywhere that survives an uninstall, because anyone who got hold of it would have shell access to the device.
+- **Computer start fixed.** The Helper page showed two commands, which was not enough: without `adb tcpip 5555` MackDex has no way to reach the debug daemon. It now shows three and says to tap Allow if Android asks.
+- Leaks and races fixed in the pairing and adb code: two threads could create two different adb keys at once, the TLS certificate was re-signed for every command, a second reply to the pairing notification could start a second pairing, and the discovered port was shared between threads unsafely.
+- New default profile photo and About photo.
+
 ## 0.2.5 (2026-12-20)
 
 - **New MackDex Helper page** (Settings, Advanced, MackDex Helper; also opens from Advanced access). It shows whether the helper is running (version and how it was started) and has the two ways to start it: via Wireless debugging on the device itself (Step-by-step guide, Pairing, Start, with a Starter window that shows what happens) or from a computer (View command). It replaces the old pairing screen. "Check everything" is on it.

@@ -253,7 +253,10 @@ Prefer a computer? Run these once instead of step 5:
 ```
 adb shell pm grant io.github.mackdex android.permission.WRITE_SECURE_SETTINGS
 adb shell settings put global enable_freeform_support 1
+adb tcpip 5555
 ```
+
+The third command is what lets MackDex reach the debug daemon without Wireless debugging. If Android asks "Allow USB debugging?" for MackDex, tap Allow. Run `adb tcpip 5555` last: it restarts the daemon, and any older, half-finished request is cleared with it.
 
 ### Using it with a TV or monitor
 
@@ -307,7 +310,7 @@ The APK is written to `app/build/outputs/apk/debug/`.
 - **Discord:** [join the community](https://discord.gg/jEbw6UYEkN) to chat with other users and the developer.
 - **Bugs and ideas:** [open an issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose), or use Contact inside MackDex, which opens the same form.
 - **Contributing:** read [CONTRIBUTING.md](CONTRIBUTING.md) first.
-- **Developer:** Mayank Sarathe (Dynamic_Mack) on [GitHub](https://github.com/mayank-sarathe), [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe).
+- **Developer:** <img src="docs/author.png" width="20" height="20" alt="" align="center"> Mayank Sarathe (Dynamic_Mack) on [GitHub](https://github.com/mayank-sarathe), [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe).
 
 ## Credits and licence
 

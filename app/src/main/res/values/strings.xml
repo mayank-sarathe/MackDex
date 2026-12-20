@@ -736,7 +736,7 @@
     <string name="helper_start">Start</string>
     <string name="helper_starter">Starter</string>
     <string name="helper_computer_title">Start by connecting to a computer</string>
-    <string name="helper_computer_text">For devices where Wireless debugging is not available, run two commands once from a computer with adb. MackDex then starts the helper by itself.</string>
+    <string name="helper_computer_text">For devices where Wireless debugging is not available, run these three commands once from a computer with adb. When Android asks to allow USB debugging for MackDex, tap Always allow. MackDex then starts the helper by itself.</string>
     <string name="helper_view_command">View command</string>
     <string name="helper_copy">Copy</string>
     <string name="pair_title">Set up MackDex access</string>

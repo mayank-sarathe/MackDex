@@ -27,7 +27,18 @@ import javax.net.ssl.X509ExtendedTrustManager
 internal object AdbTls {
     private const val ALIAS = "mackdex"
 
-    fun context(key: KeyPair): SSLContext {
+    @Volatile private var cached: Pair<KeyPair, SSLContext>? = null
+
+    /**
+     * Built once per key. Making the certificate means an RSA signature and a new Conscrypt provider, which
+     * was repeated for every command sent over Wireless debugging.
+     */
+    @Synchronized fun context(key: KeyPair): SSLContext {
+        cached?.let { if (it.first === key) return it.second }
+        return build(key).also { cached = key to it }
+    }
+
+    private fun build(key: KeyPair): SSLContext {
         val signer = JcaContentSignerBuilder("SHA256withRSA").build(key.private)
         val built = X509v3CertificateBuilder(
             X500Name("CN=00"), BigInteger.ONE, Date(0), Date(2461449600L * 1000), Locale.ROOT,
