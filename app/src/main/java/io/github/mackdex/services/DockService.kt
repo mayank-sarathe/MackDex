@@ -1080,56 +1080,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     }
 
-    private fun getAppActions(app: App): ArrayList<Action> {
-        val actions = ArrayList<Action>()
-        if (DeepShortcutManager.hasHostPermission(context)) {
-            if (!DeepShortcutManager.getShortcuts(app.packageName, context).isNullOrEmpty())
-                actions.add(Action(R.drawable.ic_shortcuts, getString(R.string.shortcuts)))
-        }
-        actions.add(Action(R.drawable.ic_manage, getString(R.string.manage)))
-        actions.add(Action(R.drawable.ic_launch_mode, getString(R.string.open_as)))
-        if (DeviceUtils.getDisplays(this).size > 1)
-            actions.add(Action(R.drawable.ic_add_to_desktop, getString(R.string.launch_in)))
-        if (AppUtils.isPinned(context, app, AppUtils.PINNED_LIST))
-            actions.add(Action(R.drawable.ic_remove_favorite, getString(R.string.remove)))
-        if (getPinActions(app).isNotEmpty())
-            actions.add(Action(R.drawable.ic_pin, getString(R.string.add_to)))
-        if (AppFolders.isEnabled(sharedPreferences))
-            actions.add(Action(R.drawable.ic_folder, getString(R.string.move_to_folder)))
-
-        return actions
-    }
-
-    private fun getDockAppActions(app: DockApp): ArrayList<Action> {
-        val actions = ArrayList<Action>()
-        if (AppUtils.isPinned(this, app, AppUtils.DOCK_PINNED_LIST)) {
-            actions.add(Action(R.drawable.ic_unpin, getString(R.string.unpin)))
-            actions.add(Action(R.drawable.ic_arrow_right, getString(R.string.move)))
-        } else
-            actions.add(Action(R.drawable.ic_pin, getString(R.string.pin)))
-
-        if (app.tasks.isNotEmpty() && app.tasks[0].id != -1 && DeviceUtils.hasShizukuPermission()) {
-            if (app.tasks[0].windowingMode == WINDOWING_MODE_FREEFORM) {
-                actions.add(Action(R.drawable.ic_launch_mode, getString(R.string.resize)))
-                actions.add(Action(R.drawable.ic_snap_top, getString(R.string.snap)))
-            }
-            actions.add(Action(R.drawable.ic_close, getString(R.string.close)))
-        }
-        return actions
-    }
-
-    private fun getPinActions(app: App): ArrayList<Action> {
-        val actions = ArrayList<Action>()
-        if (!AppUtils.isPinned(context, app, AppUtils.PINNED_LIST))
-            actions.add(Action(R.drawable.ic_add_favorite, getString(R.string.favorites)))
-        if (!AppUtils.isPinned(context, app, AppUtils.DESKTOP_LIST))
-            actions.add(Action(R.drawable.ic_add_to_desktop, getString(R.string.desktop)))
-        if (!AppUtils.isPinned(context, app, AppUtils.DOCK_PINNED_LIST))
-            actions.add(Action(R.drawable.ic_pin, getString(R.string.dock)))
-
-        return actions
-    }
-
     /**
      * Clicking the dock icon of the app in front minimises it, like the minus button; the
      * next click brings it back. True when the click was used up that way.
@@ -1195,7 +1145,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     override fun onDockAppLongClicked(app: DockApp, view: View) {
         if (app.packageName == TERMINAL_KEY) return
-        showDockAppContextMenu(app, view)
+        contextMenus.showDockApp(app, view)
     }
 
     override fun onAppClicked(app: App, item: View) {
@@ -1214,7 +1164,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     override fun onAppLongClicked(app: App, view: View) {
         if (dragGhost != null || isFolder(app) || SystemClock.uptimeMillis() - lastDragEndAt < 600) return
         if (app.packageName != "$packageName.calc") {
-            showAppContextMenu(app, view)
+            contextMenus.showApp(app, view)
         }
     }
 
@@ -1640,6 +1590,30 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         override fun minimizeFrontApp() = this@DockService.minimizeFrontApp()
         override fun tileFrontApp(mode: String) = this@DockService.tileFrontApp(mode)
     })
+
+    private val contextMenus: AppContextMenus by lazy {
+        AppContextMenus(context, sharedPreferences, object : AppContextMenus.Host {
+            override val windowManager get() = this@DockService.windowManager
+            override val layout get() = shellLayout
+            override val dockHeight get() = this@DockService.dockHeight
+            override val preferSecondaryDisplay get() = this@DockService.preferSecondaryDisplay
+            override val dockPinned get() = isPinned
+            override val appMenuVisible get() = this@DockService.appMenuVisible
+            override fun hideAppMenu() = this@DockService.hideAppMenu()
+            override fun loadPinnedApps() = this@DockService.loadPinnedApps()
+            override fun loadFavoriteApps() = this@DockService.loadFavoriteApps()
+            override fun updateRunningTasks() = this@DockService.updateRunningTasks()
+            override fun updateAppMenu() = this@DockService.updateAppMenu()
+            override fun resizeTask(taskId: Int, bounds: android.graphics.Rect) { activityManagerWrapper?.resizeTask(taskId, bounds) }
+            override fun removeTask(taskId: Int) { activityManagerWrapper?.removeTask(taskId) }
+            override fun desktopAppPinned() {
+                sendBroadcast(Intent(DOCK_SERVICE_ACTION).setPackage(packageName).putExtra("action", DESKTOP_APP_PINNED))
+            }
+            override fun launchApp(mode: String?, packageName: String?, intent: Intent?, app: App?, displayId: Int, newInstance: Boolean) {
+                this@DockService.launchApp(mode, packageName, intent, app, displayId, newInstance)
+            }
+        })
+    }
 
     private val altShortcuts: AltShortcuts by lazy {
         AltShortcuts(sharedPreferences, object : AltShortcuts.Actions {
@@ -2344,313 +2318,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun showDockAppContextMenu(app: DockApp, anchor: View) {
-        val view = LayoutInflater.from(context).inflate(R.layout.task_list, null)
-        ColorUtils.applyMainColor(context, sharedPreferences, view)
-        val layoutParams = Utils.makeWindowParams(-2, -2, context, preferSecondaryDisplay)
-        view.setBackgroundResource(R.drawable.round_rect)
-        ColorUtils.applyMainColor(context, sharedPreferences, view)
-        if (shellLayout.hasPanels) view.setBackgroundResource(io.github.mackdex.desktop.WinStyle(shellLayout).panel)
-        layoutParams.gravity = Gravity.BOTTOM or Gravity.START
-        layoutParams.flags =
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-        layoutParams.y = Utils.dpToPx(context, 2) + dockHeight
-        val location = IntArray(2)
-        anchor.getLocationOnScreen(location)
-        layoutParams.x = location[0]
-        view.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_OUTSIDE)
-                windowManager.removeView(view)
-
-            false
-        }
-        val actionsLv = view.findViewById<ListView>(R.id.tasks_lv)
-        actionsLv.adapter = AppActionsAdapter(context, getDockAppActions(app))
-        // "Left" and "Right" appear in two submenus: moving the icon and snapping the window.
-        var snapMenuOpen = false
-        actionsLv.setOnItemClickListener { adapterView, _, position, _ ->
-            if (adapterView.getItemAtPosition(position) is Action) {
-                val action = adapterView.getItemAtPosition(position) as Action
-                if (snapMenuOpen && (action.text == getString(R.string.left) || action.text == getString(R.string.right))) {
-                    val side = if (action.text == getString(R.string.left)) "tiled-left" else "tiled-right"
-                    activityManagerWrapper?.resizeTask(app.tasks[0].id, AppUtils.makeLaunchBounds(this, side, dockHeight))
-                    windowManager.removeView(view)
-                    return@setOnItemClickListener
-                }
-                snapMenuOpen = action.text == getString(R.string.snap)
-                if (action.text == getString(R.string.pin) || action.text == getString(R.string.unpin)) {
-                    if (AppUtils.isPinned(context, app, AppUtils.DOCK_PINNED_LIST))
-                        AppUtils.unpinApp(
-                            context,
-                            app.packageName,
-                            AppUtils.DOCK_PINNED_LIST
-                        ) else
-                        AppUtils.pinApp(context, app, AppUtils.DOCK_PINNED_LIST)
-                    loadPinnedApps()
-                    if (isPinned)
-                        updateRunningTasks()
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.left)) {
-                    AppUtils.moveApp(this, app, AppUtils.DOCK_PINNED_LIST, 0)
-                    loadPinnedApps()
-                    updateRunningTasks()
-                } else if (action.text == getString(R.string.right)) {
-                    AppUtils.moveApp(this, app, AppUtils.DOCK_PINNED_LIST, 1)
-                    loadPinnedApps()
-                    updateRunningTasks()
-                } else if (action.text == getString(R.string.move)) {
-                    val actions = ArrayList<Action>()
-                    actions.add(Action(R.drawable.ic_arrow_back, ""))
-                    actions.add(Action(R.drawable.ic_arrow_back, getString(R.string.left)))
-                    actions.add(Action(R.drawable.ic_arrow_right, getString(R.string.right)))
-                    actionsLv.adapter = AppActionsAdapter(context, actions)
-                } else if (action.text == getString(R.string.resize)) {
-                    val actions = ArrayList<Action>()
-                    actions.add(Action(R.drawable.ic_arrow_back, ""))
-                    actions.add(Action(R.drawable.ic_standard, getString(R.string.standard)))
-                    actions.add(Action(R.drawable.ic_maximized, getString(R.string.maximized)))
-                    actions.add(Action(R.drawable.ic_portrait, getString(R.string.portrait)))
-                    actions.add(Action(R.drawable.ic_fullscreen, getString(R.string.fullscreen)))
-                    actionsLv.adapter = AppActionsAdapter(context, actions)
-                } else if (action.text == getString(R.string.snap)) {
-                    val actions = ArrayList<Action>()
-                    actions.add(Action(R.drawable.ic_arrow_back, ""))
-                    actions.add(Action(R.drawable.ic_snap_top, getString(R.string.top)))
-                    actions.add(Action(R.drawable.ic_snap_bottom, getString(R.string.bottom)))
-                    actions.add(Action(R.drawable.ic_snap_left, getString(R.string.left)))
-                    actions.add(Action(R.drawable.ic_snap_right, getString(R.string.right)))
-                    actionsLv.adapter = AppActionsAdapter(context, actions)
-                } else if (action.text == getString(R.string.standard)) {
-                    activityManagerWrapper?.resizeTask(
-                        app.tasks[0].id,
-                        AppUtils.makeLaunchBounds(this, "standard", dockHeight)
-                    )
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.maximized)) {
-                    activityManagerWrapper?.resizeTask(
-                        app.tasks[0].id,
-                        AppUtils.makeLaunchBounds(this, "maximized", dockHeight)
-                    )
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.portrait)) {
-                    activityManagerWrapper?.resizeTask(
-                        app.tasks[0].id,
-                        AppUtils.makeLaunchBounds(this, "portrait", dockHeight)
-                    )
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.fullscreen)) {
-                    activityManagerWrapper?.resizeTask(
-                        app.tasks[0].id,
-                        AppUtils.makeLaunchBounds(this, "fullscreen", dockHeight)
-                    )
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.top)) {
-                    activityManagerWrapper?.resizeTask(
-                        app.tasks[0].id,
-                        AppUtils.makeLaunchBounds(this, "tiled-top", dockHeight)
-                    )
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.bottom)) {
-                    activityManagerWrapper?.resizeTask(
-                        app.tasks[0].id,
-                        AppUtils.makeLaunchBounds(this, "tiled-bottom", dockHeight)
-                    )
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.close)) {
-                    activityManagerWrapper?.removeTask(app.tasks[0].id)
-                    windowManager.removeView(view)
-                } else if (action.text.isBlank()) {
-                    actionsLv.adapter = AppActionsAdapter(context, getDockAppActions(app))
-                }
-            }
-        }
-        windowManager.addView(view, layoutParams)
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun showAppContextMenu(app: App, anchor: View) {
-        val view = LayoutInflater.from(context).inflate(R.layout.task_list, null)
-        val layoutParams = Utils.makeWindowParams(-2, -2, context, preferSecondaryDisplay)
-        ColorUtils.applyMainColor(context, sharedPreferences, view)
-        layoutParams.gravity = Gravity.START or Gravity.TOP
-        layoutParams.flags =
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
-        val location = IntArray(2)
-        anchor.getLocationOnScreen(location)
-        layoutParams.x = location[0]
-        layoutParams.y = location[1] + Utils.dpToPx(context, anchor.measuredHeight / 2)
-        view.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_OUTSIDE)
-                windowManager.removeView(view)
-
-            false
-        }
-        val actionsLv = view.findViewById<ListView>(R.id.tasks_lv)
-        actionsLv.adapter = AppActionsAdapter(context, getAppActions(app))
-        var pickingFolder = false
-        actionsLv.setOnItemClickListener { adapterView, _, position, _ ->
-            if (adapterView.getItemAtPosition(position) is Action) {
-                val action = adapterView.getItemAtPosition(position) as Action
-                val pickedFolder = if (pickingFolder)
-                    AppFolder.values().firstOrNull { getString(it.titleRes) == action.text } else null
-                pickingFolder = false
-                if (pickedFolder != null) {
-                    AppFolders.setFolder(sharedPreferences, app.packageName, pickedFolder)
-                    updateAppMenu()
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.move_to_folder)) {
-                    val actions = ArrayList<Action>()
-                    actions.add(Action(R.drawable.ic_arrow_back, ""))
-                    for (folder in AppFolder.values())
-                        actions.add(Action(R.drawable.ic_folder, getString(folder.titleRes)))
-                    actionsLv.adapter = AppActionsAdapter(context, actions)
-                    pickingFolder = true
-                } else if (action.text == getString(R.string.manage)) {
-                    val actions = ArrayList<Action>()
-                    actions.add(Action(R.drawable.ic_arrow_back, ""))
-                    actions.add(Action(R.drawable.ic_info, getString(R.string.app_info)))
-                    if (sharedPreferences.getBoolean("enable_app_hiding_grid", false))
-                        actions.add(
-                            Action(
-                                R.drawable.ic_hide,
-                                getString(R.string.hide)
-                            )
-                        )
-                    if (!AppUtils.isSystemApp(
-                            context,
-                            app.packageName
-                        ) || sharedPreferences.getBoolean("allow_sysapp_uninstall", false)
-                    ) actions.add(Action(R.drawable.ic_uninstall, getString(R.string.uninstall)))
-                    if (sharedPreferences.getBoolean("allow_app_freeze", false))
-                        actions.add(
-                            Action(
-                                R.drawable.ic_freeze,
-                                getString(R.string.freeze)
-                            )
-                        )
-                    actionsLv.adapter = AppActionsAdapter(context, actions)
-                } else if (action.text == getString(R.string.shortcuts)) {
-                    actionsLv.adapter = AppShortcutAdapter(
-                        context,
-                        DeepShortcutManager.getShortcuts(app.packageName, context)!!
-                    )
-                } else if (action.text == "") {
-                    actionsLv.adapter = AppActionsAdapter(context, getAppActions(app))
-                } else if (action.text == getString(R.string.open_as)) {
-                    val actions = ArrayList<Action>()
-                    actions.add(Action(R.drawable.ic_arrow_back, ""))
-                    actions.add(Action(R.drawable.ic_standard, getString(R.string.standard)))
-                    actions.add(Action(R.drawable.ic_maximized, getString(R.string.maximized)))
-                    actions.add(Action(R.drawable.ic_portrait, getString(R.string.portrait)))
-                    actions.add(Action(R.drawable.ic_fullscreen, getString(R.string.fullscreen)))
-                    actionsLv.adapter = AppActionsAdapter(context, actions)
-                } else if (action.text == getString(R.string.add_to)) {
-                    val actions = ArrayList<Action>()
-                    actions.add(Action(R.drawable.ic_arrow_back, ""))
-                    actions.addAll(getPinActions(app))
-                    actionsLv.adapter = AppActionsAdapter(context, actions)
-                } else if (action.text == getString(R.string.launch_in)) {
-                    actionsLv.adapter = DisplaysAdapter(context, DeviceUtils.getDisplays(this))
-                } else if (action.text == getString(R.string.app_info)) {
-                    launchApp(
-                        null, null, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                            .setData("package:${app.packageName}".toUri())
-                    )
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.hide)) {
-                    val savedApps = sharedPreferences.getStringSet(
-                        "hidden_apps_grid",
-                        setOf()
-                    )!!
-                    val hiddenApps = mutableSetOf<String>()
-                    hiddenApps.addAll(savedApps)
-                    hiddenApps.add(app.packageName)
-
-                    sharedPreferences.edit {
-                        putStringSet("hidden_apps_grid", hiddenApps)
-                    }
-
-                    if (AppUtils.isPinned(this, app, AppUtils.PINNED_LIST))
-                        AppUtils.unpinApp(this, app.packageName, AppUtils.PINNED_LIST)
-                    if (AppUtils.isPinned(this, app, AppUtils.DOCK_PINNED_LIST))
-                        AppUtils.unpinApp(this, app.packageName, AppUtils.DOCK_PINNED_LIST)
-                    if (AppUtils.isPinned(this, app, AppUtils.DESKTOP_LIST))
-                        AppUtils.unpinApp(this, app.packageName, AppUtils.DESKTOP_LIST)
-                    updateAppMenu()
-                    loadFavoriteApps()
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.uninstall)) {
-                    AppUtils.uninstallApp(this, app.packageName)
-                    if (appMenuVisible)
-                        hideAppMenu()
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.freeze)) {
-                    val status = DeviceUtils.runAsRoot("pm disable ${app.packageName}")
-                    if (status != "error") Toast.makeText(
-                        context,
-                        R.string.app_frozen,
-                        Toast.LENGTH_SHORT
-                    ).show() else Toast.makeText(
-                        context,
-                        R.string.something_wrong,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    windowManager.removeView(view)
-                    if (appMenuVisible) hideAppMenu()
-                } else if (action.text == getString(R.string.favorites)) {
-                    AppUtils.pinApp(context, app, AppUtils.PINNED_LIST)
-                    windowManager.removeView(view)
-                    loadFavoriteApps()
-                } else if (action.text == getString(R.string.remove)) {
-                    AppUtils.unpinApp(context, app.packageName, AppUtils.PINNED_LIST)
-                    windowManager.removeView(view)
-                    loadFavoriteApps()
-                } else if (action.text == getString(R.string.desktop)) {
-                    AppUtils.pinApp(context, app, AppUtils.DESKTOP_LIST)
-                    sendBroadcast(
-                        Intent(DOCK_SERVICE_ACTION)
-                            .setPackage(packageName)
-                            .putExtra("action", DESKTOP_APP_PINNED)
-                    )
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.dock)) {
-                    AppUtils.pinApp(context, app, AppUtils.DOCK_PINNED_LIST)
-                    loadPinnedApps()
-                    updateRunningTasks()
-                    windowManager.removeView(view)
-                } else if (action.text == getString(R.string.standard)) {
-                    windowManager.removeView(view)
-                    launchApp("standard", app.packageName, null, app, newInstance = true)
-                } else if (action.text == getString(R.string.maximized)) {
-                    windowManager.removeView(view)
-                    launchApp("maximized", app.packageName, null, app, newInstance = true)
-                } else if (action.text == getString(R.string.portrait)) {
-                    windowManager.removeView(view)
-                    launchApp("portrait", app.packageName, null, app, newInstance = true)
-                } else if (action.text == getString(R.string.fullscreen)) {
-                    windowManager.removeView(view)
-                    launchApp("fullscreen", app.packageName, null, app, newInstance = true)
-                }
-            } else if (adapterView.getItemAtPosition(position) is ShortcutInfo) {
-                val shortcut = adapterView.getItemAtPosition(position) as ShortcutInfo
-                windowManager.removeView(view)
-                DeepShortcutManager.startShortcut(shortcut, context)
-            } else if (adapterView.getItemAtPosition(position) is Display) {
-                val display = adapterView.getItemAtPosition(position) as Display
-                windowManager.removeView(view)
-                launchApp(
-                    null,
-                    app.packageName,
-                    null,
-                    app,
-                    display.displayId,
-                    sharedPreferences.getBoolean("launch_new_instance_secondary", true)
-                )
-            }
-        }
-        windowManager.addView(view, layoutParams)
-    }
-
     override fun onSharedPreferenceChanged(p1: SharedPreferences, preference: String?) {
         if (preference == null)
             return
@@ -4837,6 +4504,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         safely { hideFolderPopup() }
         safely { banner.hide(false) }
         safely { power.hide() }
+        safely { contextMenus.close() }
         panelClosers.forEach { safely(it) }
         safely { startMenu?.hide() }
         safely { chromeLauncher?.hide() }
