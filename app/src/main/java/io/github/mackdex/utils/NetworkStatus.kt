@@ -35,6 +35,8 @@ class NetworkStatus(private val context: Context, private val lteLabel: () -> St
         val bars: Int,
         /** 5G, 4G, LTE+, 3G and so on; empty when there is no data link. */
         val type: String,
+        /** Wi-Fi signal, 0 to 4, or -1 when the device is not on Wi-Fi (or the system will not say). */
+        val wifiBars: Int,
         val carrier: String,
         val roaming: Boolean,
         val downBytesPerSecond: Double,
@@ -106,6 +108,8 @@ class NetworkStatus(private val context: Context, private val lteLabel: () -> St
         } catch (_: SecurityException) { simReady }
         val bars = if (inService) try { telephony?.signalStrength?.level ?: 0 } catch (_: SecurityException) { 0 } else 0
 
+        val wifiBars = if (link == Link.WIFI) wifiLevel(caps?.signalStrength) else -1
+
         return Snapshot(
             airplane = airplane,
             link = link,
@@ -115,6 +119,7 @@ class NetworkStatus(private val context: Context, private val lteLabel: () -> St
             inService = inService,
             bars = bars.coerceIn(0, 4),
             type = if (inService) networkType() else "",
+            wifiBars = wifiBars,
             carrier = if (simReady) telephony?.networkOperatorName.orEmpty() else "",
             roaming = inService && telephony?.isNetworkRoaming == true,
             downBytesPerSecond = down,
@@ -147,6 +152,16 @@ class NetworkStatus(private val context: Context, private val lteLabel: () -> St
     } catch (_: SecurityException) { "" }
 
     companion object {
+        /** Wi-Fi signal in dBm as bars: 4 from -55, 3 from -67, 2 from -78, 1 from -88, else 0. -1 when not known. */
+        fun wifiLevel(rssi: Int?): Int = when {
+            rssi == null || rssi == NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED -> -1
+            rssi >= -55 -> 4
+            rssi >= -67 -> 3
+            rssi >= -78 -> 2
+            rssi >= -88 -> 1
+            else -> 0
+        }
+
         /** Below this, in bytes a second, nothing is really moving. */
         const val IDLE_BPS = 1_000.0
 

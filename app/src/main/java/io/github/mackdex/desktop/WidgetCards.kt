@@ -781,6 +781,8 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         var link = io.github.mackdex.utils.NetworkStatus.Link.OFFLINE
         var airplane = false; var noInternet = false
         var simBars = 0; var simCrossed = true; var simType = ""
+        /** Wi-Fi signal 0..4, or -1 when unknown; drawn on the link bubble while on Wi-Fi. */
+        var wifiBars = -1
         // All in bytes a second; the unit shown is chosen from the size of the number.
         var downBps = 0f; var upBps = 0f; var peakBps = 0f
         var wifi: String? = null; var carrier = ""
@@ -935,9 +937,27 @@ class WidgetCards(private val context: Context, private val accent: Int) {
                     link == io.github.mackdex.utils.NetworkStatus.Link.MOBILE -> mobileData
                     else -> wifiOn
                 }
-                icon?.setTint(Color.WHITE)
-                icon?.setBounds((cx - ringR - r * 0.55f).toInt(), (cy - r * 0.55f).toInt(), (cx - ringR + r * 0.55f).toInt(), (cy + r * 0.55f).toInt())
-                icon?.draw(c)
+                if (icon === wifiOn && wifiBars >= 0) {
+                    // On Wi-Fi the bubble is a Wi-Fi fan whose arcs light up with the signal.
+                    val ox = cx - ringR; val oy = cy + r * 0.38f
+                    paint.style = Paint.Style.FILL; paint.color = Color.WHITE
+                    paint.color = if (wifiBars >= 1) Color.WHITE else 0x44FFFFFF
+                    c.drawCircle(ox, oy, r * 0.09f, paint)
+                    paint.style = Paint.Style.STROKE; paint.strokeWidth = r * 0.11f; paint.strokeCap = Paint.Cap.ROUND
+                    for (arc in 1..3) {
+                        val radius = r * 0.27f * arc
+                        // Bars 1 lights the dot, 2 the first arc, 3 the second, 4 the third.
+                        paint.color = if (wifiBars >= arc + 1) Color.WHITE else 0x44FFFFFF
+                        rect.set(ox - radius, oy - radius, ox + radius, oy + radius)
+                        c.drawArc(rect, -135f, 90f, false, paint)
+                    }
+                    label(c, "Wi-Fi", ox, cy + r * 0.8f, r * 0.34f, Color.WHITE, true)
+                } else {
+                    icon?.setTint(Color.WHITE)
+                    icon?.setBounds((cx - ringR - r * 0.55f).toInt(), (cy - r * 0.55f).toInt(), (cx - ringR + r * 0.55f).toInt(), (cy + r * 0.55f).toInt())
+                    icon?.draw(c)
+                    if (icon === ethernet) label(c, "LAN", cx - ringR, cy + r * 0.8f, r * 0.34f, Color.WHITE, true)
+                }
             }
             bubble(cx + ringR, cy, if (simCrossed) 0x66FFFFFF else good) { r ->
                 signal.crossed = simCrossed; signal.bars = simBars
@@ -958,6 +978,7 @@ class WidgetCards(private val context: Context, private val accent: Int) {
             val now = status.sample()
             gauge.airplane = now.airplane
             gauge.link = now.link; gauge.noInternet = now.noInternet && now.link != io.github.mackdex.utils.NetworkStatus.Link.OFFLINE
+            gauge.wifiBars = now.wifiBars
             gauge.simBars = now.bars; gauge.simCrossed = !now.inService; gauge.simType = now.type; gauge.carrier = now.carrier
             val offline = now.link == io.github.mackdex.utils.NetworkStatus.Link.OFFLINE
             gauge.push(if (offline) 0f else now.downBytesPerSecond.toFloat(), if (offline) 0f else now.upBytesPerSecond.toFloat())
