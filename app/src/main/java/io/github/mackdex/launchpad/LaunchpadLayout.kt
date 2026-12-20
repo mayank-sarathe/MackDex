@@ -74,7 +74,13 @@ class LaunchpadLayout(context: Context) {
         all.forEach { byPackage.putIfAbsent(it.packageName, it) }
         // A folder left with fewer than two apps dissolves; apps that were uninstalled drop out.
         folders.values.forEach { it.apps.retainAll(byPackage.keys) }
-        folders.values.filter { it.apps.size < 2 }.map { it.id }.forEach { folders.remove(it) }
+        // The one app left in a dissolved folder takes the folder's place instead of dropping to the end.
+        for (f in folders.values.filter { it.apps.size < 2 }.toList()) {
+            val at = order.indexOf(KEY_PREFIX + f.id)
+            val last = f.apps.firstOrNull()
+            if (at >= 0 && last != null) order[at] = last else if (at >= 0) order.removeAt(at)
+            folders.remove(f.id)
+        }
         val inFolders = folders.values.flatMap { it.apps }.toSet()
         val entries = LinkedHashMap<String, Entry>()
         for (key in order) {
