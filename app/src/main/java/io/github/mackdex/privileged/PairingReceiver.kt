@@ -17,7 +17,9 @@ import io.github.mackdex.R
 class PairingReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val code = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_CODE)?.toString()?.trim().orEmpty()
-        val pending = goAsync()
+        // Pairing, connecting and starting the helper take longer than the ~10 s a broadcast may hold
+        // goAsync(), and Android kills the app with an ANR if it is held longer. The work runs on its own
+        // thread instead; the "Pairing..." notification shows the progress and the result.
         Thread {
             try {
                 if (code.length != 6) { show(context, context.getString(R.string.pair_need_both), true); return@Thread }
@@ -31,7 +33,7 @@ class PairingReceiver : BroadcastReceiver() {
                 } catch (e: AdbPairing.WrongCode) { context.getString(R.string.pair_wrong_code) }
                   catch (e: Exception) { context.getString(R.string.pair_failed) + " (" + e.javaClass.simpleName + ")" }
                 show(context, message, false)
-            } finally { pending.finish() }
+            } catch (e: Exception) { show(context, context.getString(R.string.pair_failed) + " (" + e.javaClass.simpleName + ")", false) }
         }.start()
     }
 
