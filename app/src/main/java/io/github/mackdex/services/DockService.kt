@@ -171,8 +171,6 @@ private const val WINDOW_ANIMATION_MS = 900L
 /** Windows 11: true when the search is the magnifier alone, false for the full pill. */
 private const val SEARCH_SMALL_PREF = "win11_search_small"
 
-/** How often the taskbar weather button looks for a fresher forecast (the forecast itself is kept for 30 minutes). */
-private const val WEATHER_REFRESH_MS = 15 * 60_000L
 private const val FRONT_TICK_MS = 33L
 private const val FLOAT_STABLE_TICKS = 1
 private const val FLOAT_FADE_MS = 120L
@@ -838,7 +836,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val weatherBtn = bar.findViewById<View>(R.id.dock_weather)
         weatherBtn.isVisible = layout == ShellLayout.CENTERED
         weatherBtn.setOnClickListener { toggleWidgetBoard() }
-        if (layout == ShellLayout.CENTERED) updateWeatherButton()
+        if (layout == ShellLayout.CENTERED) weather.attach(bar) else weather.release()
         showDesktop.isVisible = windows
         showDesktop.setOnClickListener { performGlobalAction(GLOBAL_ACTION_HOME) }
 
@@ -867,6 +865,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     /** How far the panels sit from the edge they hang off: the top bar, or the taskbar. */
+    /** Opens (or closes) the notification list; set when the dock is built. */
+    private var toggleNotifications: () -> Unit = {}
+
     private fun panelOffset() = if (barDockLayout) topBarHeight else dockHeight
     private lateinit var bluetoothManager: BluetoothManager
     private lateinit var pinnedApps: ArrayList<App>
@@ -1446,37 +1447,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     /** The weather at the left end of the Windows 11 taskbar; it falls back to a plain Widgets button. */
-    private fun updateWeatherButton() {
-        val bar = dock ?: return
-        if (shellLayout != ShellLayout.CENTERED) return
-        val icon = bar.findViewById<ImageView>(R.id.dock_weather_icon)
-        val temp = bar.findViewById<TextView>(R.id.dock_weather_temp)
-        val text = bar.findViewById<TextView>(R.id.dock_weather_text)
-        serviceScope.launch {
-            val state = io.github.mackdex.notif.Weather.load(context)
-            val now = (state as? io.github.mackdex.notif.Weather.State.Ready)?.forecast?.let { it.current ?: it.hours.firstOrNull() }
-            if (now == null) {
-                icon.setImageResource(R.drawable.ic_widgets); icon.setColorFilter(0xFFFFFFFF.toInt())
-                temp.text = getString(R.string.widgets_title); text.isVisible = false
-            } else {
-                icon.setImageResource(now.icon)
-                icon.setColorFilter(when (now.icon) {
-                    R.drawable.ic_weather_clear -> 0xFFFFC83D.toInt()
-                    R.drawable.ic_weather_rain -> 0xFF6CB6FF.toInt()
-                    R.drawable.ic_night_light -> 0xFFB8B5FF.toInt()
-                    else -> 0xFFD0D8E8.toInt()
-                })
-                temp.text = "${now.temperature}°C"; text.text = now.condition; text.isVisible = true
-            }
-        }
-        dockHandler.removeCallbacks(weatherTick)
-        dockHandler.postDelayed(weatherTick, WEATHER_REFRESH_MS)
-    }
-
-    private val weatherTick = Runnable {
-        Log.d("MackDex/Weather", "Taskbar weather refresh")
-        updateWeatherButton()
-    }
+    private val weather: TaskbarWeather by lazy { TaskbarWeather(context, serviceScope) }
 
     private val TERMINAL_KEY get() = "$packageName.terminal"
 
@@ -3213,7 +3184,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
         val statusEnabled = bluetoothEnabled || batteryEnabled || wifiEnabled || volumeEnabled
         statusArea.isVisible = notifEnabled || statusEnabled
-        statusArea.setPadding(if (statusEnabled) Utils.dpToPx(context, 4) else 0)
+        if (shellLayout != ShellLayout.SHELF) statusArea.setPadding(if (statusEnabled) Utils.dpToPx(context, 4) else 0)
     }
 
     private fun launchAssistant() {
@@ -3339,7 +3310,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         ColorUtils.applySecondaryColor(context, sharedPreferences, pinBtn)
         ColorUtils.applySecondaryColor(context, sharedPreferences, powerBtn)
         // In the top bar the tray has no chip background to tint.
-        if (statusArea.background != null)
+        if (statusArea.background != null && shellLayout != ShellLayout.SHELF)
             ColorUtils.applySecondaryColor(context, sharedPreferences, statusArea)
     }
 
@@ -3476,6 +3447,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             serviceScope.cancel()
             if (moveThreadStarted) { moveHandler.removeCallbacksAndMessages(null); moveThread.quitSafely() }
         }
+        release("weather") { weather.release() }
         release("windows") { removeAllViews() }
         release("helper listener") { io.github.mackdex.engine.Engine.removeReadyListener(engineReadyListener) }
         ownReceivers.forEach { release("receiver") { unregisterReceiver(it) } }
@@ -3654,7 +3626,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 override fun launch(intent: Intent) = launchApp(null, null, intent)
             })
             notificationCenter = center
-            dateTv.setOnClickListener {
+            toggleNotifications = {
                 if (DeviceUtils.isServiceRunning(this, NotificationService::class.java)) {
                     if (appMenuVisible) hideAppMenu()
                     if (spotlight.isShowing) spotlight.hide()
@@ -3663,7 +3635,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 } else
                     NotificationPermissionDialog(this, true)
             }
-            notificationBtn.setOnClickListener { dateTv.performClick() }
+            dateTv.setOnClickListener { toggleNotifications() }
+            notificationBtn.setOnClickListener { toggleNotifications() }
             val panel = ControlPanel(context, windowManager, object : ControlPanel.Actions {
                 override fun takeScreenshot() = this@DockService.takeScreenshot()
                 override fun snip() = this@DockService.startSnip()
@@ -3776,6 +3749,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             // The Shelf's status area also shows state icons, SIM signal and the speed readout.
             tray.start(dock!!, windowsTray = true)
             listOf(appsBtn, statusArea).forEach { it.setBackgroundResource(R.drawable.win_hover_bg) }
+            ShelfStatus.apply(context, ShelfStatus.Parts(dock!!, notificationBtn, dateTv, statusArea) { toggleNotifications() })
         }
 
         //Dock handle
