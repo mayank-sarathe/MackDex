@@ -752,7 +752,8 @@
     <string name="pair_paired_not_connected">Paired, but MackDex could not connect yet. Make sure Wireless debugging is still on, then reopen this screen.</string>
     <string name="pair_wrong_code">That code was not accepted. Check the code in the pairing dialog and try again.</string>
     <string name="pair_failed">Pairing failed</string>
-    <string name="pair_notifications_denied">Notifications are off for MackDex, so the code box cannot appear. Allow notifications for MackDex in Android settings and tap the button again.</string>
+    <string name="open_notification_settings">Open notification settings</string>
+    <string name="pair_notifications_denied">Notifications are off for MackDex, so the code box cannot appear. Open the button below, switch on "Allow notifications" for MackDex (this is not the same as "Notification access"), then come back and tap the button again.</string>
     <string name="pair_use_notification">Type the code in a notification instead (recommended on phones)</string>
     <string name="pair_notification_text">Open Wireless debugging, tap Pair device with pairing code, then enter the six-digit code here.</string>
     <string name="pair_enter_code">Enter code</string>

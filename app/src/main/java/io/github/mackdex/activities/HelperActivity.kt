@@ -171,18 +171,32 @@ class HelperActivity : AppCompatActivity() {
 
     /** The notification route: Android closes the Settings pairing dialog the moment MackDex comes to the front. */
     private fun startPairing() {
-        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        // Before Android 13 there is no runtime permission to ask for; notifications are simply on or off per app.
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+        } else if (!getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()) {
+            showNotificationsOff()
         } else {
             PairingReceiver.showPrompt(this)
             startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
         }
     }
 
+    /** The code box is a notification, so the app's notifications must be on (this is not "Notification access"). */
+    private fun showNotificationsOff() {
+        MaterialAlertDialogBuilder(this).setMessage(R.string.pair_notifications_denied)
+            .setPositiveButton(R.string.open_notification_settings) { _, _ ->
+                startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) startPairing()
-        else MaterialAlertDialogBuilder(this).setMessage(R.string.pair_notifications_denied).setPositiveButton(android.R.string.ok, null).show()
+        else showNotificationsOff()
     }
 
     /** Starts the helper and shows what happens, like Shizuku's starter window. */

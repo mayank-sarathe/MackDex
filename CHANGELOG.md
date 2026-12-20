@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Pairing on Android 12 and older.** The Pairing button wrongly said "Notifications are off for MackDex" on phones before Android 13 (found on a Realme 7 Pro), because those versions have no notification permission to check. It now asks Android whether notifications are really on, and if not, offers a button that opens the notification settings and says this is not the same as Notification access.
+
 ## 0.2.7 (2026-12-20)
 
 - **The dock service comes back by itself.** If it is switched off while desktop mode is on (for example from Settings in a floating window), MackDex now notices within a few seconds and switches it on again, instead of leaving a bare wallpaper. Switching desktop mode off from the tile is not affected.
