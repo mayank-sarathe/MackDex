@@ -1235,12 +1235,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         override fun toggleClipboard() = this@DockService.toggleClipboard()
         override fun toggleEmoji() = this@DockService.toggleEmoji()
         override fun toggleControlPanel() {
+            hideFlyouts()
             if (appMenuVisible) hideAppMenu()
             if (spotlight.isShowing) spotlight.hide()
             notificationCenter?.hide()
             controlPanel?.toggle(panelOffset(), fromBottom = true)
         }
         override fun toggleNotifications() {
+            hideFlyouts()
             if (appMenuVisible) hideAppMenu()
             if (spotlight.isShowing) spotlight.hide()
             controlPanel?.hide()
@@ -2609,11 +2611,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         dockWindowManager().addView(dock, dockLayoutParams)
         dock!!.findViewById<View>(R.id.tray_clipboard).setOnClickListener { toggleClipboard() }
         applyClipboardIcon()
-        // ChromeOS: the files button beside the status area opens the pinned files and screen captures.
-        dock!!.findViewById<View>(R.id.tray_holding).apply {
-            isVisible = shellLayout == ShellLayout.SHELF
-            setOnClickListener { toggleHoldingSpace() }
-        }
+        // ChromeOS used to show a files button here that opened the same shelf of pinned items as the clipboard
+        // button beside it, so only the clipboard button stays.
+        dock!!.findViewById<View>(R.id.tray_holding).isVisible = false
         if (shellLayout.isWindows) {
             dock!!.findViewById<View>(R.id.tray_chevron).apply {
                 isVisible = true

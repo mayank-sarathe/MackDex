@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-21)
 
+- **ChromeOS shelf: one button for the clipboard.** The separate files button beside the status area opened the same panel of pinned files as the clipboard button, so it is gone; the clipboard button stays and still shows pinned files, suggestions and screen captures. The shelf and the Windows 11 taskbar are now fully opaque, so nothing shows through them.
+- Opening the notifications or quick settings panel now closes the clipboard panel first, so two panels are never open at once.
 - **Casting to a TV.** A Miracast or other Wi-Fi cast screen only repeats the tablet's picture and cannot run apps, so MackDex no longer treats it as a second screen to put apps and the dock on ("Prefer secondary displays" used to try). While one is connected, the interface is made 25% larger in Automatic mode, because the TV shows it smaller and from further away, and it goes back when the cast ends. Tested with a Xiaomi TV: connecting and disconnecting rebuilt the bars within a second, with no crash.
 
 ## 0.2.9 (2026-12-20)

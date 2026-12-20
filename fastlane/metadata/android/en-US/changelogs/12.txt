@@ -1,0 +1,2 @@
+New: casting to a TV makes the interface larger while it is connected, and cast screens no longer take apps or the dock.
+Changed: the ChromeOS shelf has one clipboard button instead of two for the same panel.
