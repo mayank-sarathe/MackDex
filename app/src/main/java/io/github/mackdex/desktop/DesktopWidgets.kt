@@ -74,7 +74,8 @@ class DesktopWidgets(private val activity: Activity, private val layer: FrameLay
         layer.removeAllViews()
         entries.toList().forEach { e ->
             val kind = WidgetCards.Kind.of(e.kind)
-            val content: View? = if (kind != null) cards.create(kind, e.id) else hostView(e)
+            // MackDex's own cards scale to whatever size the widget is given; other apps' widgets are told the size.
+            val content: View? = if (kind != null) FitBox(activity, cards.create(kind, e.id), dp(kind.width), dp(kind.height)) else hostView(e)
             if (content == null) { entries.remove(e); return@forEach }
             layer.addView(Movable(activity, e, content), FrameLayout.LayoutParams(e.w, e.h).apply { leftMargin = e.x; topMargin = e.y })
         }
@@ -110,10 +111,9 @@ class DesktopWidgets(private val activity: Activity, private val layer: FrameLay
                 clipChildren = true; clipToPadding = false
                 background = GradientDrawable().apply { setColor(0xFF3B3D42.toInt()); cornerRadius = dp(18).toFloat() }
             }
-            val live = cards.create(kind, 0)
-            // Draw the card at its real size, then shrink it to fit the tile.
-            live.scaleX = scale; live.scaleY = scale
-            preview.addView(live, FrameLayout.LayoutParams(natW, natH).apply { gravity = Gravity.CENTER })
+            // The card is drawn at its real size and shrunk to fit the tile.
+            val live = FitBox(activity, cards.create(kind, 0), natW, natH)
+            preview.addView(live, FrameLayout.LayoutParams((natW * scale).toInt(), (natH * scale).toInt()).apply { gravity = Gravity.CENTER })
             val choose = { dialog?.dismiss(); addBuiltIn(kind.key, natW, natH) }
             // A cover on top keeps the live preview from taking the tap itself.
             preview.addView(View(activity).apply { setOnClickListener { choose() } }, FrameLayout.LayoutParams(-1, -1))

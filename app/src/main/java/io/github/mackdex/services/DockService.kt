@@ -3060,6 +3060,27 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
+    /**
+     * On Windows 11 the launcher, search and running apps are one group in the middle of the bar.
+     * The apps are laid out in the exact middle with the launcher part on their left, which leaves
+     * the group left of centre; this moves both right so the group's middle is the bar's middle,
+     * as far as the tray on the right leaves room.
+     */
+    private fun centreStartGroup() {
+        val bar = dock ?: return
+        val nav = bar.findViewById<View>(R.id.nav_panel)
+        val apps = bar.findViewById<View>(R.id.apps_lv)
+        val tray = bar.findViewById<View>(R.id.system_tray)
+        if (shellLayout != ShellLayout.CENTERED || nav.width == 0) {
+            nav.translationX = 0f; apps.translationX = 0f
+            return
+        }
+        val room = (tray.left - apps.right - Utils.dpToPx(context, 12)).coerceAtLeast(0)
+        val shift = (nav.width / 2f).coerceAtMost(room.toFloat())
+        nav.translationX = shift
+        apps.translationX = shift
+    }
+
     private fun placeRunningApps() {
         val layoutParams = RelativeLayout.LayoutParams(
             RelativeLayout.LayoutParams.MATCH_PARENT,
@@ -3078,10 +3099,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
 
             ShellLayout.CENTERED -> {
-                // Apps in the middle, with the launcher button riding on their left.
+                // Apps in the middle, with the launcher button riding on their left. The whole
+                // group is then moved right by half of what sits left of the apps, so the group
+                // (heart, launcher, search, apps) is what is centred, as on Windows 11.
                 layoutParams.width = RelativeLayout.LayoutParams.WRAP_CONTENT
                 layoutParams.addRule(RelativeLayout.CENTER_IN_PARENT)
                 navParams.addRule(RelativeLayout.START_OF, R.id.apps_lv)
+                val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> centreStartGroup() }
+                navPanel.addOnLayoutChangeListener(listener)
+                dock!!.findViewById<View>(R.id.apps_lv).addOnLayoutChangeListener(listener)
             }
 
             ShellLayout.SHELF -> {
@@ -3371,12 +3397,17 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         show(R.id.tray_dark, dark)
         show(R.id.tray_saver, (getSystemService(POWER_SERVICE) as android.os.PowerManager).isPowerSaveMode)
         show(R.id.tray_rotation, Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION, 1) == 0)
+        // Bluetooth only while it is on, in every layout, and checked on each pass so that an icon
+        // can never linger after it was switched off. (The bar's own setting can still hide it.)
+        val bluetoothWanted = bluetoothIsOn() &&
+                (barDockLayout || sharedPreferences.getBoolean("enable_qs_bluetooth$orientationValue", true))
+        if (barDockLayout) show(R.id.bluetooth_btn, bluetoothWanted).setImageResource(R.drawable.ic_bluetooth)
+        else icon(R.id.bluetooth_btn).apply { isVisible = bluetoothWanted; setImageResource(R.drawable.ic_bluetooth) }
         if (extrasOnly) {
             // In airplane mode the SIM has no signal to show.
             if (airplane) for (id in listOf(R.id.sim_signal, R.id.sim_type)) bar.findViewById<View>(id).visibility = View.GONE
             return
         }
-        show(R.id.bluetooth_btn, global(Settings.Global.BLUETOOTH_ON) == 1).setImageResource(R.drawable.ic_bluetooth)
         show(R.id.wifi_btn, !airplane && wifiManager.isWifiEnabled)
         for (id in listOf(R.id.net_speed, R.id.sim_signal, R.id.sim_type)) {
             if (airplane) bar.findViewById<View>(id).visibility = View.GONE

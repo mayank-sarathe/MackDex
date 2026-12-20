@@ -73,7 +73,8 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         FOCUS("focus_timer", R.string.widget_focus, 220, 170),
         CLIPBOARD("clipboard", R.string.widget_clipboard, 280, 190),
         CALCULATOR("calculator", R.string.widget_calculator, 220, 280),
-        NETWORK("network", R.string.widget_network, 320, 190);
+        NETWORK("network", R.string.widget_network, 320, 190),
+        NETWORK_GAUGE("network_gauge", R.string.widget_network_gauge, 180, 180);
 
         companion object { fun of(key: String) = entries.firstOrNull { it.key == key } }
     }
@@ -93,7 +94,14 @@ class WidgetCards(private val context: Context, private val accent: Int) {
     private fun dp(v: Int) = Utils.dpToPx(context, v)
     private fun dpf(v: Float) = v * context.resources.displayMetrics.density
 
-    private fun background(radius: Int = 22) = GradientDrawable().apply {
+    // Cards wear the corners of the desktop in use: soft on macOS, medium on Windows 11, nearly
+    // square on Windows 10, very round on ChromeOS.
+    private val layout = ShellLayout.from(prefs)
+    private val cornerDp = when (layout) {
+        ShellLayout.BAR_DOCK -> 22; ShellLayout.CENTERED -> 12; ShellLayout.CLASSIC -> 2; ShellLayout.SHELF -> 28
+    }
+
+    private fun background(radius: Int = cornerDp) = GradientDrawable().apply {
         setColor(0xD9202124.toInt()); cornerRadius = dp(radius).toFloat()
     }
 
@@ -127,6 +135,7 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         Kind.CLIPBOARD -> clipboard()
         Kind.CALCULATOR -> calculator()
         Kind.NETWORK -> network()
+        Kind.NETWORK_GAUGE -> networkGauge()
     }
 
     /** Forgets what a removed widget saved. */
@@ -393,7 +402,7 @@ class WidgetCards(private val context: Context, private val accent: Int) {
 
     private fun notes(id: Int): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply { setColor(0xFFF5D547.toInt()); cornerRadius = dp(22).toFloat() }
+        background = GradientDrawable().apply { setColor(0xFFF5D547.toInt()); cornerRadius = dp(cornerDp).toFloat() }
         setPadding(dp(14), dp(12), dp(14), dp(12))
         addView(text(context.getString(R.string.widget_notes).uppercase(), 11f, 0xFF7A6200.toInt(), true))
         addView(EditText(context).apply {
@@ -756,6 +765,197 @@ class WidgetCards(private val context: Context, private val accent: Int) {
         })
         if (isAttachedToWindow) status.start()
         refreshWhileShown(this, 1_000) { refresh() }
+    }
+
+
+    // Network gauge -------------------------------------------------------------------------------------
+
+    /**
+     * A speedometer for the connection, after the round network gauges of dashboards: a ring that
+     * fills with the download speed, the speed in Mbps in the middle over a graph of the last
+     * minute, upload and peak underneath, and a bubble on each side for the link (Wi-Fi, mobile,
+     * offline, airplane) and the SIM (signal and type). Everything is drawn from the view's own
+     * size, so it stays sharp and in proportion at any size.
+     */
+    private inner class NetworkGauge : View(context) {
+        var link = io.github.mackdex.utils.NetworkStatus.Link.OFFLINE
+        var airplane = false; var noInternet = false
+        var simBars = 0; var simCrossed = true; var simType = ""
+        var downMbps = 0f; var upMbps = 0f; var peakMbps = 0f
+        var wifi: String? = null; var carrier = ""
+        private var shown = 0f      // what the ring and the number are drawn at, eased towards the real value
+        private var animator: android.animation.ValueAnimator? = null
+        private val history = FloatArray(POINTS)
+        private val upHistory = FloatArray(POINTS)
+
+        private val good = if (layout == ShellLayout.BAR_DOCK) 0xFF0A84FF.toInt() else accent
+        private val warn = 0xFFFF9F0A.toInt(); private val bad = 0xFFFF453A.toInt()
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val path = android.graphics.Path()
+        private val rect = RectF()
+        private val signal = io.github.mackdex.utils.SignalDrawable(0)
+        private val wifiOn = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ic_wifi_on)?.mutate()
+        private val wifiOff = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ic_wifi_off)?.mutate()
+        private val plane = androidx.appcompat.content.res.AppCompatResources.getDrawable(context, R.drawable.ic_airplane)?.mutate()
+
+        private val state get() = when {
+            airplane -> bad
+            link == io.github.mackdex.utils.NetworkStatus.Link.OFFLINE -> bad
+            noInternet -> warn
+            else -> good
+        }
+        private val live get() = state == good
+
+        init { background = background() }
+
+        fun push(down: Float, up: Float) {
+            System.arraycopy(history, 1, history, 0, POINTS - 1); System.arraycopy(upHistory, 1, upHistory, 0, POINTS - 1)
+            history[POINTS - 1] = down; upHistory[POINTS - 1] = up
+            downMbps = down; upMbps = up; peakMbps = maxOf(peakMbps, down)
+            animator?.cancel()
+            animator = android.animation.ValueAnimator.ofFloat(shown, down).apply {
+                duration = 800; interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener { shown = it.animatedValue as Float; invalidate() }
+                start()
+            }
+        }
+
+        override fun onDetachedFromWindow() { animator?.cancel(); super.onDetachedFromWindow() }
+
+        /** 0 to 1 along a scale that gives a trickle and a gigabit link each their place on the ring. */
+        private fun fraction(mbps: Float) = (Math.log10(1.0 + mbps) / Math.log10(1.0 + 1000.0)).toFloat().coerceIn(0f, 1f)
+
+        private fun number(mbps: Float) = when {
+            mbps >= 100f -> String.format(java.util.Locale.US, "%.0f", mbps)
+            mbps >= 10f -> String.format(java.util.Locale.US, "%.1f", mbps)
+            else -> String.format(java.util.Locale.US, "%.2f", mbps)
+        }
+
+        private fun label(c: Canvas, text: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false, align: Paint.Align = Paint.Align.CENTER) {
+            paint.style = Paint.Style.FILL; paint.color = color; paint.textSize = size; paint.textAlign = align
+            paint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+            c.drawText(text, x, y, paint)
+        }
+
+        override fun onDraw(c: Canvas) {
+            val side = minOf(width, height).toFloat()
+            val cx = width / 2f; val cy = height / 2f
+            val tint = state
+            val dim = if (live && shown < 0.01f) 0.55f else 1f
+            val ringR = side * 0.40f; val ring = side * 0.05f
+
+            // The disc inside the ring, lit from the state colour.
+            paint.style = Paint.Style.FILL
+            paint.shader = android.graphics.RadialGradient(cx, cy, ringR, intArrayOf((tint and 0x00FFFFFF) or 0x30000000, 0x00000000), floatArrayOf(0.2f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            c.drawCircle(cx, cy, ringR - ring / 2, paint); paint.shader = null
+
+            // The ring: a track, then the part the speed fills, with a soft glow and a head at its end.
+            rect.set(cx - ringR, cy - ringR, cx + ringR, cy + ringR)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = ring; paint.strokeCap = Paint.Cap.ROUND
+            paint.color = 0x22FFFFFF; c.drawArc(rect, 0f, 360f, false, paint)
+            val sweep = if (live) 360f * fraction(shown) else if (state == warn) 360f * 0.08f else 0f
+            if (sweep > 0.5f) {
+                for ((grow, alpha) in listOf(2.2f to 0x18, 1.6f to 0x30, 1.0f to 0xFF)) {
+                    paint.strokeWidth = ring * grow
+                    paint.color = (tint and 0x00FFFFFF) or (alpha shl 24)
+                    if (alpha == 0xFF) paint.alpha = (255 * dim).toInt()
+                    c.drawArc(rect, -90f, sweep, false, paint)
+                }
+                paint.strokeWidth = ring
+                val a = Math.toRadians((-90f + sweep).toDouble())
+                val hx = cx + ringR * Math.cos(a).toFloat(); val hy = cy + ringR * Math.sin(a).toFloat()
+                paint.style = Paint.Style.FILL; paint.color = Color.WHITE
+                c.drawCircle(hx, hy, ring * 0.55f, paint)
+            }
+
+            // The speed, large, with its unit.
+            val showSpeed = live || state == warn
+            label(c, if (showSpeed) number(shown) else "–", cx, cy - side * 0.07f, side * 0.20f, Color.WHITE, true)
+            label(c, "Mbps", cx, cy - side * 0.07f + side * 0.085f, side * 0.07f, 0xB3FFFFFF.toInt())
+
+            // The state in words, between the number and the graph.
+            val status = when {
+                airplane -> context.getString(R.string.widget_net_airplane)
+                link == io.github.mackdex.utils.NetworkStatus.Link.OFFLINE -> context.getString(R.string.widget_net_offline)
+                noInternet -> context.getString(R.string.widget_net_no_internet)
+                link == io.github.mackdex.utils.NetworkStatus.Link.WIFI -> wifi ?: context.getString(R.string.widget_net_wifi)
+                link == io.github.mackdex.utils.NetworkStatus.Link.ETHERNET -> context.getString(R.string.widget_net_ethernet)
+                else -> carrier.ifEmpty { context.getString(R.string.widget_net_mobile) }
+            }
+            paint.textSize = side * 0.055f
+            val fitted = android.text.TextUtils.ellipsize(status, android.text.TextPaint(paint), side * 0.42f, android.text.TextUtils.TruncateAt.END).toString()
+            label(c, fitted, cx, cy + side * 0.075f, side * 0.055f, tint and 0x00FFFFFF or 0xEE000000.toInt(), true)
+
+            // A graph of the last minute, inside the disc: download filled, upload as a line.
+            val gx0 = cx - side * 0.25f; val gx1 = cx + side * 0.25f
+            val gy1 = cy + side * 0.19f; val gh = side * 0.075f
+            val top = maxOf(history.max(), upHistory.max(), 5f)
+            fun gx(i: Int) = gx0 + (gx1 - gx0) * i / (POINTS - 1)
+            fun gy(v: Float) = gy1 - (v / top) * gh
+            path.reset(); path.moveTo(gx0, gy1)
+            for (i in 0 until POINTS) path.lineTo(gx(i), gy(history[i]))
+            path.lineTo(gx1, gy1); path.close()
+            paint.style = Paint.Style.FILL; paint.color = (tint and 0x00FFFFFF) or 0x44000000; c.drawPath(path, paint)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = side * 0.008f; paint.strokeJoin = Paint.Join.ROUND
+            path.reset(); path.moveTo(gx0, gy(upHistory[0]))
+            for (i in 1 until POINTS) path.lineTo(gx(i), gy(upHistory[i]))
+            paint.color = 0xFFFF9F0A.toInt(); c.drawPath(path, paint)
+
+            // Upload and peak, at the foot of the disc.
+            val fy = cy + side * 0.30f
+            label(c, "↑ " + number(upMbps), cx - side * 0.13f, fy, side * 0.06f, 0xFFFF9F0A.toInt(), true)
+            label(c, "▲ " + number(peakMbps), cx + side * 0.13f, fy, side * 0.06f, 0xCCFFFFFF.toInt(), true)
+
+            // Side bubbles on the ring: the link on the left, the SIM on the right.
+            fun bubble(x: Float, y: Float, color: Int, draw: (Float) -> Unit) {
+                val r = side * 0.085f
+                paint.style = Paint.Style.FILL; paint.color = 0xF2141A24.toInt(); c.drawCircle(x, y, r, paint)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = side * 0.008f; paint.color = color; c.drawCircle(x, y, r, paint)
+                draw(r)
+            }
+            bubble(cx - ringR, cy, tint) { r ->
+                val icon = when { airplane -> plane; link == io.github.mackdex.utils.NetworkStatus.Link.OFFLINE -> wifiOff; else -> wifiOn }
+                icon?.setTint(if (link == io.github.mackdex.utils.NetworkStatus.Link.MOBILE && !airplane) 0x66FFFFFF else Color.WHITE)
+                icon?.setBounds((cx - ringR - r * 0.55f).toInt(), (cy - r * 0.55f).toInt(), (cx - ringR + r * 0.55f).toInt(), (cy + r * 0.55f).toInt())
+                icon?.draw(c)
+            }
+            bubble(cx + ringR, cy, if (simCrossed) 0x66FFFFFF else good) { r ->
+                signal.crossed = simCrossed; signal.bars = simBars
+                val bw = r * 0.95f; val bh = r * 0.72f
+                val bx = cx + ringR - bw / 2; val by = cy - r * 0.62f
+                signal.setBounds(bx.toInt(), by.toInt(), (bx + bw).toInt(), (by + bh).toInt()); signal.draw(c)
+                label(c, if (simCrossed) "SIM" else simType.ifEmpty { "•" }, cx + ringR, cy + r * 0.72f, r * 0.5f, Color.WHITE, true)
+            }
+        }
+    }
+
+    private fun networkGauge(): View {
+        val gauge = NetworkGauge()
+        val status = io.github.mackdex.utils.NetworkStatus(context) { prefs.getString("sim_lte_label", "4G") ?: "4G" }
+        var wifiAt = 0L
+        val scope = scopeFor(gauge)
+        fun refresh() {
+            val now = status.sample()
+            gauge.airplane = now.airplane
+            gauge.link = now.link; gauge.noInternet = now.noInternet && now.link != io.github.mackdex.utils.NetworkStatus.Link.OFFLINE
+            gauge.simBars = now.bars; gauge.simCrossed = !now.inService; gauge.simType = now.type; gauge.carrier = now.carrier
+            val offline = now.link == io.github.mackdex.utils.NetworkStatus.Link.OFFLINE
+            gauge.push(if (offline) 0f else (now.downBytesPerSecond * 8 / 1_000_000).toFloat(), if (offline) 0f else (now.upBytesPerSecond * 8 / 1_000_000).toFloat())
+            if (now.link == io.github.mackdex.utils.NetworkStatus.Link.WIFI) {
+                if (System.currentTimeMillis() - wifiAt > 20_000) {
+                    wifiAt = System.currentTimeMillis()
+                    scope.launch { gauge.wifi = io.github.mackdex.panel.ConnectionNames.wifi(context) }
+                }
+            } else gauge.wifi = null
+        }
+        gauge.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { status.start() }
+            override fun onViewDetachedFromWindow(v: View) { status.stop() }
+        })
+        status.start()
+        refresh()
+        refreshWhileShown(gauge, 1_000) { refresh() }
+        return gauge
     }
 
     // Lifecycle -----------------------------------------------------------------------------------------

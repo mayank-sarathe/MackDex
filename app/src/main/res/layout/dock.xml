@@ -215,7 +215,8 @@
                     android:layout_width="22dp"
                     android:layout_height="22dp"
                     android:layout_margin="3dp"
-                    android:src="@drawable/ic_bluetooth_off" />
+                    android:src="@drawable/ic_bluetooth"
+                    android:visibility="gone" />
 
                 <ImageView
                     android:id="@+id/wifi_btn"

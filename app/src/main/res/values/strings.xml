@@ -774,6 +774,7 @@
     <string name="net_pin_setting">Network speed and SIM in the bar</string>
     <string name="net_pin_setting_summary">Shows live download and upload speed and the SIM signal next to the clock. You can also press and hold it in the bar to unpin it, and pin it again from the bar\'s menu.</string>
     <string name="widget_network">Network and SIM</string>
+    <string name="widget_network_gauge">Network gauge</string>
     <string name="widget_net_wifi">Wi-Fi</string>
     <string name="widget_net_mobile">Mobile data</string>
     <string name="widget_net_ethernet">Ethernet</string>
