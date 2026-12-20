@@ -34,7 +34,10 @@ class ShortcutRouter(private val actions: Actions) {
         fun minimizeFrontApp()
         fun tileFrontApp(mode: String)
         /** The shortcuts the person has recorded themselves. */
-        val customBindings: Map<CustomShortcuts.Act, CustomShortcuts.Binding>
+        val customShortcuts: List<CustomShortcuts.Entry>
+        fun switchLayout(id: String)
+        fun cycleLayout()
+        fun openApp(packageName: String)
     }
 
     /** Does [act]. */
@@ -62,14 +65,21 @@ class ShortcutRouter(private val actions: Actions) {
         }
     }
 
-    /** A shortcut the person recorded: true when [event] is one and its job was done. */
+    /** A shortcut the person made: true when [event] is one and its job was done. */
     fun handleCustom(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
-        val bindings = actions.customBindings
-        if (bindings.isEmpty()) return false
+        val list = actions.customShortcuts
+        if (list.isEmpty()) return false
         val pressed = CustomShortcuts.bindingOf(event) ?: return false
-        val act = bindings.entries.firstOrNull { it.value == pressed }?.key ?: return false
-        run(act)
+        val entry = list.firstOrNull { it.binding == pressed } ?: return false
+        val action = entry.action
+        when {
+            action == "layout:next" -> actions.cycleLayout()
+            action.startsWith("layout:") -> actions.switchLayout(action.removePrefix("layout:"))
+            action.startsWith("app:") -> actions.openApp(action.removePrefix("app:"))
+            action.startsWith("act:") -> CustomShortcuts.Act.fromId(action.removePrefix("act:"))?.let { run(it) } ?: return false
+            else -> return false
+        }
         return true
     }
 
@@ -157,8 +167,6 @@ class ShortcutRouter(private val actions: Actions) {
         if (!event.isCtrlPressed || !event.isAltPressed || event.isMetaPressed) return false
         val key = event.keyCode
         if (key == KeyEvent.KEYCODE_ESCAPE) { actions.toggleAppMenu(); return true }
-        // A job the person gave a shortcut of their own no longer answers to its built-in Ctrl+Alt key.
-        CustomShortcuts.Act.byAlias[key]?.let { if (it in actions.customBindings) return false }
         val aliased = when (key) {
             KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_E, KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_V,
             KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_N, KeyEvent.KEYCODE_I, KeyEvent.KEYCODE_PERIOD,

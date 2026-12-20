@@ -151,9 +151,24 @@
     <!-- Keyboard page -->
     <string name="keyboard">Keyboard</string>
     <string name="custom_shortcuts_title">Custom shortcuts</string>
-    <string name="custom_shortcuts_summary">Record your own keys for showing the desktop, locking, snapping windows and more</string>
-    <string name="custom_shortcuts_note">Pick a job to record a new shortcut for it. Without a recorded one, each job answers to Ctrl+Alt plus its letter.</string>
-    <string name="shortcut_press_keys">Press the shortcut you want, with Ctrl, Alt or Shift held.</string>
+    <string name="custom_shortcuts_summary">Make new shortcuts: switch layout, open an app, show the desktop and more</string>
+    <string name="custom_shortcuts_note">Shortcuts you make yourself. The ones already in Keyboard settings are changed with their own edit button.</string>
+    <string name="shortcut_press_keys">Press the shortcut you want. Hold Ctrl, Alt or Win with a key (Shift alone would take over capital letters).</string>
+    <string name="shortcut_press_single">Press the key you want to use on its own: a function key, Menu, Home or a modifier such as Right Ctrl.</string>
+    <string name="shortcut_add">Add a shortcut</string>
+    <string name="shortcut_none_yet">You have not made any shortcuts yet.</string>
+    <string name="shortcut_delete">Delete</string>
+    <string name="shortcut_edit">Edit shortcut</string>
+    <string name="shortcut_choose_job">What should it do?</string>
+    <string name="shortcut_choose_app">Open which app?</string>
+    <string name="shortcut_current">Now: %1$s</string>
+    <string name="sc_layout_macos">Switch to the macOS layout</string>
+    <string name="sc_layout_win11">Switch to the Windows 11 layout</string>
+    <string name="sc_layout_win10">Switch to the Windows 10 layout</string>
+    <string name="sc_layout_chromeos">Switch to the ChromeOS layout</string>
+    <string name="sc_layout_next">Switch to the next layout</string>
+    <string name="sc_open_app">Open an app…</string>
+    <string name="sc_open_app_named">Open %1$s</string>
     <string name="shortcut_save">Save</string>
     <string name="shortcut_reset">Use default</string>
     <string name="shortcut_not_set">No built-in shortcut</string>
@@ -181,20 +196,20 @@
 
     <string name="apps">Apps</string>
     <string name="general">General</string>
-    <string name="enable_open_menu_title">Meta or Home to open the apps menu</string>
-    <string name="enable_lock_desktop_title">Alt+L to lock the desktop</string>
-    <string name="enable_open_settings_title">Alt+P to open settings</string>
-    <string name="enable_open_music_title">Alt+M to open you default music app</string>
-    <string name="enable_open_browser_title">Alt+B to open your default browser</string>
-    <string name="enable_open_terminal_title">Alt+T to open terminal</string>
-    <string name="enable_open_assist_title">Alt+A to launch your default assistant app</string>
-    <string name="enable_open_rec_title">Alt+R to launch your default screen recorder app</string>
-    <string name="enable_new_instance">Alt+Shift+N to launch a new window</string>
-    <string name="enable_expand_notifications_title">Alt+Q to open quick settings</string>
-    <string name="enable_ctrl_back_title">Right Ctrl acts as back button</string>
-    <string name="enable_f10_title">F10 to toggle split screen</string>
-    <string name="enable_toggle_pin_title">Alt+W to pin/unpin the dock</string>
-    <string name="enable_menu_recents_title">Menu key to show recents</string>
+    <string name="enable_open_menu_title">Open the apps menu</string>
+    <string name="enable_lock_desktop_title">Lock the desktop</string>
+    <string name="enable_open_settings_title">Open settings</string>
+    <string name="enable_open_music_title">Open your default music app</string>
+    <string name="enable_open_browser_title">Open your default browser</string>
+    <string name="enable_open_terminal_title">Open the terminal</string>
+    <string name="enable_open_assist_title">Open your default assistant app</string>
+    <string name="enable_open_rec_title">Open your default screen recorder app</string>
+    <string name="enable_new_instance">Launch a new window</string>
+    <string name="enable_expand_notifications_title">Open quick settings</string>
+    <string name="enable_ctrl_back_title">Act as the back button</string>
+    <string name="enable_f10_title">Toggle split screen</string>
+    <string name="enable_toggle_pin_title">Pin or unpin the dock</string>
+    <string name="enable_menu_recents_title">Show recents</string>
 
     <!-- Sounds page -->
     <string name="sounds">Sounds</string>

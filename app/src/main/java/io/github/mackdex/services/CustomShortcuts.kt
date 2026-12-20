@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import android.view.KeyEvent
 import androidx.annotation.StringRes
 import io.github.mackdex.R
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -60,6 +61,13 @@ object CustomShortcuts {
             if (mask and SHIFT != 0) parts += "Shift"
             if (mask and META != 0) parts += "Win"
             parts += when (key) {
+                KeyEvent.KEYCODE_CTRL_LEFT -> "Left Ctrl"
+                KeyEvent.KEYCODE_CTRL_RIGHT -> "Right Ctrl"
+                KeyEvent.KEYCODE_ALT_LEFT -> "Left Alt"
+                KeyEvent.KEYCODE_ALT_RIGHT -> "Right Alt"
+                KeyEvent.KEYCODE_META_LEFT, KeyEvent.KEYCODE_META_RIGHT -> "Win"
+                KeyEvent.KEYCODE_SHIFT_LEFT -> "Left Shift"
+                KeyEvent.KEYCODE_SHIFT_RIGHT -> "Right Shift"
                 KeyEvent.KEYCODE_PERIOD -> "."
                 KeyEvent.KEYCODE_COMMA -> ","
                 KeyEvent.KEYCODE_DPAD_LEFT -> "Left"
@@ -100,33 +108,51 @@ object CustomShortcuts {
         return Binding(event.keyCode, mask)
     }
 
-    private var cachedRaw: String? = null
-    private var cached: Map<Act, Binding> = emptyMap()
+    /** A shortcut the person made: what it does ("act:lock", "layout:shelf", "layout:next", "app:com.pkg") and its keys. */
+    data class Entry(val action: String, val binding: Binding)
 
-    fun load(prefs: SharedPreferences): Map<Act, Binding> {
+    private var cachedRaw: String? = null
+    private var cached: List<Entry> = emptyList()
+
+    fun load(prefs: SharedPreferences): List<Entry> {
         val raw = prefs.getString(PREF, "").orEmpty()
         if (raw == cachedRaw) return cached
-        val map = LinkedHashMap<Act, Binding>()
+        val list = ArrayList<Entry>()
         try {
-            val json = JSONObject(raw.ifEmpty { "{}" })
-            json.keys().forEach { id ->
-                val act = Act.fromId(id) ?: return@forEach
-                val parts = json.getString(id).split(":")
-                map[act] = Binding(parts[0].toInt(), parts[1].toInt())
+            val arr = JSONArray(raw.ifEmpty { "[]" })
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                list += Entry(o.getString("a"), Binding(o.getInt("k"), o.getInt("m")))
             }
-        } catch (_: Exception) { map.clear() }
-        cachedRaw = raw; cached = map
-        return map
+        } catch (_: Exception) { list.clear() }
+        cachedRaw = raw; cached = list
+        return list
     }
 
-    /** Records [binding] for [act] (null resets it to the built-in one); another job holding the same shortcut loses it. */
-    fun save(prefs: SharedPreferences, act: Act, binding: Binding?) {
-        val map = LinkedHashMap(load(prefs))
-        if (binding != null) map.entries.removeAll { it.value == binding }
-        if (binding == null) map.remove(act) else map[act] = binding
-        val json = JSONObject()
-        map.forEach { (a, b) -> json.put(a.id, "${b.key}:${b.mask}") }
-        prefs.edit().putString(PREF, json.toString()).apply()
+    fun saveAll(prefs: SharedPreferences, list: List<Entry>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(JSONObject().put("a", it.action).put("k", it.binding.key).put("m", it.binding.mask)) }
+        prefs.edit().putString(PREF, arr.toString()).apply()
+    }
+
+    // ---- The built-in shortcuts listed in Keyboard settings: each can be given other keys.
+
+    private fun overrideKey(pref: String) = "shortcut_keys_$pref"
+
+    /** The keys chosen for the built-in shortcut [pref], or null for its own keys. */
+    fun override(prefs: SharedPreferences, pref: String): Binding? =
+        prefs.getString(overrideKey(pref), null)?.split(":")?.let { runCatching { Binding(it[0].toInt(), it[1].toInt()) }.getOrNull() }
+
+    fun setOverride(prefs: SharedPreferences, pref: String, binding: Binding?) {
+        prefs.edit().apply { if (binding == null) remove(overrideKey(pref)) else putString(overrideKey(pref), "${binding.key}:${binding.mask}") }.apply()
+    }
+
+    /** What a key press is for matching: modifiers keep mask 0, other keys carry the modifiers held. */
+    fun pressOf(event: KeyEvent): Binding {
+        if (isModifier(event.keyCode)) return Binding(event.keyCode, 0)
+        val mask = (if (event.isCtrlPressed) CTRL else 0) or (if (event.isAltPressed) ALT else 0) or
+            (if (event.isShiftPressed) SHIFT else 0) or (if (event.isMetaPressed) META else 0)
+        return Binding(event.keyCode, mask)
     }
 
     fun defaultText(act: Act): String =

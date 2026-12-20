@@ -8,7 +8,7 @@ class KeyboardPreferences : ThemedPreferenceFragment() {
     override fun onCreatePreferences(arg0: Bundle?, arg1: String?) {
         setPreferencesFromResource(R.xml.preferences_keyboard, arg1)
         findPreference<androidx.preference.Preference>("custom_shortcuts_open")?.setOnPreferenceClickListener {
-            ShortcutsDialog.show(requireContext()); true
+            ShortcutsDialog.showCustom(requireContext()); true
         }
     }
 }

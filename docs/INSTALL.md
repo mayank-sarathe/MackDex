@@ -96,4 +96,4 @@ When you cast to a TV with Miracast, the TV shows a copy of the tablet's screen.
 
 On Xiaomi HyperOS the system reads the Windows/Cmd key before MackDex, so Win alone and Win+A open HyperOS's own deck and control centre. Use **Ctrl+Alt plus the same letter** instead (for example Ctrl+Alt+A for the control panel, Ctrl+Alt+D for the desktop), and **Ctrl+Esc** for the menu.
 
-To choose your own keys, open MackDex, Keyboard, **Custom shortcuts**, pick a job and press the combination you want (hold Ctrl, Alt or Shift with it).
+To change a built-in shortcut, open MackDex, Keyboard, tap the pencil before its switch and press the keys you want. To make a new one (switch layout, open an app and so on), use **Custom shortcuts** at the top of that page.

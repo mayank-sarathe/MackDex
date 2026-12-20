@@ -1254,7 +1254,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         override fun closeFrontApp() = windowActions.closeFront()
         override fun minimizeFrontApp() = windowActions.minimizeFront()
         override fun tileFrontApp(mode: String) = windowActions.tile(mode)
-        override val customBindings get() = CustomShortcuts.load(sharedPreferences)
+        override val customShortcuts get() = CustomShortcuts.load(sharedPreferences)
+        override fun switchLayout(id: String) {
+            if (ShellLayout.values().any { it.id == id }) sharedPreferences.edit().putString(ShellLayout.PREFERENCE, id).apply()
+        }
+        override fun cycleLayout() {
+            val all = ShellLayout.values()
+            sharedPreferences.edit().putString(ShellLayout.PREFERENCE, all[(shellLayout.ordinal + 1) % all.size].id).apply()
+        }
+        override fun openApp(packageName: String) { launchApp(null, packageName) }
     })
 
     private val drawer: AppDrawer by lazy {

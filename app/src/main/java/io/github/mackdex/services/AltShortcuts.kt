@@ -46,21 +46,39 @@ class AltShortcuts(private val prefs: SharedPreferences, private val actions: Ac
     fun handleKeyUp(event: KeyEvent): Boolean {
         val key = event.keyCode
         if (key == KeyEvent.KEYCODE_ESCAPE && actions.appMenuVisible) { actions.hideAppMenu(); return true }
-        return if (event.isAltPressed) alt(event) else single(key)
+        // The shortcuts of Keyboard settings: their own keys, or the ones chosen there.
+        val pressed = CustomShortcuts.pressOf(event)
+        for (item in BuiltInShortcuts.items) {
+            if (!on(item.pref, item.defaultOn)) continue
+            if (BuiltInShortcuts.keys(prefs, item).any { it == pressed } && run(item.pref)) return true
+        }
+        return if (event.isAltPressed) alt(event) else false
+    }
+
+    private fun run(pref: String): Boolean {
+        when (pref) {
+            "enable_open_menu" -> actions.toggleAppMenu()
+            "enable_lock_desktop" -> actions.lockScreen()
+            "enable_open_settings" -> actions.openSettings()
+            "enable_toggle_pin" -> actions.togglePin()
+            "enable_expand_notifications" -> actions.quickSettings()
+            "enable_f10" -> actions.splitScreen()
+            "enable_open_music" -> actions.openApp(app("app_music"))
+            "enable_open_browser" -> actions.openApp(app("app_browser"))
+            "enable_open_assist" -> actions.openApp(app("app_assistant"))
+            "enable_open_terminal" -> actions.openApp(app("app_terminal", "com.termux"))
+            "enable_open_rec" -> actions.openApp(app("app_rec"))
+            "enable_new_instance" -> actions.frontTask()?.let { actions.newInstance(it.packageName) } ?: return false
+            "enable_menu_recents" -> actions.recents()
+            "enable_ctrl_back" -> actions.back()
+            else -> return false
+        }
+        return true
     }
 
     private fun alt(event: KeyEvent): Boolean {
         val key = event.keyCode
         when (key) {
-            KeyEvent.KEYCODE_L -> if (on("enable_lock_desktop", true)) actions.lockScreen()
-            KeyEvent.KEYCODE_P -> if (on("enable_open_settings", true)) actions.openSettings()
-            KeyEvent.KEYCODE_T -> if (on("enable_open_terminal", false)) actions.openApp(app("app_terminal", "com.termux"))
-            KeyEvent.KEYCODE_Q -> if (on("enable_expand_notifications", true)) actions.quickSettings()
-            KeyEvent.KEYCODE_W -> if (on("enable_toggle_pin", true)) actions.togglePin()
-            KeyEvent.KEYCODE_M -> if (on("enable_open_music", true)) actions.openApp(app("app_music"))
-            KeyEvent.KEYCODE_B -> if (on("enable_open_browser", true)) actions.openApp(app("app_browser"))
-            KeyEvent.KEYCODE_A -> if (on("enable_open_assist", true)) actions.openApp(app("app_assistant"))
-            KeyEvent.KEYCODE_R -> if (on("enable_open_rec", true)) actions.openApp(app("app_rec"))
             KeyEvent.KEYCODE_D -> actions.goHome()
             KeyEvent.KEYCODE_O -> actions.toggleSoftKeyboard()
             KeyEvent.KEYCODE_F12 -> actions.softReboot()
@@ -90,22 +108,10 @@ class AltShortcuts(private val prefs: SharedPreferences, private val actions: Ac
             KeyEvent.KEYCODE_2 -> 1
             KeyEvent.KEYCODE_3 -> 2
             KeyEvent.KEYCODE_4 -> 3
-            KeyEvent.KEYCODE_N -> 4
             else -> return
         }
         val task = actions.frontTask() ?: return
-        if (index == 4) { if (on("enable_new_instance", true)) actions.newInstance(task.packageName) }
-        else if (on("enable_tiling", true) && actions.displayCount() > index) actions.launchOnDisplay(task.packageName, index)
+        if (on("enable_tiling", true) && actions.displayCount() > index) actions.launchOnDisplay(task.packageName, index)
     }
 
-    private fun single(key: Int): Boolean {
-        when {
-            key == KeyEvent.KEYCODE_CTRL_RIGHT && on("enable_ctrl_back", true) -> actions.back()
-            key == KeyEvent.KEYCODE_MENU && on("enable_menu_recents", false) -> actions.recents()
-            key == KeyEvent.KEYCODE_F10 && on("enable_f10", true) -> actions.splitScreen()
-            (key == KeyEvent.KEYCODE_HOME || key == KeyEvent.KEYCODE_META_LEFT) && on("enable_open_menu", true) -> actions.toggleAppMenu()
-            else -> return false
-        }
-        return true
-    }
 }
