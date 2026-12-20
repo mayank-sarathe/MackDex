@@ -54,19 +54,21 @@ Android closes the pairing dialog the moment you leave Settings, which is why th
 Before you begin: connect to Wi-Fi, allow restricted settings and notifications (step 3), and switch on Developer options
 (Settings → About tablet → tap the build / OS version seven times).
 
-1. **Manage permissions → Optional → Advanced access → Grant**.
-2. Tap **Type the code in a notification instead**. Developer options opens, and a MackDex notification with **Enter code** appears.
+1. **Manage permissions → Optional → Advanced access → Grant**. This opens the **MackDex Helper** page (also under Settings → Advanced → MackDex Helper). It shows whether the helper is running.
+2. Under **Start via Wireless debugging**, tap **Pairing**. Developer options opens, and a MackDex notification with **Enter code** appears.
 3. In Developer options, open **Wireless debugging** and switch it on.
 4. Tap **Pair device with pairing code**. A six-digit code shows. **Do not leave this screen.**
 5. Pull down the notification shade, expand the MackDex notification, tap **Enter code**, type the six digits and press Enter.
-6. The notification says "Pairing...". After about 20 seconds Advanced access and **Write secure settings** show a tick under **Optional**.
+6. The notification says "Pairing...". After about 20 seconds the helper starts. The MackDex Helper page says **MackDex Helper is running**, and Advanced access and **Write secure settings** show a tick under **Optional**. If it does not start by itself, tap **Start** on the page; the Starter window shows what happens.
+
+No Wi-Fi debugging on your device? The page's **Start by connecting to a computer** card shows the two adb commands to run once.
 
 If the notification does not appear, check that MackDex is allowed to send notifications (step 3).
 
 ## 6. Switch the desktop on
 
 MackDex becomes your home app through the **MackDex desktop** Quick Settings tile:
-open Quick Settings, edit the tiles, drag **MackDex desktop** into the active area, and tap it. The first time, MackDex shows
+open Quick Settings, tap **Edit**, scroll to **App toggles**, tap the **+** on **MackDex desktop**, tap the tick, and then tap the tile. The first time, MackDex shows
 **Choose your desktop** (macOS, Windows 11, Windows 10, ChromeOS). You can change it later under **Appearance**.
 Tap the tile again to go back to the normal launcher.
 
@@ -79,5 +81,4 @@ Tap the tile again to go back to the normal launcher.
 * **Wireless debugging turned itself off.** Android turns it off when you change Wi-Fi network. Switch it on again; pairing is kept.
 * More: [README](../README.md) and the [issue tracker](https://github.com/mayank-sarathe/MackDex/issues).
 
-*Not verified on the test tablet: the Developer options unlock (it was already on) and adding the Quick Settings tile by hand
-(the tile was added with a system command in the test). Both are standard Android steps.*
+*Not verified on the test tablet: the Developer options unlock (it was already on). It is a standard Android step.*

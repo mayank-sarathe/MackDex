@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.5 (2026-12-20)
+
+- **New MackDex Helper page** (Settings, Advanced, MackDex Helper; also opens from Advanced access). It shows whether the helper is running (version and how it was started) and has the two ways to start it: via Wireless debugging on the device itself (Step-by-step guide, Pairing, Start, with a Starter window that shows what happens) or from a computer (View command). It replaces the old pairing screen. "Check everything" is on it.
 
 - The "Before you start" text now says where "Allow restricted settings" is on Xiaomi.
 - New install guide: docs/INSTALL.md, written from a clean install of 0.2.4 from GitHub.

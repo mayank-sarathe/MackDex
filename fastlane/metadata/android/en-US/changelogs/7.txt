@@ -1,0 +1,2 @@
+New: a MackDex Helper page (Settings, Advanced) showing whether the helper runs, with Pairing, Start and a step-by-step guide.
+Changed: the old pairing screen is replaced by that page.

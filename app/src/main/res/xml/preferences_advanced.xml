@@ -4,6 +4,12 @@
         android:icon="@drawable/ic_info"
         android:title="@string/these_settings_are_intended_fo" />
 
+    <Preference
+        android:icon="@drawable/ic_info"
+        android:key="helper_page"
+        android:summary="@string/helper_wireless_title"
+        android:title="@string/helper_title" />
+
     <SwitchPreferenceCompat
         android:defaultValue="false"
         android:key="prefer_last_display"

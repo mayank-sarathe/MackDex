@@ -35,6 +35,10 @@ class AdvancedPreferences : ThemedPreferenceFragment() {
             false
         }
 
+        findPreference<Preference>("helper_page")!!.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), io.github.mackdex.activities.HelperActivity::class.java))
+            true
+        }
         findPreference<Preference>("share_display_info")!!.setOnPreferenceClickListener {
             val displayInfo = StringBuilder()
             DeviceUtils.getDisplays(requireContext()).forEach { displayInfo.appendLine(it) }

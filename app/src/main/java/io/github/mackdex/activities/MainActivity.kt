@@ -226,7 +226,7 @@ class MainActivity : AppCompatActivity() {
     private fun requestShizukuPermission() {
         when {
             ShizukuManager.hasPermission -> runShizukuSetup()
-            else -> startActivity(Intent(this, PairingActivity::class.java))
+            else -> startActivity(Intent(this, HelperActivity::class.java))
         }
     }
 
