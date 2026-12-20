@@ -109,6 +109,34 @@ class ShortcutRouter(private val actions: Actions) {
         return true
     }
 
+    /**
+     * HyperOS (and some other makers' systems) act on the Windows/Cmd key themselves, before MackDex sees it, so
+     * Win+A would also open their control centre. Ctrl+Alt plus the same letter does the same job without that:
+     * it is handled here as if Win/Cmd had been held. True when [event] was such a shortcut and it was used.
+     */
+    fun handleChordAlias(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount != 0) return false
+        if (!event.isCtrlPressed || !event.isAltPressed || event.isMetaPressed) return false
+        val key = event.keyCode
+        if (key == KeyEvent.KEYCODE_ESCAPE) { actions.toggleAppMenu(); return true }
+        val aliased = when (key) {
+            KeyEvent.KEYCODE_D, KeyEvent.KEYCODE_E, KeyEvent.KEYCODE_L, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_V,
+            KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_N, KeyEvent.KEYCODE_I, KeyEvent.KEYCODE_PERIOD,
+            KeyEvent.KEYCODE_H, KeyEvent.KEYCODE_M, KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_COMMA,
+            KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> true
+            else -> false
+        }
+        if (!aliased) return false
+        val meta = KeyEvent.META_META_ON or KeyEvent.META_META_LEFT_ON or (event.metaState and KeyEvent.META_SHIFT_MASK)
+        val asMeta = KeyEvent(event.downTime, event.eventTime, KeyEvent.ACTION_DOWN, key, 0, meta)
+        // The Mac layout has no Cmd+arrow window keys: its tiling pair is Cmd+Ctrl+arrow.
+        val routed = if (actions.barDockLayout && key in setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP))
+            KeyEvent(event.downTime, event.eventTime, KeyEvent.ACTION_DOWN, key, 0, meta or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON)
+        else asMeta
+        return handle(routed)
+    }
+
     fun handle(event: KeyEvent): Boolean {
         val down = event.action == KeyEvent.ACTION_DOWN
         val key = event.keyCode
@@ -135,6 +163,8 @@ class ShortcutRouter(private val actions: Actions) {
             }
         }
         if (!down) return false
+        // Alt+F4 closes the window in front, in every layout.
+        if (key == KeyEvent.KEYCODE_F4 && event.isAltPressed && event.repeatCount == 0) { actions.closeFrontApp(); return true }
         // Ctrl+Alt+T opens the terminal.
         if (key == KeyEvent.KEYCODE_T && event.isCtrlPressed && event.isAltPressed) {
             actions.openTerminal()

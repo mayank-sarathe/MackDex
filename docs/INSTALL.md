@@ -93,3 +93,5 @@ These refuse the `pm grant` command and some settings changes from a computer un
 MackDex sizes its bars, dock and menus for the screen they are on: smaller on a phone, larger on a TV or monitor. If you want another size, open Settings, Appearance, Interface size.
 
 When you cast to a TV with Miracast, the TV shows a copy of the tablet's screen. MackDex keeps its normal size on the tablet and does not try to put apps or the dock on the cast screen.
+
+On Xiaomi HyperOS the system reads the Windows/Cmd key before MackDex, so Win alone and Win+A open HyperOS's own deck and control centre. Use **Ctrl+Alt plus the same letter** instead (for example Ctrl+Alt+A for the control panel, Ctrl+Alt+D for the desktop), and **Ctrl+Esc** for the menu.

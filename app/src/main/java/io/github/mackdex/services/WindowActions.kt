@@ -170,7 +170,7 @@ class WindowActions(
     }
 
     fun closeFront() {
-        val task = host.frontTask() ?: return needsHelper()
+        val task = host.frontTask() ?: return
         if (host.isDesktopTask(task)) return
         try {
             host.removeTask(task.taskId)
@@ -182,7 +182,7 @@ class WindowActions(
 
     /** Snaps the window in front to [mode] ("tiled-left", "tiled-right", "maximized" ...), floating it first when it is full screen. */
     fun tile(mode: String) {
-        val task = host.frontTask() ?: return needsHelper()
+        val task = host.frontTask() ?: return
         val bounds = AppUtils.makeLaunchBounds(context, mode, host.dockHeight)
         scope.launch {
             if (!Tasks.isFloating(task)) {

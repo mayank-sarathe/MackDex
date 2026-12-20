@@ -1360,6 +1360,16 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     //Handle keyboard shortcuts
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        return handleKey(event)
+    }
+
+    /** The key whose Ctrl+Alt press was used as a Windows/Cmd shortcut: its release must not also run the Alt shortcut. */
+    private var chordAliasKey = -1
+
+    private fun handleKey(event: KeyEvent): Boolean {
+        trackModifiers(event)
+        if (event.action == KeyEvent.ACTION_UP && event.keyCode == chordAliasKey) { chordAliasKey = -1; return true }
+        if (event.action == KeyEvent.ACTION_DOWN && shortcuts.handleChordAlias(event)) { chordAliasKey = event.keyCode; return true }
         // Letting go of Alt or Cmd picks the highlighted window, as on a PC or a Mac. The key
         // handlers below only see keys going down, so the release is caught here.
         if (event.action == KeyEvent.ACTION_UP && appSwitcher.isShowing &&
@@ -1378,9 +1388,41 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             toggleSpotlight()
             return true
         }
-        if (event.action == KeyEvent.ACTION_UP && altShortcuts.handleKeyUp(event)) return true
+        if (event.action == KeyEvent.ACTION_UP) {
+            // A modifier let go after it was used as one (Right Ctrl+C, Win+D, Cmd+Space) is not a press of
+            // that key on its own: it must not go Back, open the menu or do the other single-key jobs.
+            if (isModifierKey(event.keyCode) && releasedChord) return super.onKeyEvent(event)
+            if (altShortcuts.handleKeyUp(event)) return true
+        }
 
         return super.onKeyEvent(event)
+    }
+
+    private val heldModifiers = HashSet<Int>()
+    private var usedAsModifier = false
+    private var releasedChord = false
+
+    private fun isModifierKey(key: Int) = key == KeyEvent.KEYCODE_CTRL_LEFT || key == KeyEvent.KEYCODE_CTRL_RIGHT ||
+        key == KeyEvent.KEYCODE_ALT_LEFT || key == KeyEvent.KEYCODE_ALT_RIGHT ||
+        key == KeyEvent.KEYCODE_META_LEFT || key == KeyEvent.KEYCODE_META_RIGHT ||
+        key == KeyEvent.KEYCODE_SHIFT_LEFT || key == KeyEvent.KEYCODE_SHIFT_RIGHT
+
+    /** Follows which modifiers are held and whether another key was pressed meanwhile. */
+    private fun trackModifiers(event: KeyEvent) {
+        val key = event.keyCode
+        if (event.action == KeyEvent.ACTION_UP && isModifierKey(key)) {
+            releasedChord = usedAsModifier
+            heldModifiers.remove(key)
+            if (heldModifiers.isEmpty()) usedAsModifier = false
+            return
+        }
+        if (event.action != KeyEvent.ACTION_DOWN) return
+        if (isModifierKey(key)) {
+            if (event.repeatCount == 0) {
+                if (heldModifiers.isEmpty()) usedAsModifier = false
+                heldModifiers.add(key)
+            }
+        } else if (heldModifiers.isNotEmpty()) usedAsModifier = true
     }
 
     private fun toggleSoftKeyboard() {

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Keyboard shortcuts that work on HyperOS.** HyperOS reads the Windows/Cmd key before MackDex can, so Win alone opened its deck and Win+A opened its control centre and took a screenshot. Every Windows/Cmd shortcut now also works as **Ctrl+Alt plus the same key** (Ctrl+Alt+D desktop, +E files, +L lock, +A control panel, +N notifications, +V clipboard, +S search, +. emoji, +I settings, +H/M minimise, +Q/W close, +arrows to snap windows), and **Ctrl+Esc** opens the menu, which HyperOS leaves alone. Alt+F4 closes the window in every layout.
+- Letting go of a modifier key after using it in a shortcut (Right Ctrl+C, Win+D) no longer also runs that key's single-key action (Back, open the menu).
+- Win+arrow on the desktop with no window in front no longer says it needs advanced permissions.
+
 ## 0.3.1 (2026-12-21)
 
 - **Fixed: panels too large while casting.** 0.3.0 made the whole interface 25% larger while a TV was connected, which made the control centre, clipboard and other panels look oversized on the tablet. That is removed: the interface keeps its normal size when you cast. Cast screens are still ignored for apps and the dock.
