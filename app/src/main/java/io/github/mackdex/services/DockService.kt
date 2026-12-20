@@ -166,7 +166,7 @@ const val DOCK_SERVICE_ACTION = "dock_service_action"
 
 private const val WINDOW_CHANGE_SETTLE_MS = 150L
 private const val TOP_BAR_MIN_HEIGHT_DP = 30
-private const val FLOATING_DOCK_MARGIN_DP = 8
+internal const val FLOATING_DOCK_MARGIN_DP = 8
 private const val WINDOW_ANIMATION_MS = 900L
 /** Windows 11: true when the search is the magnifier alone, false for the full pill. */
 private const val SEARCH_SMALL_PREF = "win11_search_small"
@@ -192,7 +192,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private lateinit var homeBtn: ImageView
     private lateinit var recentBtn: ImageView
     private lateinit var assistBtn: ImageView
-    private lateinit var powerBtn: ImageView
     private lateinit var bluetoothBtn: ImageView
     private lateinit var wifiBtn: ImageView
     private lateinit var batteryBtn: TextView
@@ -203,12 +202,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var topRightCorner: Button? = null
     private var bottomRightCorner: Button? = null
     private var dockHandle: Button? = null
-    private var appMenu: LinearLayout? = null
-    private lateinit var searchLayout: LinearLayout
-    private lateinit var searchEntry: LinearLayout
     private lateinit var dockLayout: RelativeLayout
     private lateinit var windowManager: WindowManager
-    private lateinit var appsSeparator: View
     private var appMenuVisible = false
     private val frontAppHandler = Handler(Looper.getMainLooper())
 
@@ -313,21 +308,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var titleBar: View? = null
 
     /** The title bar that rides on a floating window, and whether it is being dragged. */
-    private var drawerApps: List<App> = emptyList()
-    private var drawerGroups: List<FolderGroup> = emptyList()
-    private var openFolder: AppFolder? = null
-    private var drawerShowing: Any? = null
-    private lateinit var folderHeader: View
-    private lateinit var folderTitleTv: TextView
     private var isPinned = false
     private var systemApp = false
     private var preferSecondaryDisplay = false
     private lateinit var dockLayoutParams: WindowManager.LayoutParams
-    private lateinit var searchEt: EditText
     private lateinit var tasksGv: RecyclerView
-    private lateinit var favoritesGv: RecyclerView
-    private lateinit var appsGv: RecyclerView
-    private lateinit var pageDots: LinearLayout
     private lateinit var wifiManager: WifiManager
     private lateinit var batteryReceiver: BatteryStatsReceiver
     private lateinit var soundEventsReceiver: SoundEventsReceiver
@@ -1331,11 +1316,31 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         override fun tileFrontApp(mode: String) = windowActions.tile(mode)
     })
 
+    private val drawer: AppDrawer by lazy {
+        AppDrawer(context, windowManager, sharedPreferences, serviceScope, object : AppDrawer.Host {
+            override val layout get() = shellLayout
+            override val barDockLayout get() = this@DockService.barDockLayout
+            override val dockHeight get() = this@DockService.dockHeight
+            override val preferSecondaryDisplay get() = this@DockService.preferSecondaryDisplay
+            override val iconPackUtils get() = this@DockService.iconPackUtils
+            override val appClicks get() = this@DockService
+            override val launchpad get() = this@DockService.launchpad
+            override fun prefInt(key: String, default: Int) = this@DockService.prefInt(key, default)
+            override fun launchApp(mode: String?, packageName: String?, intent: Intent?) {
+                this@DockService.launchApp(mode, packageName, intent)
+            }
+            override fun onAppClicked(app: App, view: View) = this@DockService.onAppClicked(app, view)
+            override fun hideAppMenu() = this@DockService.hideAppMenu()
+            override fun togglePower() = power.toggle()
+            override fun powerDialog() { performGlobalAction(GLOBAL_ACTION_POWER_DIALOG) }
+        })
+    }
+
     private val launchpad: Launchpad by lazy {
         Launchpad(context, windowManager, object : Launchpad.Host {
-            override val appsGv get() = this@DockService.appsGv
-            override val pageDots get() = this@DockService.pageDots
-            override val folderHeader get() = this@DockService.folderHeader
+            override val appsGv get() = drawer.appsGv
+            override val pageDots get() = drawer.pageDots
+            override val folderHeader get() = drawer.folderHeader
             override val appClicks get() = this@DockService
             override val iconPackUtils get() = this@DockService.iconPackUtils
             override val preferSecondaryDisplay get() = this@DockService.preferSecondaryDisplay
@@ -1353,8 +1358,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     updateRunningTasks(true)
                 }
             }
-            override fun rerender() = renderDrawer()
-            override fun resetShowing() { drawerShowing = null }
+            override fun rerender() = drawer.render()
+            override fun resetShowing() = drawer.resetShowing()
         })
     }
 
@@ -1368,9 +1373,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             override val appMenuVisible get() = this@DockService.appMenuVisible
             override fun hideAppMenu() = this@DockService.hideAppMenu()
             override fun loadPinnedApps() = this@DockService.loadPinnedApps()
-            override fun loadFavoriteApps() = this@DockService.loadFavoriteApps()
+            override fun loadFavoriteApps() = drawer.loadFavorites()
             override fun updateRunningTasks() = this@DockService.updateRunningTasks()
-            override fun updateAppMenu() = this@DockService.updateAppMenu()
+            override fun updateAppMenu() = drawer.update()
             override fun resizeTask(taskId: Int, bounds: android.graphics.Rect) { activityManagerWrapper?.resizeTask(taskId, bounds) }
             override fun removeTask(taskId: Int) { activityManagerWrapper?.removeTask(taskId) }
             override fun desktopAppPinned() {
@@ -1639,7 +1644,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         io.github.mackdex.spotlight.Spotlight(
             context, windowManager,
             apps = {
-                drawerApps.ifEmpty { spotlightApps ?: AppUtils.getInstalledApps(context).also { spotlightApps = it } }
+                drawer.apps.ifEmpty { spotlightApps ?: AppUtils.getInstalledApps(context).also { spotlightApps = it } }
             },
             launch = { app -> launchApp(null, app.packageName, null, app) },
             open = { intent -> launchApp(null, null, intent) }
@@ -1691,129 +1696,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             launcherMenus.showChrome()
             return
         }
-        val layoutParams: WindowManager.LayoutParams?
-        val displayId =
-            if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(context).displayId else Display.DEFAULT_DISPLAY
-        val deviceWidth = DeviceUtils.getDisplayBounds(context, displayId).width()
-        val deviceHeight = DeviceUtils.getDisplayBounds(context, displayId).height()
-        val margins = Utils.dpToPx(context, 2)
-        val statusBarHeight = DeviceUtils.getStatusBarHeight(context)
-        val usableHeight = deviceHeight - dockHeight - statusBarHeight - margins
-        // In Bar + Dock the drawer is Launchpad: it fills the screen above the dock.
-        val launchpad = barDockLayout
-        val avatar = appMenu!!.findViewById<View>(R.id.avatar_iv)
-        avatar.isVisible = !launchpad
-        powerBtn.isVisible = !launchpad
-        val searchParams = searchEntry.layoutParams as LinearLayout.LayoutParams
-        val inset = if (launchpad) (deviceWidth * 0.28f).toInt() else 0
-        searchParams.marginStart = inset
-        searchParams.marginEnd = inset
-        searchEntry.layoutParams = searchParams
-        if (launchpad || sharedPreferences.getBoolean("app_menu_fullscreen", false)) {
-            layoutParams =
-                Utils.makeWindowParams(
-                    -1,
-                    usableHeight + margins,
-                    context,
-                    preferSecondaryDisplay
-                )
-            layoutParams.y = dockHeight
-            if (sharedPreferences.getInt("dock_layout", -1) != 0) {
-                val padding = Utils.dpToPx(context, 24)
-                appMenu!!.setPadding(padding, padding, padding, padding)
-                searchEntry.gravity = Gravity.CENTER
-                searchLayout.gravity = Gravity.CENTER
-                // Launchpad is seven wide, with room at the sides, like macOS's.
-                val columns = if (launchpad) 7 else 10
-                appsGv.layoutManager = GridLayoutManager(context, columns)
-                favoritesGv.layoutManager = GridLayoutManager(context, columns)
-                val side = if (launchpad) (deviceWidth * 0.12f).toInt() else 0
-                for (grid in listOf(appsGv, favoritesGv)) grid.setPadding(side, 0, side, 0)
-            } else {
-                appsGv.layoutManager = GridLayoutManager(context, 5)
-                favoritesGv.layoutManager = GridLayoutManager(context, 5)
-            }
-            appMenu!!.setBackgroundResource(R.drawable.rect)
-        } else {
-            val width = Utils.dpToPx(
-                context,
-                prefInt("app_menu_width", 650)
-            )
-            val height = Utils.dpToPx(
-                context,
-                prefInt("app_menu_height", 540)
-            )
-            layoutParams = Utils.makeWindowParams(
-                width.coerceAtMost(deviceWidth - margins * 2), height.coerceAtMost(usableHeight),
-                context, preferSecondaryDisplay
-            )
-            layoutParams.x = if (shellLayout.centredDrawer) 0 else margins
-            layoutParams.y = margins + dockHeight +
-                    if (barDockLayout) Utils.dpToPx(context, FLOATING_DOCK_MARGIN_DP * 2) else 0
-            appsGv.layoutManager = GridLayoutManager(
-                context,
-                prefInt("num_columns", 5)
-            )
-            favoritesGv.layoutManager = GridLayoutManager(
-                context,
-                prefInt("num_columns", 5)
-            )
-            val padding = Utils.dpToPx(context, 10)
-            appMenu!!.setPadding(padding, padding, padding, padding)
-            searchEntry.gravity = Gravity.START
-            searchLayout.gravity = Gravity.START
-            appMenu!!.setBackgroundResource(R.drawable.round_rect)
-        }
-        layoutParams.flags = (WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
-        val hAlign = if (shellLayout.centredDrawer || sharedPreferences.getBoolean(
-                "center_app_menu",
-                false
-            )
-        ) Gravity.CENTER_HORIZONTAL else Gravity.START
-        layoutParams.gravity = Gravity.BOTTOM or hAlign
-        ColorUtils.applyMainColor(context, sharedPreferences, appMenu!!)
-        if (launchpad) {
-            appMenu!!.setBackgroundResource(R.drawable.launchpad_bg)
-            appMenu!!.backgroundTintList = null
-            appMenu!!.background.clearColorFilter()
-        }
-        ColorUtils.applyColor(appsSeparator, getMainColors(sharedPreferences, this)[4])
-
-        //Load apps
-        updateAppMenu()
-        loadFavoriteApps()
-
-        //Load user info
-        val avatarIv = appMenu!!.findViewById<ImageView>(R.id.avatar_iv)
-        val userNameTv = appMenu!!.findViewById<TextView>(R.id.user_name_tv)
-
-        if (AppUtils.isSystemApp(context, packageName)) {
-            val name = DeviceUtils.getUserName(context)
-            if (name != null) userNameTv.text = name
-            val icon = DeviceUtils.getUserIcon(context)
-            if (icon != null) avatarIv.setImageBitmap(icon)
-        } else {
-            val name = sharedPreferences.getString("user_name", "")
-            if (name!!.isNotEmpty()) userNameTv.text = name
-            val iconUri = sharedPreferences.getString("user_icon_uri", "default")
-            if (iconUri != "default") {
-                val bitmap = Utils.getBitmapFromUri(context, Uri.parse(iconUri))
-                val icon = Utils.getCircularBitmap(bitmap)
-                if (icon != null)
-                    avatarIv.setImageBitmap(icon)
-            } else avatarIv.setImageResource(R.drawable.ic_user)
-        }
-
-        //Work around android showing the ime system ui bar
-        val softwareKeyboard =
-            context.resources.configuration.keyboard == Configuration.KEYBOARD_NOKEYS
-        val tabletMode = sharedPreferences.getInt("dock_layout", -1) == 1
-
-        searchEt.showSoftInputOnFocus = softwareKeyboard || tabletMode
-        searchEt.requestFocus()
-
-        if (appMenu?.isAttachedToWindow != true) windowManager.addView(appMenu, layoutParams)
+        drawer.show()
         appMenuVisible = true
     }
 
@@ -1822,88 +1705,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             appMenuVisible = false
             return
         }
-        launchpad.hideFolderPopup()
-        openFolder = null
-        searchEt.setText("")
-        // The flag can outlive the window (a rebuild while the menu was open), so ask the view.
-        appMenu?.takeIf { it.isAttachedToWindow }?.let {
-            try { windowManager.removeView(it) } catch (_: IllegalArgumentException) {}
-        }
+        drawer.hide()
         appMenuVisible = false
     }
 
-    private suspend fun fetchInstalledApps(): ArrayList<App> = withContext(Dispatchers.Default) {
-        return@withContext AppUtils.getInstalledApps(context)
-    }
-
-    private fun updateAppMenu(recreateAdapter: Boolean = false) {
-        serviceScope.launch(Dispatchers.Default) {
-            val hiddenApps = sharedPreferences.getStringSet(
-                "hidden_apps_grid",
-                setOf()
-            )!!
-            val apps = fetchInstalledApps().filterNot { hiddenApps.contains(it.packageName) }
-
-            val groups = AppFolders.group(context, sharedPreferences, apps)
-
-            withContext(Dispatchers.Main) {
-                if (appMenu == null) return@withContext
-                drawerApps = apps
-                drawerGroups = groups
-                drawerShowing = null
-                launchpad.invalidate()
-                renderDrawer()
-            }
-        }
-    }
-
-    /**
-     * Shows what the drawer should show right now: search results while a query is typed,
-     * the apps of the open folder, the folders, or every app when folders are turned off.
-     */
-    private fun renderDrawer() {
-        val query = searchEt.text?.toString().orEmpty()
-        val large = (sharedPreferences.getBoolean("app_menu_fullscreen", false) || barDockLayout)
-                && sharedPreferences.getInt("dock_layout", -1) != 0
-        val group = drawerGroups.firstOrNull { it.folder == openFolder }
-        // Launchpad lays every app out on pages that are swiped sideways, like macOS's.
-        val paged = barDockLayout && query.length <= 1 && openFolder == null && large
-        if (paged) {
-            if (appsGv.width == 0 || appsGv.height == 0) {
-                appsGv.post { renderDrawer() }
-                return
-            }
-            launchpad.showPages(drawerApps)
-            return
-        } else if (launchpad.pagedMode) launchpad.leavePages()
-        if (query.length > 1 || !AppFolders.isEnabled(sharedPreferences)) {
-            folderHeader.visibility = View.GONE
-            var adapter = appsGv.adapter
-            if (adapter !is AppAdapter || drawerShowing != "all") {
-                adapter = AppAdapter(context, drawerApps, this, large, iconPackUtils)
-                appsGv.adapter = adapter
-                drawerShowing = "all"
-            }
-            adapter.filter(query)
-        } else if (group != null) {
-            folderHeader.visibility = View.VISIBLE
-            folderTitleTv.text = getString(group.folder.titleRes)
-            if (drawerShowing != group.folder) {
-                appsGv.adapter = AppAdapter(context, group.apps, this, large, iconPackUtils)
-                drawerShowing = group.folder
-            }
-        } else {
-            openFolder = null
-            folderHeader.visibility = View.GONE
-            if (drawerShowing != "folders") {
-                appsGv.adapter = FolderAdapter(context, drawerGroups, iconPackUtils) { folder ->
-                    openFolder = folder
-                    renderDrawer()
-                }
-                drawerShowing = "folders"
-            }
-        }
-    }
 
 
 
@@ -1925,8 +1730,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 null
 
             updateRunningTasks(true)
-            updateAppMenu(true)
-            loadFavoriteApps()
+            drawer.update(true)
+            drawer.loadFavorites()
         } else if (preference == "tint_indicators") {
             updateRunningTasks(true)
         } else if (preference == "lock_landscape")
@@ -2350,15 +2155,15 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     fun applyTheme() {
         updateDockBackgroundColor()
-        ColorUtils.applyMainColor(context, sharedPreferences, appMenu!!)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, searchEntry)
+        ColorUtils.applyMainColor(context, sharedPreferences, drawer.appMenu!!)
+        ColorUtils.applySecondaryColor(context, sharedPreferences, drawer.searchEntry)
         ColorUtils.applySecondaryColor(context, sharedPreferences, backBtn)
         ColorUtils.applySecondaryColor(context, sharedPreferences, homeBtn)
         ColorUtils.applySecondaryColor(context, sharedPreferences, recentBtn)
         // On ChromeOS this button is the support heart, which keeps its white circle.
         if (shellLayout != ShellLayout.SHELF) ColorUtils.applySecondaryColor(context, sharedPreferences, assistBtn)
         ColorUtils.applySecondaryColor(context, sharedPreferences, pinBtn)
-        ColorUtils.applySecondaryColor(context, sharedPreferences, powerBtn)
+        ColorUtils.applySecondaryColor(context, sharedPreferences, drawer.powerBtn)
         // In the top bar the tray has no chip background to tint.
         if (statusArea.background != null && shellLayout != ShellLayout.SHELF)
             ColorUtils.applySecondaryColor(context, sharedPreferences, statusArea)
@@ -2401,20 +2206,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             batteryReceiver.showLevel = false
             batteryBtn.text = ""
         }
-    }
-
-    private fun toggleFavorites(visible: Boolean) {
-        favoritesGv.visibility = if (visible) View.VISIBLE else View.GONE
-        appsSeparator.visibility = if (visible) View.VISIBLE else View.GONE
-    }
-
-    private fun loadFavoriteApps() {
-        val apps = AppUtils.getPinnedApps(context, AppUtils.PINNED_LIST)
-        toggleFavorites(apps.isNotEmpty())
-        val menuFullscreen = sharedPreferences.getBoolean("app_menu_fullscreen", false)
-        val phoneLayout = sharedPreferences.getInt("dock_layout", -1) == 0
-        favoritesGv.adapter =
-            AppAdapter(context, apps, this, menuFullscreen && !phoneLayout, iconPackUtils)
     }
 
     fun takeScreenshot() {
@@ -2541,7 +2332,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
         createDock()
         createHotCorners()
-        createAppMenu()
+        drawer.create()
         notificationLayout = NotificationLayout(
             context,
             sharedPreferences,
@@ -3007,127 +2798,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun createAppMenu() {
-        appMenu = LayoutInflater.from(ContextThemeWrapper(context, R.style.AppTheme_Dock))
-            .inflate(R.layout.apps_menu, null) as LinearLayout
-        searchEntry = appMenu!!.findViewById(R.id.search_entry)
-        searchEt = appMenu!!.findViewById(R.id.menu_et)
-        powerBtn = appMenu!!.findViewById(R.id.power_btn)
-        appsGv = appMenu!!.findViewById(R.id.menu_applist_lv)
-        pageDots = appMenu!!.findViewById(R.id.page_dots)
-        appsGv.setHasFixedSize(true)
-        appsGv.layoutManager = GridLayoutManager(context, 5)
-        favoritesGv = appMenu!!.findViewById(R.id.fav_applist_lv)
-        favoritesGv.layoutManager = GridLayoutManager(context, 5)
-        searchLayout = appMenu!!.findViewById(R.id.search_layout)
-        searchTv = appMenu!!.findViewById(R.id.search_tv)
-        appsSeparator = appMenu!!.findViewById(R.id.apps_separator)
-        folderHeader = appMenu!!.findViewById(R.id.folder_header)
-        folderTitleTv = appMenu!!.findViewById(R.id.folder_title_tv)
-        folderHeader.setOnClickListener {
-            openFolder = null
-            renderDrawer()
-        }
-        val avatarIv = appMenu!!.findViewById<ImageView>(R.id.avatar_iv)
-        powerBtn.setOnClickListener {
-            if (sharedPreferences.getBoolean("enable_power_menu", false)) {
-                power.toggle()
-            } else performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
-            hideAppMenu()
-        }
-        searchTv.setOnClickListener {
-            try {
-                launchApp(
-                    null, null,
-                    Intent(
-                        Intent.ACTION_VIEW,
-                        ("https://www.google.com/search?q="
-                                + URLEncoder.encode(searchEt.text.toString(), "UTF-8")).toUri()
-                    )
-                )
-            } catch (e: UnsupportedEncodingException) {
-                throw RuntimeException(e)
-            }
-        }
-
-        searchEt.addTextChangedListener { text ->
-            if (text != null) {
-                renderDrawer()
-                if (text.length > 1) {
-                    searchLayout.visibility = View.VISIBLE
-                    searchTv.text =
-                        getString(R.string.search_for) + " \"" + text + "\" " + getString(R.string.on_google)
-                    toggleFavorites(false)
-                } else {
-                    searchLayout.visibility = View.GONE
-                    toggleFavorites(
-                        AppUtils.getPinnedApps(
-                            context,
-                            AppUtils.PINNED_LIST
-                        ).isNotEmpty()
-                    )
-                }
-            }
-        }
-
-        searchEt.setOnKeyListener { _, code, event ->
-            if (event.action == KeyEvent.ACTION_DOWN) {
-                val firstResult = (appsGv.adapter as? AppAdapter)?.firstApp()
-                if (code == KeyEvent.KEYCODE_ENTER && searchEt.text.toString().length > 1
-                    && firstResult != null
-                ) {
-                    // Enter opens the top result; with no result it searches the web.
-                    onAppClicked(firstResult, appsGv)
-                    return@setOnKeyListener true
-                } else if (code == KeyEvent.KEYCODE_ESCAPE && openFolder != null
-                    && searchEt.text.isEmpty()
-                ) {
-                    openFolder = null
-                    renderDrawer()
-                    return@setOnKeyListener true
-                } else if (code == KeyEvent.KEYCODE_ENTER && searchEt.text.toString().length > 1) {
-                    try {
-                        launchApp(
-                            null, null,
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                ("https://www.google.com/search?q="
-                                        + URLEncoder.encode(
-                                    searchEt.text.toString(),
-                                    "UTF-8"
-                                )).toUri()
-                            )
-                        )
-                    } catch (e: UnsupportedEncodingException) {
-                        throw RuntimeException(e)
-                    }
-                    true
-                } else if (code == KeyEvent.KEYCODE_DPAD_DOWN)
-                    appsGv.requestFocus()
-            }
-            false
-        }
-
-        avatarIv.setOnClickListener {
-            if (AppUtils.isSystemApp(context, packageName))
-                launchApp(null, null, Intent("android.settings.USER_SETTINGS"))
-            else
-                launchApp(null, null, Intent(this, MainActivity::class.java))
-        }
-
-        updateAppMenu()
-
-        //TODO: Filter app button menu click only
-        appMenu!!.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_OUTSIDE
-                && (event.y < appMenu!!.measuredHeight || event.x > appMenu!!.measuredWidth)
-            ) {
-                hideAppMenu()
-            }
-            false
-        }
-    }
-
     /**
      * Puts the window buttons where the app in front is. A maximised app has them in the
      * bar across the top of the screen. A floating window carries its own title bar, and
@@ -3380,7 +3050,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         detach(dockWindowManager(), dock)
         detach(topBarWindowManager(), topBar)
         detach(windowManager, dockHandle)
-        detach(windowManager, appMenu); appMenuVisible = false
+        drawer.release(); appMenuVisible = false
         detach(windowManager, topRightCorner)
         detach(windowManager, bottomRightCorner)
         detach(windowManager, notificationLayout?.notificationLayout)
@@ -3391,7 +3061,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         controlPanel = null
         notificationCenter = null
         dockHandle = null
-        appMenu = null
         topRightCorner = null
         bottomRightCorner = null
         notificationLayout = null

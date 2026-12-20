@@ -307,14 +307,24 @@ class Launchpad(private val context: Context, private val windowManager: WindowM
         val chunks = entries.map { launchpadItem(it) }.chunked(perPage)
         val key = "pages:${chunks.size}:$perPage:$launchpadVersion:$pageWidth:$pageHeight:${host.layoutId}"
         if (pagesKey == key && pagedMode) {
-            // Opened again: start on the first page, snapped, however it was left.
+            // Opened again: the menu has put its own grid back, so restore the pages, then start on
+            // the first one, snapped, however it was left.
+            val manager = host.appsGv.layoutManager
+            if (manager !is LinearLayoutManager || manager is GridLayoutManager) {
+                host.appsGv.setPadding(0, 0, 0, 0)
+                host.appsGv.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
+                pageSnap.attachToRecyclerView(null)
+                pageSnap.attachToRecyclerView(host.appsGv)
+            }
             host.appsGv.stopScroll()
             host.appsGv.scrollToPosition(0)
             host.appsGv.post { host.appsGv.requestLayout() }
             return
         }
         host.folderHeader.visibility = View.GONE
-        if (!pagedMode) {
+        // The menu puts its own grid back every time it opens, so the pages' layout is checked, not just the mode.
+        val manager = host.appsGv.layoutManager
+        if (!pagedMode || manager !is LinearLayoutManager || manager is GridLayoutManager) {
             pagedMode = true
             host.appsGv.setPadding(0, 0, 0, 0)
             host.appsGv.layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
