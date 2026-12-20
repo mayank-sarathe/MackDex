@@ -174,11 +174,6 @@ private const val SEARCH_SMALL_PREF = "win11_search_small"
 private const val FRONT_TICK_MS = 33L
 private const val FLOAT_STABLE_TICKS = 1
 private const val FLOAT_FADE_MS = 120L
-/** Permission prompts and the like float over an app; the app is the one in front. */
-private val SYSTEM_DIALOG_PACKAGES = setOf(
-    "com.google.android.permissioncontroller", "com.android.permissioncontroller"
-)
-private const val FLOATING_MIN_TOP_DP = 40
 private const val FRONT_TRACK_MS = 1_400L
 /** Ticks with no change after which a tracking burst ends early (about 0.4 s; an open or close animation is shorter). */
 private const val FRONT_QUIET_TICKS = 12
@@ -999,11 +994,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         frontAppHandler.removeCallbacks(desktopWatchdog)
         if (launcherPackages.contains(pkg) && pkg != packageName) frontAppHandler.postDelayed(desktopWatchdog, 900)
     }
-
-    /** True for the task that holds the desktop: closing it would only expose the stock launcher. */
-    private fun isDesktopTask(task: ActivityManager.RunningTaskInfo) =
-        task.topActivity?.className.orEmpty().endsWith("LauncherActivity") && task.topActivity?.packageName == packageName ||
-            task.baseActivity?.packageName?.let { it in launcherPackages && it != packageName } == true
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         io.github.mackdex.utils.ServiceHealth.lastEventAt = SystemClock.uptimeMillis()
@@ -3166,7 +3156,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         topBarTitle?.text =
             if (front == null && barDockLayout) getString(R.string.desktop_title) else label
         val state = "front=${front?.first} bounds=${front?.second?.toShortString()} " +
-                "floating=$floating docked=$docked $windowListNote"
+                "floating=$floating docked=$docked ${frontWindow.note}"
         if (state != lastFrontState) {
             lastFrontState = state
             Log.d("MackDex/Front", state)
@@ -3196,129 +3186,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun appLabel(target: String): CharSequence =
         if (barDockLayout && target == finderPackage) getString(R.string.desktop_title)
         // MackDex's own apps go by their window's name (Terminal, Account), not the package's.
-        else if (target == packageName && frontWindowTitle.isNotBlank()) frontWindowTitle
+        else if (target == packageName && frontWindow.ownTitle.isNotBlank()) frontWindow.ownTitle
         else realAppLabel(target)
 
     private fun realAppLabel(target: String): CharSequence = try {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(target, 0))
     } catch (_: PackageManager.NameNotFoundException) {
         ""
-    }
-
-    /**
-     * A window with free screen above or below it is floating. One that runs the full height
-     * is docked even when it is narrower than the screen: that is a split-screen half or
-     * one pane of an app that lays itself out in two, such as Settings.
-     */
-    private fun isFloatingBounds(bounds: Rect): Boolean {
-        val screen = screenBounds()
-        return bounds.height() < screen.height() * 0.9 ||
-                bounds.top > Utils.dpToPx(context, FLOATING_MIN_TOP_DP)
-    }
-
-    private fun frontAppPackage(): String? = frontWindow()?.first
-
-    /**
-     * The app the user is looking at and where its window is: the topmost app window on
-     * screen that is not a desktop. This covers both a full-screen app and a floating
-     * window over the desktop, and needs no Shizuku. Null on a bare desktop.
-     */
-    private fun frontWindow(): Pair<String, Rect>? {
-        val front = windowListFront() ?: taskListFront() ?: return null
-        // Which app is in front comes from the windows on screen, but where its window is
-        // comes from its task: a task has its final bounds the moment a change starts, while
-        // a window's reported bounds keep changing for a while after it looks settled.
-        val task = taskBoundsOf(front.first) ?: return front
-        // Xiaomi draws a floating app a little smaller than its task (about 89%), anchored at
-        // the top left. The window is what the user sees, so once the two agree on where the
-        // top left is, the window's size is the one to wrap the bar and frame around.
-        // Standard Android draws the window at its task's size, so the task bounds are used as they are.
-        val window = front.second
-        if (io.github.mackdex.utils.DeviceProfile.isXiaomi && kotlin.math.abs(window.left - task.left) <= 4 && kotlin.math.abs(window.top - task.top) <= 4 &&
-            window.width() in 1..task.width() && window.height() in 1..task.height()
-        ) return front.first to Rect(task.left, task.top, task.left + window.width(), task.top + window.height())
-        return front.first to task
-    }
-
-    private fun taskBoundsOf(target: String): Rect? = try {
-        activityManagerWrapper?.getRunningTasks(10).orEmpty().firstOrNull { task ->
-            task.baseActivity?.packageName == target && Tasks.isShowing(task) &&
-                    !(target == packageName && task.topActivity?.className.orEmpty().endsWith("LauncherActivity"))
-        }?.let { taskWindowBounds(it) }
-    } catch (e: Exception) {
-        null
-    }
-
-    /**
-     * The same answer from the system's task list, for when the window list cannot say: an
-     * app's window is not readable until it has drawn, and some apps never make it readable.
-     * Needs Shizuku.
-     */
-    private fun taskListFront(): Pair<String, Rect>? = try {
-        if (activityManagerWrapper == null) initWrappers()
-        val screen = screenBounds()
-        activityManagerWrapper?.getRunningTasks(10).orEmpty().firstNotNullOfOrNull { task ->
-            val owner = task.baseActivity?.packageName ?: return@firstNotNullOfOrNull null
-            val top = task.topActivity?.className.orEmpty()
-            val desktop = isLauncher(owner) && !(owner == packageName && !top.endsWith("LauncherActivity"))
-            if (desktop || owner.contains("systemui") || owner in SYSTEM_DIALOG_PACKAGES ||
-                !Tasks.isShowing(task)
-            ) return@firstNotNullOfOrNull null
-            val bounds = taskWindowBounds(task) ?: return@firstNotNullOfOrNull null
-            if (!Rect.intersects(bounds, screen)) null else owner to bounds
-        }
-    } catch (e: Exception) {
-        Log.w("MackDex/Window", "Could not read the task list", e)
-        null
-    }
-
-    private fun taskWindowBounds(task: ActivityManager.RunningTaskInfo): Rect? = try {
-        val configuration = ActivityManager.RunningTaskInfo::class.java.getField("configuration").get(task)
-        val windowConfiguration = configuration.javaClass.getField("windowConfiguration").get(configuration)
-        (windowConfiguration.javaClass.getMethod("getBounds").invoke(windowConfiguration) as Rect)
-            .takeIf { !it.isEmpty }
-    } catch (e: Exception) {
-        null
-    }
-
-    /** The title of the window found in front, for MackDex's own apps (Terminal, Account, Settings). */
-    private var frontWindowTitle = ""
-    private var windowListNote = ""
-
-    private fun windowListFront(): Pair<String, Rect>? = try {
-        val screen = screenBounds()
-        val appWindows = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-        var unreadable = 0
-        val onScreen = appWindows
-            .mapNotNull { window ->
-                val bounds = Rect().also { window.getBoundsInScreen(it) }
-                val owner = window.root?.packageName?.toString()
-                if (owner == null) unreadable++
-                // A minimised floating window is parked off screen; it is not in front.
-                if (owner == null || !Rect.intersects(bounds, screen)) null
-                else Triple(owner, bounds, window.title?.toString().orEmpty())
-            }
-        windowListNote = "windows=${appWindows.size} unreadable=$unreadable"
-        // System UI also owns app-type windows (the navigation bar among them). Of
-        // MackDex's own windows only the desktop is not an app: Terminal, Account and
-        // Settings are, whether they fill the screen or float over the desktop. The desktop
-        // names its window, so it can be told apart at any size.
-        fun isApp(entry: Triple<String, Rect, String>): Boolean = when {
-            entry.first == packageName -> entry.third != LauncherActivity.DESKTOP_WINDOW_TITLE
-            else -> !isLauncher(entry.first) && !entry.first.contains("systemui") &&
-                    entry.first !in SYSTEM_DIALOG_PACKAGES
-        }
-        val first = onScreen.firstOrNull { isApp(it) }
-        val front = first?.first
-        // An app can have dialogs and popups on top of its main window; the main window
-        // is the biggest one.
-        val main = onScreen.filter { it.first == front && isApp(it) }
-            .maxByOrNull { it.second.width().toLong() * it.second.height() }
-        frontWindowTitle = if (front == packageName) main?.third.orEmpty() else ""
-        main?.let { it.first to it.second }
-    } catch (e: Exception) {
-        Log.w("MackDex/Window", "Could not read the windows on screen", e)
-        null
     }
 
     @SuppressLint("ClickableViewAccessibility", "InflateParams")
@@ -3621,33 +3495,24 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
-    private val launcherPackages: Set<String> by lazy {
-        packageManager.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
-        ).map { it.activityInfo }
-            // Settings registers a fallback home screen for first boot; it is not a desktop.
-            // A launcher the user installed is an app like any other as far as its windows go:
-            // MackDex's desktop and the device's own launcher are the ones that stand for it.
-            .filter { it.packageName != "com.android.settings" }
-            .filter { it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 }
-            .map { it.packageName }.toSet() + packageName
-    }
-
-    private fun isLauncher(candidate: String) = candidate in launcherPackages
-
-    /** The task of the app in front, which the window buttons act on. Needs Shizuku. */
-    private fun frontTask(): ActivityManager.RunningTaskInfo? {
-        val front = frontAppPackage() ?: return null
-        if (activityManagerWrapper == null) initWrappers()
-        return try {
-            activityManagerWrapper?.getRunningTasks(12).orEmpty().firstOrNull {
-                (it.baseActivity?.packageName == front || it.topActivity?.packageName == front) && !isDesktopTask(it)
+    private val frontWindow: FrontWindow by lazy {
+        FrontWindow(context, object : FrontWindow.Host {
+            override fun windows() = this@DockService.windows
+            override fun runningTasks(max: Int): List<ActivityManager.RunningTaskInfo> {
+                if (activityManagerWrapper == null) initWrappers()
+                return activityManagerWrapper?.getRunningTasks(max).orEmpty()
             }
-        } catch (e: Exception) {
-            Log.w("MackDex/Window", "Could not read running tasks", e)
-            null
-        }
+            override fun screenBounds() = this@DockService.screenBounds()
+        })
     }
+
+    private val launcherPackages get() = frontWindow.launcherPackages
+    private fun isLauncher(candidate: String) = frontWindow.isLauncher(candidate)
+    private fun isDesktopTask(task: ActivityManager.RunningTaskInfo) = frontWindow.isDesktopTask(task)
+    private fun isFloatingBounds(bounds: Rect) = frontWindow.isFloatingBounds(bounds)
+    private fun frontAppPackage(): String? = frontWindow.frontPackage()
+    private fun frontWindow(): Pair<String, Rect>? = frontWindow.find()
+    private fun frontTask(): ActivityManager.RunningTaskInfo? = frontWindow.frontTask()
 
     private fun screenBounds() = DeviceUtils.getDisplayBounds(context, Display.DEFAULT_DISPLAY)
 
