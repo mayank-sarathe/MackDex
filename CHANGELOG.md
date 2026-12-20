@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 (2026-12-20)
 
 A line-by-line audit of the whole codebase; the full list of what was found, fixed and left open is in `docs/AUDIT.md`.
 

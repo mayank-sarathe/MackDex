@@ -1,0 +1,3 @@
+A full code audit: crashes, memory leaks and wasted background work fixed.
+New: clipboard history with pictures, pins, stars and search; pinned files and screen captures; a gauge-style network widget; Windows 11 small search; ChromeOS shelf status pills.
+Fixed: duplicate notification cards, the Bluetooth icon showing while off, weather refresh, hot corners, Alt+Tab release, right-click on dock icons.
