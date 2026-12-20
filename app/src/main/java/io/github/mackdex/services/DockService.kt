@@ -1041,7 +1041,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         batteryReceiver = BatteryStatsReceiver(
             context,
             batteryBtn,
-            sharedPreferences.getBoolean("show_battery_level$orientationValue", false)
+            barDockLayout || sharedPreferences.getBoolean("show_battery_level$orientationValue", true)
         )
         updateBatteryBtn()
         ContextCompat.registerReceiver(
@@ -3298,9 +3298,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     private fun updateBatteryBtn() {
         batteryReceiver.attach(batteryBtn)
-        if (barDockLayout || sharedPreferences.getBoolean("show_battery_level$orientationValue", false)) {
+        // The percentage beside the icon, as on macOS, in every layout; the dock setting can switch it off.
+        if (barDockLayout || sharedPreferences.getBoolean("show_battery_level$orientationValue", true)) {
             batteryReceiver.showLevel = true
             batteryBtn.text = "${batteryReceiver.level}%"
+            batteryBtn.compoundDrawablePadding = Utils.dpToPx(context, 3)
+            batteryBtn.textSize = 12f
         } else {
             batteryReceiver.showLevel = false
             batteryBtn.text = ""

@@ -35,7 +35,7 @@
             android:key="enable_qs_battery_landscape"
             android:title="@string/enable_qs_battery_title" />
         <SwitchPreferenceCompat
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:dependency="enable_qs_battery_landscape"
             android:key="show_battery_level_landscape"
             android:title="Display battery level" />

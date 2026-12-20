@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Battery percentage in every layout**, beside the battery icon as on macOS (Windows 11, Windows 10 and ChromeOS showed only the icon). The "Display battery level" switch under Dock elements is on by default now and still turns it off.
 - **Clipboard Private mode** now does what it says: with it on the panel shrinks to the Private mode switch and Settings, nothing is read from the clipboard or remembered (text or pictures), and the clipboard button in the bar is dimmed. Turning it off brings the history back.
 - **Clear history works**: it removes the history and the pictures stored for it, empties the clipboard, and tells you how many entries went and how many pinned or starred ones stayed.
 - **Clipboard Settings** are the clipboard's own now (not MackDex's): remember pictures, whether Clear history keeps pinned and starred entries, and the history size (20, 40, 80 or 150).
