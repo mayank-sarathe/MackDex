@@ -196,6 +196,7 @@ object Engine {
                 prefs()?.edit()?.putBoolean("everWorked", true)?.apply()
                 // Drop the older "mackdex@tablet" entries that earlier installs left in the Paired devices list.
                 Thread { AdbShell.forgetOldPairings(context) }.start()
+                io.github.mackdex.desktop.DesktopModeTileService.moveToFront(context)
                 synchronized(readyListeners) { readyListeners.toList() }.forEach { it() }
                 runCatching { kotlinx.coroutines.runBlocking { io.github.mackdex.privileged.ShizukuManager.grantAll(context) } }
                 debugSelfCheck(context)

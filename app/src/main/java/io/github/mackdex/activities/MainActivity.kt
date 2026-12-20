@@ -74,19 +74,22 @@ class MainActivity : AppCompatActivity() {
 
     /** Layout choice and permissions, in the order a new user needs them. */
     private fun continueFirstRun(needsPermissions: Boolean) {
-        if (needsPermissions) showPermissionsDialog()
-        if (sharedPreferences.getInt("dock_layout", -1) == -1)
-            DockLayoutDialog(this)
-        offerQuickSettingsTile()
+        // One thing at a time, in this order: dock layout, Control Center tile, permissions. Shown together
+        // they stacked on top of each other and the user had to dig the earlier ones out.
+        fun permissions() { if (needsPermissions) showPermissionsDialog() }
+        fun tileThenPermissions() = offerQuickSettingsTile { permissions() }
+        if (sharedPreferences.getInt("dock_layout", -1) == -1) DockLayoutDialog(this, false) { tileThenPermissions() }
+        else tileThenPermissions()
     }
 
     /**
      * Asks Android to add the "MackDex desktop" tile to Control Center, once. Android shows its own
-     * "Add tile?" prompt (Android 13 and newer); where it is placed is up to the system, so the guide
-     * still says to drag it to the top. On older versions the tile is added by hand, as the guide describes.
+     * "Add tile?" prompt (Android 13 and newer); [then] runs when it is answered, or at once when there is
+     * nothing to ask. Where the tile is placed is up to the system, so it is moved to the front later
+     * (see DesktopModeTileService.moveToFront). On older versions the tile is added by hand, as the guide says.
      */
-    private fun offerQuickSettingsTile() {
-        if (android.os.Build.VERSION.SDK_INT < 33 || sharedPreferences.getBoolean("tile_offered", false)) return
+    private fun offerQuickSettingsTile(then: () -> Unit) {
+        if (android.os.Build.VERSION.SDK_INT < 33 || sharedPreferences.getBoolean("tile_offered", false)) { then(); return }
         sharedPreferences.edit().putBoolean("tile_offered", true).apply()
         try {
             getSystemService(android.app.StatusBarManager::class.java).requestAddTileService(
@@ -94,9 +97,10 @@ class MainActivity : AppCompatActivity() {
                 getString(R.string.desktop_mode),
                 android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_mackdex_logo),
                 mainExecutor
-            ) { }
+            ) { then() }
         } catch (e: Exception) {
             android.util.Log.w("MackDex", "Could not ask for the tile: $e")
+            then()
         }
     }
 

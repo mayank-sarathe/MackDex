@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.preference.PreferenceManager
 import io.github.mackdex.R
 
-class DockLayoutDialog(context: Context, asOverlay: Boolean = false) {
+class DockLayoutDialog(context: Context, asOverlay: Boolean = false, onDismiss: (() -> Unit)? = null) {
     init {
         val dialog = DockDialog(context, asOverlay)
         val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
@@ -43,6 +43,7 @@ class DockLayoutDialog(context: Context, asOverlay: Boolean = false) {
             editor.apply()
         }
         dialog.setPositiveButton(R.string.ok, null)
+        if (onDismiss != null) dialog.setOnDismissListener { onDismiss() }
         dialog.show()
     }
 }

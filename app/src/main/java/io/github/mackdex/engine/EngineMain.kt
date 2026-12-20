@@ -182,7 +182,7 @@ object EngineMain {
                 if (++gone < 2) continue
                 // MackDex was uninstalled: leave. Asked several times, so one failed command is not taken for it.
                 val path = sh("pm path $pkg 2>/dev/null; true")
-                if (path != null && path.isEmpty()) { if (++notInstalled >= 3) { restoreNavigation(pkg); Runtime.getRuntime().halt(0) }; continue }
+                if (path != null && path.isEmpty()) { if (++notInstalled >= 3) { restoreNavigation(pkg); tidyUp(pkg); Runtime.getRuntime().halt(0) }; continue }
                 notInstalled = 0
                 val home = sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
                     ?.lines()?.lastOrNull().orEmpty()
@@ -235,6 +235,11 @@ object EngineMain {
             try { Thread.sleep(1_500) } catch (_: InterruptedException) {}
         }
         try { file.delete() } catch (_: Throwable) {}
+    }
+
+    /** MackDex is gone for good: leave nothing of ours behind in /data/local/tmp. */
+    private fun tidyUp(pkg: String) {
+        for (f in listOf(pidFile(pkg), "/data/local/tmp/mackdex_engine.log")) try { java.io.File(f).delete() } catch (_: Throwable) {}
     }
 
     private fun service(name: String): IBinder? = synchronized(services) {

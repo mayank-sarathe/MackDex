@@ -591,6 +591,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         //Register receivers
         ContextCompat.registerReceiver(
             this, object : BroadcastReceiver() {
+                // Released with the others when the service stops; left out, it was reported as a leaked receiver.
+                init { ownReceivers += this }
                 override fun onReceive(p1: Context, intent: Intent) {
                     when (intent.getStringExtra("action")) {
                         NOTIFICATION_SERVICE_CONNECTED -> {

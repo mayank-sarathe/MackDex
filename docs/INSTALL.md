@@ -39,7 +39,7 @@ MackDex shows **Before you start**. It explains each permission. Do this in orde
 | Permission | What to do |
 |---|---|
 | Display over other apps | Pick MackDex in the list, switch on **Allow display over other apps**. |
-| Accessibility service | Settings opens **Accessibility**. Open **Downloaded apps → MackDex**, switch on **Use MackDex**. On Xiaomi a "Danger" screen counts down 8 seconds, then press **OK**. |
+| Accessibility service | Settings opens **Accessibility**. Open **Downloaded apps → MackDex**, switch on **Use MackDex**. On Xiaomi a "Danger" screen counts down 8 seconds: tick **I'm aware of the possible risks**, then press **OK**. |
 | Recent apps | Switch on **Permit access to app usage data** (Xiaomi: wait 8 seconds, **OK**). |
 | Notification access | Choose MackDex in the list, switch on **Allow notification access** (Xiaomi: wait 8 seconds, **OK**). |
 
@@ -68,7 +68,7 @@ If the notification does not appear, check that MackDex is allowed to send notif
 ## 6. Switch the desktop on
 
 MackDex becomes your home app through the **MackDex desktop** Quick Settings tile:
-open Quick Settings, tap **Edit**, scroll to **App toggles**, tap the **+** on **MackDex desktop**, tap the tick, and then tap the tile. On Android 13 and newer MackDex also offers to add the tile itself after setup: tap **Add**, then drag the tile to the top row of Quick Settings so it is one tap away. If you started MackDex from a computer, add the tile by hand as above. (Tested on a clean install: the tile appears under App toggles, and one tap switches the desktop on.) The first time, MackDex shows
+open Quick Settings, tap **Edit**, scroll to **App toggles**, tap the **+** on **MackDex desktop**, tap the tick, and then tap the tile. On Android 13 and newer MackDex also offers to add the tile itself after setup: tap **Add**. Once MackDex has its helper running it also moves the tile to the first screen of Quick Settings by itself, so it is one tap away. If you started MackDex from a computer, add the tile by hand as above; it is moved to the front once the helper starts. (Tested on a clean install: the tile appears under App toggles, and one tap switches the desktop on.) The first time, MackDex shows
 **Choose your desktop** (macOS, Windows 11, Windows 10, ChromeOS). You can change it later under **Appearance**.
 Tap the tile again to go back to the normal launcher.
 

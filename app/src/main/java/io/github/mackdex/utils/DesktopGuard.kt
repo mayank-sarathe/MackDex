@@ -28,6 +28,30 @@ object DesktopGuard {
         // has finished handling the kill that started this process.
         handler.postDelayed({ ensureService(app) }, 300)
         handler.postDelayed({ ensureService(app) }, 4_000)
+        watchSetting(app)
+    }
+
+    @Volatile private var observing = false
+
+    /**
+     * The service can also be switched off while the app keeps running, for instance from Settings in a
+     * floating window above the desktop, where the desktop screen never comes back to the front to notice.
+     * Without the dock the device is left with a bare wallpaper, so watch the list and put the service back.
+     * Turning desktop mode off on purpose first hands the home screen back, so this stays quiet then.
+     */
+    private fun watchSetting(app: Context) {
+        if (observing) return
+        observing = true
+        val observer = object : android.database.ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean) {
+                handler.removeCallbacks(recheck)
+                handler.postDelayed(recheck, 3_000)
+            }
+            private val recheck = Runnable { ensureService(app) }
+        }
+        app.contentResolver.registerContentObserver(
+            android.provider.Settings.Secure.getUriFor("enabled_accessibility_services"), false, observer
+        )
     }
 
     /** True if the service was missing and has been switched back on. */
