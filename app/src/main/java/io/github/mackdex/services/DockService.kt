@@ -165,7 +165,6 @@ const val DESKTOP_APP_PINNED = "desktop_app_pinned"
 const val DOCK_SERVICE_ACTION = "dock_service_action"
 
 private const val WINDOW_CHANGE_SETTLE_MS = 150L
-private const val TOP_BAR_MIN_HEIGHT_DP = 30
 internal const val FLOATING_DOCK_MARGIN_DP = 8
 private const val WINDOW_ANIMATION_MS = 900L
 /** Windows 11: true when the search is the magnifier alone, false for the full pill. */
@@ -1018,6 +1017,37 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     /** The weather at the left end of the Windows 11 taskbar; it falls back to a plain Widgets button. */
     private val weather: TaskbarWeather by lazy { TaskbarWeather(context, serviceScope) }
+
+    private val topBarBuilder: TopBar by lazy {
+        TopBar(context, sharedPreferences, object : TopBar.Host {
+            override val barDockLayout get() = this@DockService.barDockLayout
+            override val windowActions get() = this@DockService.windowActions
+            override val menus get() = globalMenus
+            override val keyguardLocked get() = keyguardManager.isKeyguardLocked
+            override fun showBarMenu(anchor: View, entries: List<MenuEntry>) = this@DockService.showBarMenu(anchor, entries)
+            override fun back() { performGlobalAction(GLOBAL_ACTION_BACK) }
+            override fun toggleSpotlight() = this@DockService.toggleSpotlight()
+            override fun toggleClipboard() = this@DockService.toggleClipboard()
+            override fun toggleMissionControl() = this@DockService.toggleMissionControl()
+            override fun openShellSettings() { launchApp(null, packageName) }
+            override fun openShade() { performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) }
+            override fun refreshFront() = scheduleFrontAppRefresh()
+            override fun startTray(bar: View) = tray.start(bar)
+            override fun addTopBar(bar: View, params: WindowManager.LayoutParams) = topBarWindowManager().addView(bar, params)
+        })
+    }
+
+    /** Builds the top bar, or the title bar of a maximised app in the taskbar layouts. */
+    private fun createTopBar(titleOnly: Boolean = false): View {
+        val built = topBarBuilder.build(titleOnly)
+        topBarHeight = built.height
+        topBarTitle = built.title
+        windowControls = built.windowControls
+        // An app may already be in front when the bar is built, for example after a restart.
+        scheduleFrontAppRefresh()
+        watchLockState()
+        return built.bar
+    }
 
     private val taskbarStyle: TaskbarStyle by lazy {
         TaskbarStyle(context, sharedPreferences, object : TaskbarStyle.Host {
@@ -2512,101 +2542,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     /** An accessibility overlay is the only window type that may draw over the status bar. */
     private fun topBarWindowManager() = getSystemService(WINDOW_SERVICE) as WindowManager
 
-    /**
-     * Builds the bar across the top of the screen. In Bar + Dock it is the full system bar.
-     * In the taskbar layouts ([titleOnly]) it is only the title bar of a maximised app:
-     * its name and window buttons, shown while such an app is in front.
-     */
-    private fun createTopBar(titleOnly: Boolean = false): View {
-        val bar = LayoutInflater.from(ContextThemeWrapper(this, R.style.AppTheme_Dock))
-            .inflate(R.layout.top_bar, null)
-        topBarHeight = maxOf(
-            DeviceUtils.getStatusBarHeight(context),
-            Utils.dpToPx(context, TOP_BAR_MIN_HEIGHT_DP)
-        )
-        val params = Utils.makeWindowParams(
-            -1, topBarHeight, this, accessibilityWindow = true
-        )
-        params.gravity = Gravity.TOP
-        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-        params.fitInsetsTypes = 0
-        params.layoutInDisplayCutoutMode =
-            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-
-        topBarTitle = bar.findViewById(R.id.top_app_title)
-        // The macOS layout wears macOS buttons: traffic lights ahead of the logo and only
-        // back and forward at the other end. The other layouts keep the Windows-style set.
-        val mac = barDockLayout && sharedPreferences.getBoolean("mac_window_buttons", true)
-        windowControls = listOf(
-            bar.findViewById(R.id.top_nav_controls),
-            bar.findViewById(if (mac) R.id.top_traffic_lights else R.id.top_window_controls)
-        )
-        if (mac) {
-            bar.findViewById<View>(R.id.top_recents_btn).isGone = true
-            val close = bar.findViewById<ImageView>(R.id.top_tl_close)
-            val minimize = bar.findViewById<ImageView>(R.id.top_tl_minimize)
-            val zoom = bar.findViewById<ImageView>(R.id.top_tl_zoom)
-            close.setOnClickListener { windowActions.closeFront() }
-            minimize.setOnClickListener { windowActions.minimizeFront() }
-            zoom.setOnClickListener { windowActions.toggleMaximize() }
-            zoom.setOnLongClickListener { showBarMenu(it, globalMenus.windowTileEntries()); true }
-            FloatingTitleBar.bindTrafficLights(listOf(close, minimize, zoom))
-        }
-        bar.findViewById<View>(R.id.top_back_btn).setOnClickListener {
-            performGlobalAction(GLOBAL_ACTION_BACK)
-        }
-        bar.findViewById<View>(R.id.top_forward_btn).setOnClickListener { windowActions.goForward() }
-        bar.findViewById<View>(R.id.top_spotlight_btn).setOnClickListener { toggleSpotlight() }
-        bar.findViewById<View>(R.id.tray_clipboard).setOnClickListener { toggleClipboard() }
-        bar.findViewById<View>(R.id.tray_clipboard).alpha = if (sharedPreferences.getBoolean("clipboard_private", false)) 0.35f else 1f
-        bar.findViewById<View>(R.id.top_recents_btn).setOnClickListener { toggleMissionControl() }
-        bar.findViewById<View>(R.id.top_minimize_btn).setOnClickListener { windowActions.minimizeFront() }
-        bar.findViewById<View>(R.id.top_maximize_btn).setOnClickListener { windowActions.toggleMaximize() }
-        bar.findViewById<View>(R.id.top_maximize_btn).setOnLongClickListener { showBarMenu(it, globalMenus.windowTileEntries()); true }
-        bar.findViewById<View>(R.id.top_close_btn).setOnClickListener { windowActions.closeFront() }
-        // An app may already be in front when the bar is built, for example after a restart.
-        scheduleFrontAppRefresh()
-        bar.findViewById<View>(R.id.top_menu_btn).apply {
-            setOnClickListener { showBarMenu(it, globalMenus.systemMenuEntries()) }
-            setOnLongClickListener {
-                launchApp(null, packageName)
-                true
-            }
-        }
-        // The bar covers the system status bar, so a swipe down on it opens the system shade.
-        val swipe = GestureDetector(this, object : OnSwipeListener() {
-            override fun onSwipe(direction: Direction): Boolean {
-                if (direction == Direction.DOWN) performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
-                return direction == Direction.DOWN
-            }
-        })
-        bar.setOnTouchListener { _, event -> swipe.onTouchEvent(event) }
-
-        if (!titleOnly) {
-            globalMenus.build(bar)
-            bar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-                if (!fittingMenus) {
-                    fittingMenus = true
-                    bar.post {
-                        fitBarMenus(bar)
-                        fittingMenus = false
-                    }
-                }
-            }
-        }
-        if (titleOnly) {
-            listOf(R.id.top_menu_btn, R.id.top_menus, R.id.date_btn, R.id.status_area)
-                .forEach { bar.findViewById<View>(it).isVisible = false }
-        }
-        if (!titleOnly) tray.start(bar)
-        bar.isVisible = !titleOnly && !keyguardManager.isKeyguardLocked
-        topBarWindowManager().addView(bar, params)
-        watchLockState()
-        return bar
-    }
-
     /** Keep the bar off the lock screen: an accessibility overlay would otherwise cover it. */
     private fun watchLockState() {
         if (lockStateReceiver != null) return
@@ -2729,7 +2664,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (barButtons != lastDocked) {
             // The buttons take room the menus may need, or give it back.
             lastDocked = barButtons
-            fittedBarWidth = -1
+            topBarBuilder.resetFit()
         }
         windowControls.forEach { it.isVisible = barButtons }
         if (!(barDockLayout && sharedPreferences.getBoolean("mac_window_buttons", true)))
@@ -2818,28 +2753,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun frontTask(): ActivityManager.RunningTaskInfo? = frontWindow.frontTask()
 
     private fun screenBounds() = DeviceUtils.getDisplayBounds(context, Display.DEFAULT_DISPLAY)
-
-    private var fittingMenus = false
-    private var fittedBarWidth = -1
-
-    /**
-     * On a narrow screen the menus would run into the centred clock. Menus drop out from the
-     * right (Help first) until what is left fits; a new screen width starts over.
-     */
-    private fun fitBarMenus(bar: View) {
-        val host = bar.findViewById<LinearLayout>(R.id.top_menus)
-        val clock = bar.findViewById<View>(R.id.date_btn)
-        val cluster = host.parent as? View ?: return
-        val labels = (0 until host.childCount).map { host.getChildAt(it) }
-        if (bar.width != fittedBarWidth) {
-            fittedBarWidth = bar.width
-            labels.forEach { it.visibility = View.VISIBLE }
-            return
-        }
-        // The clock sits in a group (clock + notification dot) that is centred in the bar.
-        val limit = ((clock.parent as? View) ?: clock).left - Utils.dpToPx(context, 8)
-        if (cluster.right > limit) labels.lastOrNull { it.isVisible }?.visibility = View.GONE
-    }
 
     /** The file manager stands in for Finder: the one chosen in Default apps, or the device's own. */
     private val finderPackage: String? by lazy {
