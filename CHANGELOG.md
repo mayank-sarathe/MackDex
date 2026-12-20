@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.6 (2026-12-20)
 
 - **Navigation style is put back.** Desktop mode switches to button navigation to keep room for the dock. Switching it off from the Control Center tile now checks that your gestures (or buttons) really came back and writes them again if Xiaomi overwrote them. Uninstalling MackDex while desktop mode is on also restores them: the helper does it a few seconds after the app is gone. Your original setting is saved once, so a switch that did not restore cannot replace it with the changed value.
 - **No more duplicate "mackdex@tablet" entries** under Wireless debugging, Paired devices. Every install has its own key, so every reinstall left another entry. MackDex now removes its own older entries when the helper starts (and after pairing). It only removes entries named mackdex@..., never the key it is using, and checks that each removal worked. The key itself stays in the app's private storage; it is deliberately not saved anywhere that survives an uninstall, because anyone who got hold of it would have shell access to the device.

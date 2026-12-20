@@ -118,6 +118,26 @@ object DesktopMode {
         return Result.Success
     }
 
+    /**
+     * Desktop mode keeps the dock in the strip that button navigation leaves free. If something switches
+     * gestures back on while desktop mode is on (Xiaomi does this a moment after the home screen changes, and
+     * the user can in Settings), apps would run underneath the dock, so the buttons are put back.
+     * Does nothing when desktop mode is off, so switching it off and restoring gestures is never undone.
+     */
+    suspend fun keepDockClear(context: Context) {
+        if (!isOn(context) || !ShizukuManager.hasPermission) return
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        if (!prefs.getBoolean(KEY_RESERVE_DOCK, true)) return
+        if (DeviceProfile.isXiaomi) {
+            if (readGestures(context) == 1) useButtonNavigationNow()
+        } else if (readNavMode(context) == NAV_GESTURE) setNavigationOverlay(OVERLAY_THREE_BUTTON)
+    }
+
+    private suspend fun useButtonNavigationNow() {
+        val result = ShizukuManager.exec("settings put global $XIAOMI_GESTURES 0")
+        if (!result.ok) Log.w(TAG, "Could not keep button navigation: ${result.describeFailure()}")
+    }
+
     /** Returns null on success, or the failure to report. */
     private suspend fun setHome(context: Context, home: ComponentName): Result? {
         val result = ShizukuManager.exec("cmd package set-home-activity ${home.flattenToShortString()}")

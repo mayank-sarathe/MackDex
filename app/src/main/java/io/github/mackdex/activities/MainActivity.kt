@@ -77,6 +77,27 @@ class MainActivity : AppCompatActivity() {
         if (needsPermissions) showPermissionsDialog()
         if (sharedPreferences.getInt("dock_layout", -1) == -1)
             DockLayoutDialog(this)
+        offerQuickSettingsTile()
+    }
+
+    /**
+     * Asks Android to add the "MackDex desktop" tile to Control Center, once. Android shows its own
+     * "Add tile?" prompt (Android 13 and newer); where it is placed is up to the system, so the guide
+     * still says to drag it to the top. On older versions the tile is added by hand, as the guide describes.
+     */
+    private fun offerQuickSettingsTile() {
+        if (android.os.Build.VERSION.SDK_INT < 33 || sharedPreferences.getBoolean("tile_offered", false)) return
+        sharedPreferences.edit().putBoolean("tile_offered", true).apply()
+        try {
+            getSystemService(android.app.StatusBarManager::class.java).requestAddTileService(
+                android.content.ComponentName(this, io.github.mackdex.desktop.DesktopModeTileService::class.java),
+                getString(R.string.desktop_mode),
+                android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_mackdex_logo),
+                mainExecutor
+            ) { }
+        } catch (e: Exception) {
+            android.util.Log.w("MackDex", "Could not ask for the tile: $e")
+        }
     }
 
     /** Shown once, before the permission list: what MackDex asks for and why, and the sideload step. */

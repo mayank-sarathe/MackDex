@@ -2550,6 +2550,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
                 if (serviceStopped) return
+                // Gestures coming back would put apps under the dock: ask for the buttons again (the change
+                // arrives here again and rebuilds the dock).
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    kotlinx.coroutines.delay(1_500)
+                    io.github.mackdex.desktop.DesktopMode.keepDockClear(context)
+                }
                 dockHandler.postDelayed({ if (!serviceStopped) restartUI() }, WINDOW_ANIMATION_MS)
             }
         }

@@ -1,0 +1,2 @@
+New: the dock always keeps apps clear, the Control Center tile is offered after setup, a new About photo.
+Fixed: navigation is put back when desktop mode is switched off or MackDex is uninstalled; computer start; old Paired devices entries cleaned up.

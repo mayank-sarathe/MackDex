@@ -68,7 +68,7 @@ If the notification does not appear, check that MackDex is allowed to send notif
 ## 6. Switch the desktop on
 
 MackDex becomes your home app through the **MackDex desktop** Quick Settings tile:
-open Quick Settings, tap **Edit**, scroll to **App toggles**, tap the **+** on **MackDex desktop**, tap the tick, and then tap the tile. (Tested on a clean install: the tile appears under App toggles, and one tap switches the desktop on.) The first time, MackDex shows
+open Quick Settings, tap **Edit**, scroll to **App toggles**, tap the **+** on **MackDex desktop**, tap the tick, and then tap the tile. On Android 13 and newer MackDex also offers to add the tile itself after setup: tap **Add**, then drag the tile to the top row of Quick Settings so it is one tap away. If you started MackDex from a computer, add the tile by hand as above. (Tested on a clean install: the tile appears under App toggles, and one tap switches the desktop on.) The first time, MackDex shows
 **Choose your desktop** (macOS, Windows 11, Windows 10, ChromeOS). You can change it later under **Appearance**.
 Tap the tile again to go back to the normal launcher.
 
