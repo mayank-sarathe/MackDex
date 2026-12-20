@@ -88,7 +88,12 @@ class MainActivity : AppCompatActivity() {
             .setNeutralButton(R.string.permission_intro_open_app_settings, null)
             .setPositiveButton(R.string.permission_intro_continue) { _, _ ->
                 sharedPreferences.edit().putBoolean(WELCOME_SHOWN, true).apply()
-                continueFirstRun(true)
+                // Notifications first: setting up Advanced access later types the pairing code in a notification,
+                // and Android's permission prompt would otherwise be hidden behind Developer options.
+                if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                    checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+                else continueFirstRun(true)
             }
             .create()
         dialog.show()
@@ -98,6 +103,11 @@ class MainActivity : AppCompatActivity() {
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))
             )
         }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_NOTIFICATIONS) continueFirstRun(true)
     }
 
     private val layoutListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -339,6 +349,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val WELCOME_SHOWN = "welcome_shown"
+        private const val REQUEST_NOTIFICATIONS = 77
         /** Whether MackDex's settings screen is the one being used right now. */
         @Volatile
         var isShowing = false

@@ -1,0 +1,2 @@
+New: a first-run dialog that explains each permission, the "Allow restricted settings" step and notifications.
+Fixed: setting up Advanced access by notification on a fresh install (the permission prompt was hidden); MackDex being stopped by Android in the middle of pairing.

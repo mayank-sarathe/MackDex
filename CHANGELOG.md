@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.4 (2026-12-20)
+
+- **First-run welcome dialog.** Before the permission list, MackDex now explains what it asks for and why, has an "Open app settings" button for Android's "Allow restricted settings" step (needed after installing from a downloaded file), and asks to allow notifications up front.
+- **Setting up Advanced access by notification works on a fresh install.** The button asked for notification permission and opened Developer options in the same moment, so the permission prompt was hidden and no code box ever appeared. It now asks first and opens Developer options only after.
+- **Typing the pairing code in the notification no longer crashes MackDex.** Pairing, connecting and starting the helper took longer than Android lets a broadcast run, so Android stopped MackDex (ANR) in the middle of pairing and the stock launcher came back.
+
 ## 0.2.3 (2026-12-20)
 
 - **App icons are kept between opens of the app drawer.** Opening Launchpad rebuilt every icon, and the memory peak after repeated opens was about 265 MB; with the cache it is about 170 MB. An app that is updated shows its new icon.
