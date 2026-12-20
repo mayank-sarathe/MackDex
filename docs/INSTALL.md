@@ -92,4 +92,4 @@ These refuse the `pm grant` command and some settings changes from a computer un
 
 MackDex sizes its bars, dock and menus for the screen they are on: smaller on a phone, larger on a TV or monitor. If you want another size, open Settings, Appearance, Interface size.
 
-When you cast to a TV with Miracast, the TV shows a copy of the tablet's screen. MackDex makes its bars and dock a quarter larger while the cast is on so they stay readable, and returns to normal when you stop. Change it with Settings, Appearance, Interface size.
+When you cast to a TV with Miracast, the TV shows a copy of the tablet's screen. MackDex keeps its normal size on the tablet and does not try to put apps or the dock on the cast screen.

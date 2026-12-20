@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: panels too large while casting.** 0.3.0 made the whole interface 25% larger while a TV was connected, which made the control centre, clipboard and other panels look oversized on the tablet. That is removed: the interface keeps its normal size when you cast. Cast screens are still ignored for apps and the dock.
+
 ## 0.3.0 (2026-12-21)
 
 - **ChromeOS shelf: one button for the clipboard.** The separate files button beside the status area opened the same panel of pinned files as the clipboard button, so it is gone; the clipboard button stays and still shows pinned files, suggestions and screen captures. The shelf and the Windows 11 taskbar are now fully opaque, so nothing shows through them.
