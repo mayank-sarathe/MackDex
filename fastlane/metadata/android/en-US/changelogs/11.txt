@@ -1,0 +1,2 @@
+New: MackDex fits the screen it is on: smaller on phones, larger on TVs and monitors, with an Interface size setting. Bars hide their least important items on narrow screens.
+Fixed: apps in the taskbar no longer run under the buttons beside them.
