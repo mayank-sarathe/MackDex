@@ -65,14 +65,39 @@ class MainActivity : AppCompatActivity() {
         if (!DeviceUtils.hasStoragePermission(this)) {
             DeviceUtils.requestStoragePermissions(this)
         }
-        if (!DeviceUtils.canDrawOverOtherApps(this) || !DeviceUtils.isAccessibilityServiceEnabled(
-                this
-            )
-        )
-            showPermissionsDialog()
+        val needsPermissions = !DeviceUtils.canDrawOverOtherApps(this) || !DeviceUtils.isAccessibilityServiceEnabled(this)
+        if (needsPermissions && !sharedPreferences.getBoolean(WELCOME_SHOWN, false))
+            showWelcomeDialog()
+        else
+            continueFirstRun(needsPermissions)
+    }
+
+    /** Layout choice and permissions, in the order a new user needs them. */
+    private fun continueFirstRun(needsPermissions: Boolean) {
+        if (needsPermissions) showPermissionsDialog()
         if (sharedPreferences.getInt("dock_layout", -1) == -1)
             DockLayoutDialog(this)
+    }
 
+    /** Shown once, before the permission list: what MackDex asks for and why, and the sideload step. */
+    private fun showWelcomeDialog() {
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.permission_intro_title)
+            .setMessage(R.string.permission_intro_message)
+            .setCancelable(false)
+            .setNeutralButton(R.string.permission_intro_open_app_settings, null)
+            .setPositiveButton(R.string.permission_intro_continue) { _, _ ->
+                sharedPreferences.edit().putBoolean(WELCOME_SHOWN, true).apply()
+                continueFirstRun(true)
+            }
+            .create()
+        dialog.show()
+        // Opening MackDex's app info must not close the dialog, so the user comes back to it.
+        dialog.getButton(android.content.DialogInterface.BUTTON_NEUTRAL).setOnClickListener {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))
+            )
+        }
     }
 
     private val layoutListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -313,6 +338,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val WELCOME_SHOWN = "welcome_shown"
         /** Whether MackDex's settings screen is the one being used right now. */
         @Volatile
         var isShowing = false

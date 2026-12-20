@@ -13,6 +13,10 @@
     <string name="tablet">Tablet</string>
 
     <!-- Permissions dialog -->
+    <string name="permission_intro_title">Before you start</string>
+    <string name="permission_intro_message">MackDex turns this tablet into a desktop. To do that it needs a few permissions, and it uses them only for that:\n\n• Accessibility service: to see which windows are open, so the dock, title bars and Alt+Tab can work. MackDex does not read what you type or what is on your screen.\n• Display over other apps: to draw the dock, top bar and menus above your apps.\n• Recent apps (usage access): to list the apps you have open.\n• Notification access: to show your notifications in the notification panel.\n\nIf you installed MackDex from a file, Android may grey these switches out. Fix it first: tap "Open app settings", open the ⋮ menu at the top right and choose "Allow restricted settings". Then come back and tap Continue.</string>
+    <string name="permission_intro_open_app_settings">Open app settings</string>
+    <string name="permission_intro_continue">Continue</string>
     <string name="manage_permissions">Manage permissions</string>
     <string name="required">Required</string>
     <string name="optional">Optional</string>
@@ -729,6 +733,7 @@
     <string name="pair_paired_not_connected">Paired, but MackDex could not connect yet. Make sure Wireless debugging is still on, then reopen this screen.</string>
     <string name="pair_wrong_code">That code was not accepted. Check the code in the pairing dialog and try again.</string>
     <string name="pair_failed">Pairing failed</string>
+    <string name="pair_notifications_denied">Notifications are off for MackDex, so the code box cannot appear. Allow notifications for MackDex in Android settings and tap the button again.</string>
     <string name="pair_use_notification">Type the code in a notification instead (recommended on phones)</string>
     <string name="pair_notification_text">Open Wireless debugging, tap Pair device with pairing code, then enter the six-digit code here.</string>
     <string name="pair_enter_code">Enter code</string>

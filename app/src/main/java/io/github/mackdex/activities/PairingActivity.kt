@@ -46,10 +46,13 @@ class PairingActivity : AppCompatActivity() {
         col.addView(Button(this).apply {
             setText(R.string.pair_use_notification)
             setOnClickListener {
+                // Ask first and open Developer options only afterwards, or the permission prompt is hidden behind it.
                 if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                     requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
-                else io.github.mackdex.privileged.PairingReceiver.showPrompt(this@PairingActivity)
-                startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                else {
+                    io.github.mackdex.privileged.PairingReceiver.showPrompt(this@PairingActivity)
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                }
             }
         })
         col.addView(portEt); col.addView(codeEt)
@@ -109,8 +112,12 @@ class PairingActivity : AppCompatActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             io.github.mackdex.privileged.PairingReceiver.showPrompt(this)
+            startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+        } else {
+            status.setText(R.string.pair_notifications_denied)
+        }
     }
 
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
