@@ -29,6 +29,25 @@ import java.io.File
 import kotlin.math.max
 
 object AppUtils {
+    /**
+     * An app's launcher icon is built from its resources (and the system's icon theme) every time it
+     * is asked for, which for a hundred apps is most of the memory the app drawer takes while it is
+     * open. The icons are kept, keyed by the app and the time its package was last changed, so an
+     * update picks up the new one. Each caller gets its own drawable sharing the same pixels.
+     */
+    private val iconCache = object : android.util.LruCache<String, Drawable.ConstantState>(300) {}
+
+    private fun cachedIcon(info: LauncherActivityInfo): Drawable {
+        val key = "${info.componentName.flattenToShortString()}@${info.user.hashCode()}:${info.applicationInfo.sourceDir}:${File(info.applicationInfo.sourceDir).lastModified()}"
+        iconCache.get(key)?.let { return it.newDrawable().mutate() }
+        val icon = info.getIcon(0)
+        icon.constantState?.let { iconCache.put(key, it) } ?: return icon
+        return icon
+    }
+
+    /** Forgets the cached icons, for when the icon pack or theme changes. */
+    fun clearIconCache() = iconCache.evictAll()
+
     const val PINNED_LIST = "pinned.lst"
     const val DOCK_PINNED_LIST = "dock_pinned.lst"
     const val DESKTOP_LIST = "desktop.lst"
@@ -71,7 +90,7 @@ object AppUtils {
                 App(
                     appInfo.label.toString(),
                     appInfo.componentName.packageName,
-                    appInfo.getIcon(0),
+                    cachedIcon(appInfo),
                     appInfo.componentName,
                     appInfo.user
                 )
@@ -103,7 +122,7 @@ object AppUtils {
                 App(
                     appInfo.label.toString(),
                     appInfo.componentName.packageName,
-                    appInfo.getIcon(0),
+                    cachedIcon(appInfo),
                     appInfo.componentName,
                     appInfo.user
                 )

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **App icons are kept between opens of the app drawer.** Opening Launchpad rebuilt every icon, and the memory peak after repeated opens was about 265 MB; with the cache it is about 170 MB. An app that is updated shows its new icon.
+
 - **The helper now also opens the desktop when the device's own launcher is in front shortly after MackDex restarts.** After repeated kills Android waits longer and longer (11 seconds, 44, 3 minutes, 12 minutes, 47 minutes in the log) before restarting the dock service, and in that time nothing inside the app noticed the stock launcher showing. For a minute after each start the helper looks, and opens the desktop if the stock launcher stays in front for two checks (about 8 seconds). The log line at start now says what the app found in front.
 
 - **Battery percentage in every layout**, beside the battery icon as on macOS (Windows 11, Windows 10 and ChromeOS showed only the icon). The "Display battery level" switch under Dock elements is on by default now and still turns it off.
