@@ -1,0 +1,3 @@
+New: clipboard Private mode, working Clear history and clipboard settings; battery percentage in every layout; the network gauge shows live Wi-Fi and SIM signal; app icons are cached (lower memory use).
+Fixed: Launchpad drawing its pages on top of each other when reopened; a folder left with one app keeps its place; the desktop is brought back faster if the device's own launcher shows after a restart.
+Inside: the dock service was split into about twenty smaller parts.

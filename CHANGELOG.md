@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.3 (2026-12-20)
 
 - **App icons are kept between opens of the app drawer.** Opening Launchpad rebuilt every icon, and the memory peak after repeated opens was about 265 MB; with the cache it is about 170 MB. An app that is updated shows its new icon.
 
