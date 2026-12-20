@@ -1,0 +1,2 @@
+New: every keyboard shortcut can be edited, Custom shortcuts makes new ones (switch layout, open an app), and Ctrl+Alt twins of the Windows key shortcuts work on HyperOS.
+Fixed: letting go of Right Ctrl or Win after a shortcut no longer also goes Back or opens the menu; Alt+F4 works in every layout.

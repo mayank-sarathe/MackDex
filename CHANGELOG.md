@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2 (2026-12-21)
 
 - **Keyboard shortcuts that work on HyperOS.** HyperOS reads the Windows/Cmd key before MackDex can, so Win alone opened its deck and Win+A opened its control centre and took a screenshot. Every Windows/Cmd shortcut now also works as **Ctrl+Alt plus the same key** (Ctrl+Alt+D desktop, +E files, +L lock, +A control panel, +N notifications, +V clipboard, +S search, +. emoji, +I settings, +H/M minimise, +Q/W close, +arrows to snap windows), and **Ctrl+Esc** opens the menu, which HyperOS leaves alone. Alt+F4 closes the window in every layout.
 - **Edit every keyboard shortcut, and make new ones.** In Settings, Keyboard, each built-in shortcut (apps menu, lock, settings, pin dock, quick settings, split screen, music, browser, assistant, terminal, recorder, new window, recents, Right Ctrl back) now shows its keys and has an **edit button** before its on/off switch: press the keys you want instead, or "Use default". **Custom shortcuts** at the top is for shortcuts that are not in the list: switch to the macOS, Windows 11, Windows 10 or ChromeOS layout, switch to the next layout, open any app, or do any desktop job (desktop, files, lock, control panel, clipboard, snap windows and more).
