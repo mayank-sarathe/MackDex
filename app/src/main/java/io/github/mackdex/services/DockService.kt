@@ -172,14 +172,9 @@ private const val WINDOW_ANIMATION_MS = 900L
 private const val SEARCH_SMALL_PREF = "win11_search_small"
 
 private const val FRONT_TICK_MS = 33L
-private const val FLOAT_STABLE_TICKS = 1
-private const val FLOAT_FADE_MS = 120L
 private const val FRONT_TRACK_MS = 1_400L
 /** Ticks with no change after which a tracking burst ends early (about 0.4 s; an open or close animation is shorter). */
 private const val FRONT_QUIET_TICKS = 12
-private const val FLOATING_TITLE_HEIGHT_DP = 30
-private const val FLOATING_TITLE_OVERLAP_DP = 20
-private const val FLOATING_FRAME_EDGE_DP = 3
 private const val WINDOWS_11_ACCENT = 0xFF4CC2FF.toInt()
 
 class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, OnTouchListener,
@@ -313,19 +308,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         return icons
     }
     private var dockLabelParams: WindowManager.LayoutParams? = null
-    private var floatingFrame: View? = null
-    private var floatingFrameBottom = 0
-    private var lastFloatBounds: Rect? = null
-    private var floatStableTicks = 0
-    private var floatingFrameParams: WindowManager.LayoutParams? = null
 
     /** The top title bar of a maximised app in the taskbar layouts. */
     private var titleBar: View? = null
 
     /** The title bar that rides on a floating window, and whether it is being dragged. */
-    private var floatingBar: View? = null
-    private var floatingBarParams: WindowManager.LayoutParams? = null
-    private var draggingFloatingBar = false
     private var drawerApps: List<App> = emptyList()
     private var drawerGroups: List<FolderGroup> = emptyList()
     private var openFolder: AppFolder? = null
@@ -2511,7 +2498,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             frontAppHandler.removeCallbacksAndMessages(null)
             banner.release()
             serviceScope.cancel()
-            if (moveThreadStarted) { moveHandler.removeCallbacksAndMessages(null); moveThread.quitSafely() }
+            floatingBar.release()
         }
         release("weather") { weather.release() }
         release("windows") { removeAllViews() }
@@ -2871,7 +2858,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             minimize.setOnClickListener { windowActions.minimizeFront() }
             zoom.setOnClickListener { windowActions.toggleMaximize() }
             zoom.setOnLongClickListener { showBarMenu(it, windowTileEntries()); true }
-            bindTrafficLights(listOf(close, minimize, zoom))
+            FloatingTitleBar.bindTrafficLights(listOf(close, minimize, zoom))
         }
         bar.findViewById<View>(R.id.top_back_btn).setOnClickListener {
             performGlobalAction(GLOBAL_ACTION_BACK)
@@ -2944,7 +2931,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 topBar?.isVisible = unlocked
                 if (!unlocked) {
                     titleBar?.isVisible = false
-                    hideFloatingBar()
+                    floatingBar.hide()
                 } else scheduleFrontAppRefresh()
                 // In its reserved strip the dock is drawn above everything, the lock
                 // screen included, so it has to step aside as well.
@@ -3147,7 +3134,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      * the top bar then shows only the app's name. A bare desktop has neither.
      */
     private fun refreshFrontApp() {
-        if (serviceStopped || draggingFloatingBar) return
+        if (serviceStopped || floatingBar.dragging) return
         val front = frontWindow()
         val floating = front != null && isFloatingBounds(front.second)
         val docked = front != null && !floating
@@ -3165,7 +3152,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // wrapped around a floating window always trails it a little, so there is none.
         val hasApp = front != null
         // With buttons on each window, a floating window carries its own and the bar's step aside.
-        val barButtons = hasApp && !(floating && floatingWrapper)
+        val barButtons = hasApp && !(floating && floatingBar.wrapsWindows)
         if (barButtons != lastDocked) {
             // The buttons take room the menus may need, or give it back.
             lastDocked = barButtons
@@ -3178,8 +3165,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 if (tag != icon) { tag = icon; setImageResource(icon) }
             }
         titleBar?.isVisible = barButtons && !keyguardManager.isKeyguardLocked
-        if (floatingWrapper && floating && !keyguardManager.isKeyguardLocked) showFloatingBar(front!!.second, label)
-        else hideFloatingBar()
+        if (floatingBar.wrapsWindows && floating && !keyguardManager.isKeyguardLocked) floatingBar.show(front!!.second, label)
+        else floatingBar.hide()
 
     }
 
@@ -3195,304 +3182,22 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         ""
     }
 
-    @SuppressLint("ClickableViewAccessibility", "InflateParams")
-    private fun showFloatingBar(bounds: Rect, label: CharSequence) {
-        val height = Utils.dpToPx(context, FLOATING_TITLE_HEIGHT_DP)
-        val traffic = barDockLayout && sharedPreferences.getBoolean("mac_window_buttons", true)
-        val bar = floatingBar ?: LayoutInflater.from(ContextThemeWrapper(this, R.style.AppTheme_Dock))
-            .inflate(if (traffic) R.layout.floating_title_bar_mac else R.layout.floating_title_bar, null)
-            .also { created ->
-                if (traffic) bindTrafficLights(created)
-                created.findViewById<View>(R.id.float_back_btn)
-                    .setOnClickListener { performGlobalAction(GLOBAL_ACTION_BACK) }
-                created.findViewById<View>(R.id.float_forward_btn).setOnClickListener { windowActions.goForward() }
-                created.findViewById<View>(R.id.float_minimize_btn)
-                    .setOnClickListener { windowActions.minimizeFront() }
-                created.findViewById<View>(R.id.float_maximize_btn).apply {
-                    setOnClickListener { windowActions.toggleMaximize() }
-                    // Windows 11: the snap layouts open on long press or after hovering the button.
-                    setOnLongClickListener { showBarMenu(it, windowTileEntries()); true }
-                    if (shellLayout.hasPanels) {
-                        val open = Runnable { showBarMenu(this, windowTileEntries()) }
-                        setOnHoverListener { v, event ->
-                            when (event.actionMasked) {
-                                MotionEvent.ACTION_HOVER_ENTER -> v.postDelayed(open, 600)
-                                MotionEvent.ACTION_HOVER_EXIT -> v.removeCallbacks(open)
-                            }
-                            false
-                        }
-                    }
-                }
-                created.findViewById<View>(R.id.float_close_btn).setOnClickListener { windowActions.closeFront() }
-                created.findViewById<View>(R.id.float_title).setOnTouchListener(FloatingBarDrag())
-                val params = Utils.makeWindowParams(bounds.width(), height, context)
-                params.gravity = Gravity.TOP or Gravity.START
-                params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                params.fitInsetsTypes = 0
-                floatingBarParams = params
-                windowManager.addView(created, params)
-                floatingBar = created
-            }
-        val params = floatingBarParams ?: return
-        val title = bar.findViewById<TextView>(R.id.float_title)
-        if (title.text != label) title.text = label
-        // While the window is still moving (opening, shrinking, being dragged by the system)
-        // its reported position runs behind what is on screen, so the bar would sit in the
-        // wrong place. Keep it out of sight until the window has held still for two ticks.
-        if (bounds != lastFloatBounds) {
-            lastFloatBounds = Rect(bounds)
-            floatStableTicks = 0
-            bar.visibility = View.INVISIBLE
-            floatingFrame?.visibility = View.INVISIBLE
-            return
-        }
-        if (floatStableTicks < FLOAT_STABLE_TICKS) {
-            floatStableTicks++
-            if (floatStableTicks < FLOAT_STABLE_TICKS) return
-        }
-        // Fade in, so a window that has only just settled does not meet a bar that pops.
-        if (bar.visibility != View.VISIBLE) {
-            bar.alpha = 0f
-            bar.visibility = View.VISIBLE
-            bar.animate().alpha(1f).setDuration(FLOAT_FADE_MS).start()
-        }
-        floatingFrame?.let {
-            if (it.visibility != View.VISIBLE) {
-                it.alpha = 0f
-                it.visibility = View.VISIBLE
-                it.animate().alpha(1f).setDuration(FLOAT_FADE_MS).start()
-            }
-        }
-        // The bar sits on the window's top edge, but never slides under the top of the screen.
-        val highest = if (barDockLayout) topBarHeight else DeviceUtils.getStatusBarHeight(context)
-        // The bar overlaps the top of the window by a little, covering the window's own
-        // rounded corners and handle, so that bar and window read as one piece.
-        val overlap = Utils.dpToPx(context, FLOATING_TITLE_OVERLAP_DP)
-        val edge = Utils.dpToPx(context, FLOATING_FRAME_EDGE_DP)
-        val newX = bounds.left - edge
-        val newY = maxOf(bounds.top - height + overlap, highest)
-        val newWidth = bounds.width() + 2 * edge
-        // Nothing moved since the last tick: leave the windows alone.
-        if (params.x == newX && params.y == newY && params.width == newWidth &&
-            floatingFrameBottom == bounds.bottom
-        ) return
-        floatingFrameBottom = bounds.bottom
-        params.x = newX
-        params.y = newY
-        params.width = newWidth
-        windowManager.updateViewLayout(bar, params)
-
-        // The frame wraps window and bar together. It only draws an outline and lets
-        // every touch through to the app.
-        val frame = floatingFrame ?: View(context).also { created ->
-            created.setBackgroundResource(R.drawable.floating_frame)
-            val frameParams = Utils.makeWindowParams(1, 1, context)
-            frameParams.gravity = Gravity.TOP or Gravity.START
-            frameParams.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-            frameParams.fitInsetsTypes = 0
-            floatingFrameParams = frameParams
-            windowManager.addView(created, frameParams)
-            floatingFrame = created
-        }
-        val frameParams = floatingFrameParams ?: return
-        frameParams.x = params.x
-        frameParams.y = params.y
-        frameParams.width = params.width
-        frameParams.height = bounds.bottom + edge - params.y
-        windowManager.updateViewLayout(frame, frameParams)
-    }
-
-    /** The glyphs inside the three lights only appear while the pointer is over them. */
-    @SuppressLint("ClickableViewAccessibility")
-    private fun bindTrafficLights(bar: View) = bindTrafficLights(
-        listOf(
-            bar.findViewById<ImageView>(R.id.float_close_btn),
-            bar.findViewById<ImageView>(R.id.float_minimize_btn),
-            bar.findViewById<ImageView>(R.id.float_maximize_btn)
-        )
-    )
-
-    /** [views] are close, minimise and zoom, in that order; hovering shows their symbols. */
-    private fun bindTrafficLights(views: List<ImageView>) {
-        val lights = views.zip(
-            listOf(R.drawable.ic_tl_close, R.drawable.ic_tl_min, R.drawable.ic_tl_zoom)
-        )
-        val hover = View.OnHoverListener { _, event ->
-            val over = event.action == MotionEvent.ACTION_HOVER_ENTER ||
-                    event.action == MotionEvent.ACTION_HOVER_MOVE
-            lights.forEach { (view, glyph) ->
-                if (over) view.setImageResource(glyph) else view.setImageDrawable(null)
-            }
-            false
-        }
-        lights.forEach { (view, _) -> view.setOnHoverListener(hover) }
-    }
-
-    private fun hideFloatingBar() {
-        floatingFrame?.let {
-            try {
-                windowManager.removeViewImmediate(it)
-            } catch (e: IllegalArgumentException) {
-                Log.w("MackDex/Window", "Floating frame was already gone", e)
-            }
-        }
-        floatingFrame = null
-        floatingFrameParams = null
-        lastFloatBounds = null
-        floatStableTicks = 0
-        val bar = floatingBar ?: return
-        floatingBar = null
-        floatingBarParams = null
-        draggingFloatingBar = false
-        try {
-            windowManager.removeViewImmediate(bar)
-        } catch (e: IllegalArgumentException) {
-            Log.w("MackDex/Window", "Floating title bar was already gone", e)
-        }
-    }
-
-    private val floatingWrapper: Boolean
-        get() = sharedPreferences.getString("floating_buttons", "top_bar") == "window"
-    private val MOVE_GAP_MS: Long = 25L
-    private val APP_LAG_MS = 330L
-    private var moveThreadStarted = false
-    private val moveThread by lazy { android.os.HandlerThread("MackDex-move").also { it.start(); moveThreadStarted = true } }
-    private val moveHandler by lazy { Handler(moveThread.looper) }
-    /** The newest place to move the dragged window to; taken and cleared in one step by the move thread. */
-    private val pendingMove = java.util.concurrent.atomic.AtomicReference<Pair<Int, Rect>?>(null)
-    private val moveRunner: Runnable = Runnable {
-        val (id, rect) = pendingMove.getAndSet(null) ?: return@Runnable
-        val t0 = SystemClock.uptimeMillis()
-        try {
-            activityManagerWrapper?.resizeTask(id, rect, 3)
-        } catch (e: Exception) {
-            Log.w("MackDex/Window", "Could not move task $id", e)
-        }
-        // Give the system time to put this one on screen before the next.
-        moveHandler.postDelayed({ if (pendingMove.get() != null) moveRunner2() }, MOVE_GAP_MS)
-    }
-    private fun moveRunner2() { moveRunner.run() }
-
-    /** Asks for the task to be moved; if a move is still running only the newest one is kept. */
-    private fun moveTaskLive(id: Int, rect: Rect) {
-        val idle = pendingMove.getAndSet(id to Rect(rect)) == null
-        if (idle && !moveHandler.hasCallbacks(moveRunner)) moveHandler.post(moveRunner)
-    }
-
-    /** Dragging a floating window's title moves the bar and the window together. */
-    private inner class FloatingBarDrag : View.OnTouchListener {
-        private var downX = 0f
-        private var downY = 0f
-        private var startX = 0
-        private var startY = 0
-        private var targetX = 0
-        private var targetY = 0
-        private var released = false
-        private var taskId = -1
-        private var taskStart: Rect? = null
-
-        /**
-         * The system glides a window to where it was told to go, so the app trails the
-         * finger a little. The bar glides the same way, so the two stay together instead of
-         * the bar racing ahead.
-         */
-        private val history = ArrayDeque<Triple<Long, Int, Int>>()
-
-        private val follow = object : Runnable {
-            override fun run() {
-                val params = floatingBarParams
-                if (params == null) { draggingFloatingBar = false; return }
-                val now = SystemClock.uptimeMillis()
-                // Where the finger was a moment ago is where the app is now.
-                val at = now - APP_LAG_MS
-                while (history.size > 2 && history[1].first <= at) history.removeFirst()
-                val a = history.first()
-                val b = history.getOrNull(1)
-                var x = a.second.toFloat()
-                var y = a.third.toFloat()
-                if (b != null && b.first > a.first && at > a.first) {
-                    val f = ((at - a.first).toFloat() / (b.first - a.first)).coerceIn(0f, 1f)
-                    x += (b.second - a.second) * f
-                    y += (b.third - a.third) * f
-                }
-                params.x = x.toInt()
-                params.y = y.toInt()
-                floatingBar?.let { windowManager.updateViewLayout(it, params) }
-                floatingFrameParams?.let { frameParams ->
-                    frameParams.x = params.x
-                    frameParams.y = params.y
-                    floatingFrame?.let { windowManager.updateViewLayout(it, frameParams) }
-                }
-                val arrived = history.size <= 1 || at >= history.last().first
-                if (released && arrived) {
-                    draggingFloatingBar = false
-                    scheduleFrontAppRefresh()
-                    // The window has landed: bring the buttons back.
-                    dockHandler.postDelayed({
-                        floatingBar?.animate()?.alpha(1f)?.setDuration(FLOAT_FADE_MS)?.start()
-                        floatingFrame?.animate()?.alpha(1f)?.setDuration(FLOAT_FADE_MS)?.start()
-                    }, 350)
-                } else {
-                    Choreographer.getInstance().postFrameCallback { run() }
-                }
-            }
-        }
-
-        private fun pushTask() {
-            val from = taskStart ?: return
-            val moved = Rect(from)
-            moved.offset(targetX - startX, targetY - startY)
-            moveTaskLive(taskId, moved)
-        }
-
-        @SuppressLint("ClickableViewAccessibility")
-        override fun onTouch(view: View, event: MotionEvent): Boolean {
-            val params = floatingBarParams ?: return false
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = event.rawX; downY = event.rawY
-                    startX = params.x; startY = params.y
-                    taskStart = null
-                    taskId = frontTask()?.taskId ?: -1
-                    if (taskId != -1) serviceScope.launch {
-                        taskStart = windowActions.taskBounds(taskId)
-                    }
-                }
-
-                MotionEvent.ACTION_MOVE -> {
-                    targetX = startX + (event.rawX - downX).toInt()
-                    targetY = startY + (event.rawY - downY).toInt()
-                    val moment = SystemClock.uptimeMillis()
-                    if (!draggingFloatingBar) {
-                        draggingFloatingBar = true
-                        released = false
-                        // No buttons while the window is on the move: they could only trail it.
-                        floatingBar?.animate()?.cancel()
-                        floatingFrame?.animate()?.cancel()
-                        floatingBar?.alpha = 0f
-                        floatingFrame?.alpha = 0f
-                        history.clear()
-                        history.addLast(Triple(moment, params.x, params.y))
-                        Choreographer.getInstance().postFrameCallback { follow.run() }
-                    }
-                    history.addLast(Triple(moment, targetX, targetY))
-                    pushTask()
-                }
-
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (draggingFloatingBar) {
-                        pushTask()
-                        released = true
-                    } else scheduleFrontAppRefresh()
-                }
-            }
-            return true
-        }
+    private val floatingBar: FloatingTitleBar by lazy {
+        FloatingTitleBar(context, windowManager, sharedPreferences, serviceScope, object : FloatingTitleBar.Host {
+            override val layout get() = shellLayout
+            override val barDockLayout get() = this@DockService.barDockLayout
+            override val topBarHeight get() = this@DockService.topBarHeight
+            override fun back() { performGlobalAction(GLOBAL_ACTION_BACK) }
+            override fun goForward() = windowActions.goForward()
+            override fun minimize() = windowActions.minimizeFront()
+            override fun toggleMaximize() = windowActions.toggleMaximize()
+            override fun close() = windowActions.closeFront()
+            override fun showWindowMenu(anchor: View) = showBarMenu(anchor, windowTileEntries())
+            override fun frontTaskId() = frontTask()?.taskId ?: -1
+            override suspend fun taskBounds(taskId: Int) = windowActions.taskBounds(taskId)
+            override fun resizeTaskLive(taskId: Int, bounds: Rect) { activityManagerWrapper?.resizeTask(taskId, bounds, 3) }
+            override fun refreshFront() = scheduleFrontAppRefresh()
+        })
     }
 
     private val frontWindow: FrontWindow by lazy {
@@ -3826,7 +3531,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         safely { notificationCenter?.hide() }
         safely { hideSystemMenu() }
         safely { hideDockLabel() }
-        safely { hideFloatingBar() }
+        safely { floatingBar.hide() }
         safely { launchpad.release() }
         safely { banner.hide(false) }
         safely { power.hide() }
