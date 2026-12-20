@@ -119,5 +119,23 @@
         <item>classic</item>
         <item>shelf</item>
     </string-array>
+    <string-array name="ui_scale_entries">
+        <item>Automatic (fits this screen)</item>
+        <item>Smallest</item>
+        <item>Small</item>
+        <item>Normal</item>
+        <item>Large</item>
+        <item>Larger</item>
+        <item>Largest (TV across the room)</item>
+    </string-array>
+    <string-array name="ui_scale_values">
+        <item>auto</item>
+        <item>0.65</item>
+        <item>0.8</item>
+        <item>1.0</item>
+        <item>1.2</item>
+        <item>1.4</item>
+        <item>1.7</item>
+    </string-array>
 </resources>
 

@@ -82,3 +82,12 @@ Tap the tile again to go back to the normal launcher.
 * More: [README](../README.md) and the [issue tracker](https://github.com/mayank-sarathe/MackDex/issues).
 
 *Not verified on the test tablet: the Developer options unlock (it was already on). It is a standard Android step.*
+
+
+## Realme, OPPO and OnePlus (ColorOS, OxygenOS) phones
+
+These refuse the `pm grant` command and some settings changes from a computer until you switch on **Disable permission monitoring** (shown as **USB debugging (Security settings)** on some versions) in Developer options. Switch it on, then run the first two commands from the Helper page again. Pairing from the phone itself works without it, but "Check everything" will show Secure settings, Write settings and Freeform windows as failed until it is on.
+
+## Phones, TVs and monitors
+
+MackDex sizes its bars, dock and menus for the screen they are on: smaller on a phone, larger on a TV or monitor. If you want another size, open Settings, Appearance, Interface size.

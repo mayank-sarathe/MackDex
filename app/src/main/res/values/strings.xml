@@ -353,6 +353,7 @@
     <string name="desktop_mode_off">Tablet</string>
     <string name="desktop_mode_needs_shizuku">Pair MackDex with Wireless debugging (MackDex settings > permissions) to switch modes</string>
     <string name="desktop_mode_allow_shizuku">Pair MackDex first, then tap the tile again</string>
+    <string name="ui_scale_title">Interface size</string>
     <string name="shell_layout_title">Layout</string>
     <string name="shell_layout_bar_dock">macOS (top bar, floating dock)</string>
     <string name="shell_layout_centered">Windows 11 (centred taskbar, apps in the middle)</string>

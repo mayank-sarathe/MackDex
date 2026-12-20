@@ -70,7 +70,11 @@ object SelfCheck {
             "toggled and restored"
         }
         fun perm(name: String, p: String) = check(name) { if (context.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) error("not granted"); "granted" }
-        perm("Secure settings", Manifest.permission.WRITE_SECURE_SETTINGS)
+        check("Secure settings") {
+            if (context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) != PackageManager.PERMISSION_GRANTED)
+                error("not granted. Realme, OPPO and OnePlus phones refuse this until \"Disable permission monitoring\" (or \"USB debugging (Security settings)\") is on in Developer options. Switch it on, then run the first two commands from the Helper page again")
+            "granted"
+        }
         check("Write settings") { if (!Settings.System.canWrite(context)) error("not granted"); "granted" }
         check("Notification access") {
             val l = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()

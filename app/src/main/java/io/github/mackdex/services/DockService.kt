@@ -309,6 +309,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var isPinned = false
     private var systemApp = false
     private var preferSecondaryDisplay = false
+    private var screenScaleKey = 0
     private lateinit var dockLayoutParams: WindowManager.LayoutParams
     private lateinit var tasksGv: RecyclerView
     private lateinit var wifiManager: WifiManager
@@ -641,7 +642,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
         displayListener = object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(displayId: Int) {
-                Log.e(packageName, "Display added $displayId")
+                Log.i(packageName, "Display added $displayId")
                 if (preferSecondaryDisplay)
                     restartUI()
             }
@@ -654,6 +655,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
 
             override fun onDisplayChanged(displayId: Int) {
+                rescaleIfNeeded()
             }
         }
 
@@ -1651,7 +1653,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     override fun onSharedPreferenceChanged(p1: SharedPreferences, preference: String?) {
         if (preference == null)
             return
-        if (preference == "shell_layout")
+        if (preference == "shell_layout" || preference == io.github.mackdex.utils.ScreenScale.PREF)
             restartUI()
         else if (preference.startsWith("theme"))
             applyTheme()
@@ -1875,6 +1877,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (barDockLayout) finderPackage?.let { finder -> apps.removeAll { it.packageName == finder } }
 
         tasksGv.layoutParams.width = gridSize * apps.size
+        fitBars()
         val adapter = tasksGv.adapter
         if (adapter is DockAppAdapter && !recreateAdapter)
             adapter.updateApps(apps)
@@ -1983,6 +1986,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             override val stopped get() = serviceStopped
             override val barDockLayout get() = this@DockService.barDockLayout
             override val orientationSuffix get() = orientationValue
+            override fun refreshed() = fitBars()
             override fun showUnpinMenu(anchor: View, pinned: Boolean) {
                 val label = getString(if (pinned) R.string.net_unpin else R.string.net_pin)
                 if (barDockLayout) showBarMenu(anchor, listOf(MenuEntry(label) { tray.setPinned(!pinned) }))
@@ -1992,6 +1996,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun updateQuickSettings() {
+        fitBars()
         if (shellLayout.isWindows || shellLayout == ShellLayout.SHELF) dock?.let { tray.update(it, extrasOnly = true) }
         if (barDockLayout) {
             // The top bar always shows the full tray; the dock's own tray is hidden.
@@ -2260,8 +2265,16 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun createViews() {
-        context = DeviceUtils.getDisplayContext(this, preferSecondaryDisplay)
-        windowManager = context.getSystemService(WINDOW_SERVICE) as WindowManager
+        val displayContext = DeviceUtils.getDisplayContext(this, preferSecondaryDisplay)
+        val shownOn = if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(this).displayId else Display.DEFAULT_DISPLAY
+        screenScaleKey = io.github.mackdex.utils.ScreenScale.key(displayContext, sharedPreferences, shownOn)
+        // Sized for the screen it is on: smaller on a phone, larger on a TV or monitor.
+        val scaled = io.github.mackdex.utils.ScreenScale.wrap(displayContext, sharedPreferences, shownOn)
+        // One long-lived context that every bar and menu holds; only the density behind it changes.
+        val shell = if (::context.isInitialized) context as? io.github.mackdex.utils.ShellContext else null
+        context = shell?.also { it.swap(scaled) } ?: io.github.mackdex.utils.ShellContext(scaled)
+        Log.i("MackDex/Scale", "scale key=$screenScaleKey base dpi=${displayContext.resources.displayMetrics.densityDpi} used dpi=${context.resources.displayMetrics.densityDpi} density=${context.resources.displayMetrics.density}")
+        windowManager = displayContext.getSystemService(WINDOW_SERVICE) as WindowManager
         orientation = context.resources.configuration.orientation
         orientationValue =
             if (orientation == Configuration.ORIENTATION_PORTRAIT) "" else "_landscape"
@@ -2282,6 +2295,94 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             notificationLayout!!.notificationLayoutParams
         )
         applyTheme()
+        installBarFit()
+    }
+
+    private var fitting = false
+    /** In the centred layout the start group sits left of the apps; keep the room it needs. */
+    private fun shiftRoom(navWidth: Int) = Utils.dpToPx(context, 8)
+
+    /** On a narrow screen, hide the least important items of the bars until the rest fits. */
+    private fun installBarFit() {
+        fun listen(bar: View?, fit: () -> Unit) {
+            bar ?: return
+            var lastWidth = -1
+            bar.addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ ->
+                if (r - l != lastWidth) { lastWidth = r - l; v.post { fit() } }
+            }
+        }
+        listen(topBar) { fitTopBar() }
+        listen(dock) { fitDock() }
+    }
+
+    /** Re-check both bars; called after anything that changes what they hold. */
+    private fun fitBars() {
+        topBar?.post { fitTopBar(false) }
+        dock?.post { fitDock(false) }
+    }
+
+    private fun fitTopBar(reset: Boolean = true) {
+        val bar = topBar ?: return
+        if (fitting || bar.width == 0) return
+        fitting = true
+        try {
+            val h = bar.height
+            val frame = bar as android.view.ViewGroup
+            val left = frame.getChildAt(0)
+            val center = bar.findViewById<View>(R.id.date_btn)
+            val right = bar.findViewById<View>(R.id.status_area)
+            val room = bar.width - bar.paddingLeft - bar.paddingRight
+            fun id(i: Int) = bar.findViewById<View>(i)
+            val order = listOf(
+                id(R.id.top_menus), id(R.id.net_speed), id(R.id.sim_type), id(R.id.sim_signal), id(R.id.top_nav_controls),
+                id(R.id.tray_clipboard), id(R.id.tray_airplane), id(R.id.tray_dnd), id(R.id.tray_night), id(R.id.tray_dark),
+                id(R.id.tray_saver), id(R.id.tray_rotation), id(R.id.bluetooth_btn), id(R.id.top_spotlight_btn),
+                id(R.id.top_control_centre_btn), id(R.id.volume_btn), id(R.id.top_app_title), id(R.id.notifications_btn)
+            )
+            io.github.mackdex.utils.BarFit.run(order, reset) {
+                val side = maxOf(io.github.mackdex.utils.BarFit.widthOf(left, h), io.github.mackdex.utils.BarFit.widthOf(right, h))
+                2 * side + io.github.mackdex.utils.BarFit.widthOf(center, h) <= room
+            }
+        } finally { fitting = false }
+    }
+
+    private fun fitDock(reset: Boolean = true) {
+        val bar = dock ?: return
+        if (fitting || bar.width == 0 || barDockLayout) return
+        fitting = true
+        try {
+            val h = bar.height
+            val nav = bar.findViewById<View>(R.id.nav_panel)
+            val tray = bar.findViewById<View>(R.id.system_tray)
+            val weather = bar.findViewById<View>(R.id.dock_weather)
+            val room = bar.width - Utils.dpToPx(context, 15)
+            val apps = bar.findViewById<View>(R.id.apps_lv)
+            val icon = (h - Utils.dpToPx(context, 8)).coerceAtLeast(Utils.dpToPx(context, 32))
+            val appsWant = minOf(io.github.mackdex.utils.BarFit.widthOf(apps, h), 4 * icon)
+            fun id(i: Int) = bar.findViewById<View>(i)
+            val order = listOf(
+                id(R.id.dock_weather), id(R.id.net_speed), id(R.id.sim_type), id(R.id.sim_signal), id(R.id.tray_holding),
+                id(R.id.tray_clipboard), id(R.id.tray_chevron), id(R.id.tray_airplane), id(R.id.tray_dnd), id(R.id.tray_night),
+                id(R.id.tray_dark), id(R.id.tray_saver), id(R.id.tray_rotation), id(R.id.bluetooth_btn), id(R.id.volume_btn),
+                id(R.id.pin_btn), id(R.id.dock_search_box), id(R.id.dock_search_btn), id(R.id.dock_heart_btn),
+                id(R.id.dock_finder_btn), id(R.id.dock_separator), id(R.id.notifications_btn), id(R.id.dock_show_desktop),
+                id(R.id.wifi_btn), id(R.id.assist_btn)
+            )
+            val hiddenCount = io.github.mackdex.utils.BarFit.run(order, reset) { io.github.mackdex.utils.BarFit.widthOf(nav, h) + io.github.mackdex.utils.BarFit.widthOf(weather, h) + io.github.mackdex.utils.BarFit.widthOf(tray, h) + appsWant <= room }
+            if (reset && hiddenCount > 0) Log.i("MackDex/Fit", "dock reset=$reset netVis=${bar.findViewById<View>(R.id.net_speed)?.visibility} appsW=${apps.layoutParams.width} w=${bar.width} h=$h room=$room nav=${io.github.mackdex.utils.BarFit.widthOf(nav, h)} tray=${io.github.mackdex.utils.BarFit.widthOf(tray, h)} appsWant=$appsWant hidden=$hiddenCount")
+            // Apps in the middle must not run under the buttons on either side; the list scrolls past that.
+            val natural = io.github.mackdex.utils.BarFit.widthOf(apps, h)
+            val navW = io.github.mackdex.utils.BarFit.widthOf(nav, h) + io.github.mackdex.utils.BarFit.widthOf(weather, h)
+            val trayW = io.github.mackdex.utils.BarFit.widthOf(tray, h)
+            val gap = Utils.dpToPx(context, 8)
+            val cap = when (shellLayout) {
+                ShellLayout.SHELF -> bar.width - 2 * maxOf(navW, trayW) - gap
+                ShellLayout.CENTERED -> bar.width - 2 * maxOf(navW + shiftRoom(navW), trayW) - gap
+                else -> bar.width - navW - trayW - gap
+            }.coerceAtLeast(icon)
+            val wanted = minOf(natural, cap)
+            if (apps.layoutParams.width != wanted) apps.layoutParams = apps.layoutParams.also { it.width = wanted }
+        } finally { fitting = false }
     }
 
     private fun createDock() {
@@ -2816,6 +2917,16 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     Toast.makeText(context, result.reason, Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    /** A display changed size or density (monitor plugged in, resolution changed): rebuild if the scale is now different. */
+    private fun rescaleIfNeeded() {
+        if (serviceStopped || !::context.isInitialized || dock == null) return
+        val shownOn = if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(this).displayId else Display.DEFAULT_DISPLAY
+        val now = io.github.mackdex.utils.ScreenScale.key(DeviceUtils.getDisplayContext(this, preferSecondaryDisplay), sharedPreferences, shownOn)
+        if (now == screenScaleKey) return
+        Log.i(packageName, "Display scale ${screenScaleKey}% -> ${now}%; rebuilding")
+        restartUI()
     }
 
     private fun restartUI() {

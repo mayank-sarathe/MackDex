@@ -6,6 +6,14 @@
         android:title="@string/shell_layout_title" />
 
     <ListPreference
+        android:defaultValue="auto"
+        android:entries="@array/ui_scale_entries"
+        android:entryValues="@array/ui_scale_values"
+        android:key="ui_scale"
+        android:summary="%s"
+        android:title="@string/ui_scale_title" />
+
+    <ListPreference
         android:defaultValue="top_bar"
         android:entries="@array/floating_buttons"
         android:entryValues="@array/floating_buttons_values"

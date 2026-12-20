@@ -30,6 +30,8 @@ class TrayStatus(private val service: AccessibilityService, private val host: Ho
         val orientationSuffix: String
         /** Offer to unpin (or pin) the readout, anchored at [anchor]. */
         fun showUnpinMenu(anchor: View, pinned: Boolean)
+        /** The tray has just shown or hidden its items; the bar may need to make room again. */
+        fun refreshed() {}
     }
 
     private val prefs = PreferenceManager.getDefaultSharedPreferences(service)
@@ -77,14 +79,14 @@ class TrayStatus(private val service: AccessibilityService, private val host: Ho
             update(bar, extrasOnly = windowsTray)
             if (!pinned) {
                 pieces.forEach { it.isVisible = false }
-                bar.postDelayed(tick, 3000)
+                host.refreshed(); bar.postDelayed(tick, 3000)
                 return@Runnable
             }
             val now = status.sample()
             if (now.airplane) {
                 // The aeroplane (from updateTray) stands in for the readout.
                 pieces.forEach { it.isVisible = false }
-                bar.postDelayed(tick, 2000)
+                host.refreshed(); bar.postDelayed(tick, 2000)
                 return@Runnable
             }
             speed.isVisible = true
@@ -110,7 +112,7 @@ class TrayStatus(private val service: AccessibilityService, private val host: Ho
                 else -> service.getString(R.string.net_signal_description, now.type, now.bars)
             }
             drawable.invalidateSelf()
-            bar.postDelayed(tick, 1000)
+            host.refreshed(); bar.postDelayed(tick, 1000)
         }
         refresh = { bar.removeCallbacks(tick); bar.post(tick) }
         bar.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
