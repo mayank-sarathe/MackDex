@@ -6,7 +6,7 @@
 - **Clipboard Private mode** now does what it says: with it on the panel shrinks to the Private mode switch and Settings, nothing is read from the clipboard or remembered (text or pictures), and the clipboard button in the bar is dimmed. Turning it off brings the history back.
 - **Clear history works**: it removes the history and the pictures stored for it, empties the clipboard, and tells you how many entries went and how many pinned or starred ones stayed.
 - **Clipboard Settings** are the clipboard's own now (not MackDex's): remember pictures, whether Clear history keeps pinned and starred entries, and the history size (20, 40, 80 or 150).
-- Internal: the power menu (`PowerMenu`) the Alt-key shortcuts (`AltShortcuts`) and the app and dock icon menus (`AppContextMenus`, about 330 lines) moved out of `DockService`. The icon menus are tracked now, so a rebuild or the end of the service closes an open one instead of leaving it on screen.
+- Internal: the power menu (`PowerMenu`) the Alt-key shortcuts (`AltShortcuts`) and the app and dock icon menus (`AppContextMenus`, about 330 lines) and the Windows 11, Windows 10 and ChromeOS launchers (`LauncherMenus`, about 100 lines) moved out of `DockService`. The icon menus are tracked now, so a rebuild or the end of the service closes an open one instead of leaving it on screen.
 
 ## 0.2.2 (2026-12-20)
 

@@ -1894,117 +1894,34 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             showAppMenu()
     }
 
-    private var startMenu: io.github.mackdex.desktop.StartMenu? = null
+    private val launcherMenus: LauncherMenus by lazy {
+        LauncherMenus(context, windowManager, sharedPreferences, serviceScope, object : LauncherMenus.Host {
+            override val appClicks get() = this@DockService
+            override val preferSecondaryDisplay get() = this@DockService.preferSecondaryDisplay
+            override val dockHeight get() = this@DockService.dockHeight
+            override fun closeOtherPanels() { taskView.hide(); controlPanel?.hide(); notificationCenter?.hide() }
+            override fun hide() = hideAppMenu()
+            override fun showPowerMenu() = this@DockService.showPowerMenu()
+            override fun openAccount() = this@DockService.openAccount(0)
+            override fun openFiles() = this@DockService.openFiles()
+            override fun openShellSettings() { launchApp(null, packageName) }
+            override fun opened() { appMenuVisible = true }
+        })
+    }
+
     private val trayOverflow by lazy { io.github.mackdex.desktop.TrayOverflow(context, windowManager) { shellLayout }.closedWith { it.hide() } }
-
-    /** Windows 11's Start menu, which has its own layout instead of the shared drawer. */
-    private fun showStartMenu() {
-        taskView.hide()
-        controlPanel?.hide()
-        notificationCenter?.hide()
-        val menu = startMenu ?: io.github.mackdex.desktop.StartMenu(
-            context, windowManager, this,
-            object : io.github.mackdex.desktop.StartMenu.Callbacks {
-                override fun dismiss() = hideAppMenu()
-                override fun power() {
-                    hideAppMenu()
-                    showPowerMenu()
-                }
-                override fun account() { hideAppMenu(); openAccount(0) }
-            }
-        ).also { startMenu = it }
-        val displayId =
-            if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(context).displayId else Display.DEFAULT_DISPLAY
-        val bounds = DeviceUtils.getDisplayBounds(context, displayId)
-        run {
-            val ownName = sharedPreferences.getString("user_name", "").orEmpty()
-            val iconUri = sharedPreferences.getString("user_icon_uri", "default")
-            val own = if (iconUri != "default")
-                Utils.getCircularBitmap(Utils.getBitmapFromUri(context, Uri.parse(iconUri))) else null
-            val system = AppUtils.isSystemApp(context, packageName)
-            menu.setUser(ownName.ifEmpty { if (system) DeviceUtils.getUserName(context) else "" },
-                own ?: if (system) DeviceUtils.getUserIcon(context) else null)
-        }
-        serviceScope.launch(Dispatchers.Default) {
-            val hidden = sharedPreferences.getStringSet("hidden_apps_grid", setOf())!!
-            val apps = fetchInstalledApps().filterNot { hidden.contains(it.packageName) }
-            withContext(Dispatchers.Main) { menu.setApps(apps) }
-        }
-        menu.show(dockHeight, bounds.width(), bounds.height())
-        appMenuVisible = true
-    }
-
-    private var chromeLauncher: io.github.mackdex.desktop.ChromeLauncher? = null
-
-    private fun showChromeLauncher() {
-        taskView.hide()
-        controlPanel?.hide()
-        notificationCenter?.hide()
-        val menu = chromeLauncher ?: io.github.mackdex.desktop.ChromeLauncher(
-            context, windowManager, this,
-            object : io.github.mackdex.desktop.StartMenu.Callbacks {
-                override fun dismiss() = hideAppMenu()
-                override fun power() { hideAppMenu(); showPowerMenu() }
-                override fun account() { hideAppMenu(); openAccount(0) }
-            }
-        ).also { chromeLauncher = it }
-        val displayId =
-            if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(context).displayId else Display.DEFAULT_DISPLAY
-        val bounds = DeviceUtils.getDisplayBounds(context, displayId)
-        serviceScope.launch(Dispatchers.Default) {
-            val hidden = sharedPreferences.getStringSet("hidden_apps_grid", setOf())!!
-            val apps = fetchInstalledApps().filterNot { hidden.contains(it.packageName) }
-            withContext(Dispatchers.Main) { menu.setApps(apps) }
-        }
-        menu.show(dockHeight, bounds.width(), bounds.height())
-        appMenuVisible = true
-    }
-
-    private var win10Menu: io.github.mackdex.desktop.Win10StartMenu? = null
-
-    private fun showWin10Menu() {
-        taskView.hide()
-        controlPanel?.hide()
-        notificationCenter?.hide()
-        val menu = win10Menu ?: io.github.mackdex.desktop.Win10StartMenu(
-            context, windowManager, this,
-            object : io.github.mackdex.desktop.StartMenu.Callbacks {
-                override fun dismiss() = hideAppMenu()
-                override fun power() { hideAppMenu(); showPowerMenu() }
-                override fun files() { hideAppMenu(); openFiles() }
-                override fun settings() { hideAppMenu(); launchApp(null, packageName) }
-                override fun account() { hideAppMenu(); openAccount(0) }
-            }
-        ).also { win10Menu = it }
-        val displayId =
-            if (preferSecondaryDisplay) DeviceUtils.getSecondaryDisplay(context).displayId else Display.DEFAULT_DISPLAY
-        val bounds = DeviceUtils.getDisplayBounds(context, displayId)
-        run {
-            val iconUri = sharedPreferences.getString("user_icon_uri", "default")
-            val own = if (iconUri != "default")
-                Utils.getCircularBitmap(Utils.getBitmapFromUri(context, Uri.parse(iconUri))) else null
-            menu.setUser(null, own ?: if (AppUtils.isSystemApp(context, packageName)) DeviceUtils.getUserIcon(context) else null)
-        }
-        serviceScope.launch(Dispatchers.Default) {
-            val hidden = sharedPreferences.getStringSet("hidden_apps_grid", setOf())!!
-            val apps = fetchInstalledApps().filterNot { hidden.contains(it.packageName) }
-            withContext(Dispatchers.Main) { menu.setApps(apps) }
-        }
-        menu.show(dockHeight, bounds.width(), bounds.height())
-        appMenuVisible = true
-    }
 
     fun showAppMenu() {
         if (shellLayout == ShellLayout.CENTERED) {
-            showStartMenu()
+            launcherMenus.showStart()
             return
         }
         if (shellLayout == ShellLayout.CLASSIC) {
-            showWin10Menu()
+            launcherMenus.showWin10()
             return
         }
         if (shellLayout == ShellLayout.SHELF) {
-            showChromeLauncher()
+            launcherMenus.showChrome()
             return
         }
         val layoutParams: WindowManager.LayoutParams?
@@ -2134,18 +2051,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     fun hideAppMenu() {
-        if (startMenu?.isShowing == true) {
-            startMenu?.hide()
-            appMenuVisible = false
-            return
-        }
-        if (chromeLauncher?.isShowing == true) {
-            chromeLauncher?.hide()
-            appMenuVisible = false
-            return
-        }
-        if (win10Menu?.isShowing == true) {
-            win10Menu?.hide()
+        if (launcherMenus.hideOpen()) {
             appMenuVisible = false
             return
         }
@@ -4506,9 +4412,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         safely { power.hide() }
         safely { contextMenus.close() }
         panelClosers.forEach { safely(it) }
-        safely { startMenu?.hide() }
-        safely { chromeLauncher?.hide() }
-        safely { win10Menu?.hide() }
+        safely { launcherMenus.release() }
         detach(windowManager, dragGhost); dragGhost = null
         detach(topBarWindowManager(), titleBar); titleBar = null
         detach(dockWindowManager(), dock)
