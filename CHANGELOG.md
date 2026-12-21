@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- MackShell now asks per command, not only when the window opens: in front of `reboot`, `svc`, `pm`, `cmd`, `settings`, `setprop`, `wm`, `sm`, `input`, `am`, `dd`, `rm`, `stop`, `start`, `killall`, `pkill` it puts a small wrapper that asks MackDex the same question `sudo` asks. Harmless uses (`pm list packages`) pass without a prompt inside the five-minute window; risky ones (`settings put`, `reboot`, `rm -r`, `pm uninstall`...) ask every time and are logged. A full path such as /system/bin/reboot goes round the wrapper, as `sudo -i` trusts you in Linux.
+- `sudo` and `mdx` also work in the fallback `sh` terminal (phones that cannot run the bundled zsh).
+- `mdx log` shows the newest 30 lines; `-n N`, `-a`, or a word (`denied`, `run`, `exit`) narrow it, and the last line says how many matched. The danger check now ignores quotes, so `svc 'power' reboot` is caught too.
+
 - New: `sudo <command>` and `mdx <command>` in the normal terminal run one command at shell level, like sudo on Linux. Without them the terminal has only MackDex's own permissions. Each command is shown to you first and needs your confirmation (the device lock when you have one); a confirmation lasts five minutes. Commands that power off, restart, wipe, remove apps or change settings ask again every time. `sudo -k` forgets the confirmation, `sudo -i` opens MackShell, `mdx log` shows what ran. Output arrives line by line, the exit code is kept, and Ctrl+C stops the command on the device too. Another app cannot use it: each window has its own secret token.
 
 - New: MackShell, a terminal window that runs as the shell user (like `adb shell`, with a real pseudo-terminal: colours, Ctrl+C, resizing) through MackDex's own adb client. Open it from the terminal menu. It is a separate window that other apps cannot start.

@@ -56,7 +56,9 @@ object ShellGate {
     )
 
     /** Classifies a whole command line. Errs on the side of asking: anything unclear that touches these words asks. */
-    fun risk(command: String): Risk {
+    fun risk(raw: String): Risk {
+        // Quotes and backslashes only group words; "svc" "power" reboot is the same command as svc power reboot.
+        val command = raw.replace(Regex("""['"\\]"""), "")
         if (dangerousPatterns.any { it.containsMatchIn(command) }) return Risk.DANGEROUS
         // Split on the usual separators and look at the word that starts each part (also after env, sudo-like prefixes).
         val parts = command.split(Regex("""[;&|\n`]|\$\(|&&|\|\|"""))
@@ -97,5 +99,22 @@ object ShellGate {
 
     @Synchronized fun readLog(context: Context, lines: Int = 200): String = try {
         logFile(context).takeIf { it.exists() }?.readLines()?.takeLast(lines)?.joinToString("\n") ?: "(empty)"
+    } catch (_: Exception) { "(unreadable)" }
+
+    /**
+     * What `mdx log` prints: the newest [count] lines (all of them when [all]) that contain [pattern], ignoring case,
+     * oldest first, with a last line saying how many matched and how to see more.
+     */
+    @Synchronized fun query(context: Context, count: Int, all: Boolean, pattern: String?): String = try {
+        val f = logFile(context)
+        val lines = buildList {
+            File(f.parentFile, "privileged.log.1").takeIf { it.exists() }?.let { addAll(it.readLines()) }
+            if (f.exists()) addAll(f.readLines())
+        }
+        val hits = if (pattern.isNullOrEmpty()) lines else lines.filter { it.contains(pattern, ignoreCase = true) }
+        val shown = if (all) hits else hits.takeLast(count.coerceIn(1, 5000))
+        if (hits.isEmpty()) "(nothing logged${if (pattern.isNullOrEmpty()) "" else " matching \"$pattern\""})"
+        else shown.joinToString("\n") + "\n-- ${shown.size} of ${hits.size} lines" +
+            (if (shown.size < hits.size) "; older ones: mdx log -a, mdx log -n 200, or mdx log <word> (denied, run, exit, mackshell)" else "")
     } catch (_: Exception) { "(unreadable)" }
 }

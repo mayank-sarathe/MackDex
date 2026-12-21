@@ -98,9 +98,9 @@ object ZshSetup {
               local rc=${'$'}(<${'$'}ef 2>/dev/null); rm -f ${'$'}ef
               return ${'$'}{rc:-1}
             }
-            _mdx_help() { print -u2 "usage: ${'$'}1 <command>   run at shell level (asks you first)\n       ${'$'}1 -k          forget the confirmation\n       ${'$'}1 -i          open MackShell (interactive shell level)\n       ${'$'}1 log         show what ran at shell level"; }
+            _mdx_help() { print -u2 "usage: ${'$'}1 <command>   run at shell level (asks you first)\n       ${'$'}1 -k          forget the confirmation\n       ${'$'}1 -i          open MackShell (interactive shell level)\n       ${'$'}1 log [-a] [-n N] [word]   show what ran at shell level"; }
             sudo() { case ${'$'}1 in -k) _mdx_call forget;; -i|-s) _mdx_call shell;; -h|--help|'') _mdx_help sudo; return 2;; --) shift; _mdx_call run "${'$'}@";; *) _mdx_call run "${'$'}@";; esac }
-            mdx() { case ${'$'}1 in log) _mdx_call log;; -k|forget) _mdx_call forget;; -i|shell) _mdx_call shell;; -h|--help|help|'') _mdx_help mdx; return 2;; run) shift; _mdx_call run "${'$'}@";; *) _mdx_call run "${'$'}@";; esac }
+            mdx() { case ${'$'}1 in log) shift; _mdx_call log "${'$'}@";; -k|forget) _mdx_call forget;; -i|shell) _mdx_call shell;; -h|--help|help|'') _mdx_help mdx; return 2;; run) shift; _mdx_call run "${'$'}@";; *) _mdx_call run "${'$'}@";; esac }
             [ -f ${'$'}HOME/.zshrc.local ] && . ${'$'}HOME/.zshrc.local
             """.trimIndent() + "\n"
         )

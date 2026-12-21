@@ -73,7 +73,7 @@ class MdxServer(private val context: Context, private val host: Host) {
                 val verb = parts[1]
                 val len = parts[3].toIntOrNull() ?: return
                 if (len < 0 || len > 8192) return
-                val exitFile = File(parts[2])
+                val exitFile = File(if (verb == "ask") "${context.cacheDir.path}/ignored" else parts[2])
                 val cache = context.cacheDir.canonicalFile
                 if (!exitFile.canonicalFile.path.startsWith(cache.path + "/")) return   // only a file in MackDex's cache
                 val cmd = ByteArray(len).also { var o = 0; while (o < len) { val n = input.read(it, o, len - o); if (n < 0) return; o += n } }
@@ -84,13 +84,36 @@ class MdxServer(private val context: Context, private val host: Host) {
                 fun done(code: Int) { try { exitFile.writeText(code.toString()) } catch (_: Exception) {} }
 
                 when (verb) {
-                    "log" -> { say(ShellGate.readLog(context) + "\n"); done(0) }
+                    "log" -> { say(logQuery(cmd) + "\n"); done(0) }
+                    "ask" -> {
+                        // From the wrappers inside MackShell: may this command run? The answer is one word.
+                        val risk = ShellGate.risk(cmd)
+                        val yes = synchronized(ask) { host.consent(cmd, risk) }
+                        if (risk == ShellGate.Risk.DANGEROUS || !yes) ShellGate.audit(context, "mackshell", if (yes) "ALLOWED!" else "REFUSED", cmd)
+                        say(if (yes) "OK\n" else "NO\n")
+                    }
                     "forget" -> { ShellGate.forget(); say("mdx: confirmation forgotten; the next command asks again.\n"); ShellGate.audit(context, "sudo", "FORGET"); done(0) }
                     "shell" -> { host.openShell(); done(0) }
                     "run" -> run(cmd, input, out, ::done)
                 }
             } catch (_: Exception) {}
         }
+    }
+
+    /** `mdx log [-a] [-n N] [word]`: arguments arrive shell-quoted (backslashes before special characters). */
+    private fun logQuery(args: String): String {
+        val words = args.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }.map { it.replace(Regex("""['"\\]"""), "") }
+        var count = 30; var all = false; var pattern: String? = null
+        var i = 0
+        while (i < words.size) {
+            when (val w = words[i]) {
+                "-a", "--all" -> all = true
+                "-n" -> { count = words.getOrNull(i + 1)?.toIntOrNull() ?: 30; i++ }
+                else -> pattern = if (pattern == null) w else "$pattern $w"
+            }
+            i++
+        }
+        return ShellGate.query(context, count, all, pattern)
     }
 
     private fun run(cmd: String, input: java.io.InputStream, out: java.io.OutputStream, done: (Int) -> Unit) {

@@ -88,7 +88,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
             val zsh = io.github.mackdex.utils.ZshSetup.binary(this)?.takeIf { io.github.mackdex.utils.ZshSetup.prepare(this) }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                session = if (zsh != null) startZsh(zsh, home) else startSh(home, who)
+                session = if (zsh != null && !intent.getBooleanExtra("force_sh", false)) startZsh(zsh, home) else startSh(home, who)
                 view.attachSession(session)
                 view.requestFocus(); showKeyboard()
             }
@@ -141,7 +141,8 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
             private val ready = java.util.concurrent.CountDownLatch(1)
             override fun start(columns: Int, rows: Int, sink: TerminalSession.Sink) {
                 try {
-                    io.github.mackdex.privileged.MdxShell.prepare()
+                    val srv = ensureMdx() ?: throw java.io.IOException("could not start the confirmation listener")
+                    io.github.mackdex.privileged.MdxShell.prepare(srv.port, srv.secret)
                     pty = io.github.mackdex.privileged.AdbShell.openPty(io.github.mackdex.privileged.MdxShell.LAUNCH, columns, rows,
                         { d, n -> sink.output(d, n) },
                         { code ->
@@ -162,14 +163,21 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
 
     /** Starts the listener that `sudo` and `mdx` call; returns the environment entries that let this window's shell reach it. */
     private fun startMdx(): Array<String> = try {
+        val server = ensureMdx()!!
+        arrayOf("MDX_PORT=${server.port}", "MDX_TOKEN=${server.secret}")
+    } catch (_: Exception) { emptyArray() }
+
+    @Synchronized private fun ensureMdx(): io.github.mackdex.privileged.MdxServer? = try {
+        mdx ?: run {
         io.github.mackdex.privileged.AdbShell.init(applicationContext)
         val server = io.github.mackdex.privileged.MdxServer(applicationContext, object : io.github.mackdex.privileged.MdxServer.Host {
             override fun consent(command: String, risk: io.github.mackdex.privileged.ShellGate.Risk): Boolean = askConsent(command, risk)
             override fun openShell() { runOnUiThread { startActivity(Intent(this@TerminalActivity, PrivilegedTerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) } }
         })
         server.start(); mdx = server
-        arrayOf("MDX_PORT=${server.port}", "MDX_TOKEN=${server.secret}")
-    } catch (_: Exception) { emptyArray() }
+        server
+        }
+    } catch (_: Exception) { null }
 
     /** The sudo question: shows the exact command, then (if the device has a lock) asks for it. Blocks the calling thread. */
     private fun askConsent(command: String, risk: io.github.mackdex.privileged.ShellGate.Risk): Boolean {
@@ -212,14 +220,15 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         val rc = java.io.File(filesDir, ".mkshrc")
         rc.writeText(
             "set -o emacs\nHISTFILE=$home/.sh_history\nHISTSIZE=2000\n" +
-                "alias ll='ls -la'\nalias la='ls -A'\nalias ..='cd ..'\nalias ...='cd ../..'\n"
+                "alias ll='ls -la'\nalias la='ls -A'\nalias ..='cd ..'\nalias ...='cd ../..'\n" +
+                io.github.mackdex.privileged.MdxClient.MKSH
         )
         val title = "\u0001\u001b]0;$who:\$PWD\u0007\u0001"
         val prompt = title + if (mac) "$who \${PWD##*/} % " else "\$PWD \$ "
         val env = arrayOf(
             "ENV=${rc.absolutePath}", "HOME=$home", "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=en_US.UTF-8",
             "PATH=/system/bin:/system/xbin:/vendor/bin", "PS1=$prompt", "TMPDIR=${cacheDir.absolutePath}"
-        )
+        ) + startMdx()
         return TerminalSession("/system/bin/sh", home, arrayOf("sh"), env, 2000, this)
     }
 
