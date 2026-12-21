@@ -1,0 +1,2 @@
+New: desktop mode holds the screen in landscape (switch in Dock settings) and gives your rotation setting back afterwards. On phones it keeps gesture navigation, so no system buttons appear at the side, and the dock stays pinned.
+Fixed on Samsung (One UI, Android 17): the notification shade no longer closes as it opens, auto-rotate stays off while desktop mode is on, quick on/off taps can no longer leave rotation wrong, and the exact gesture style is restored. Phone preset keeps the clock and Wi-Fi.
