@@ -36,7 +36,13 @@ import io.github.mackdex.utils.Utils
  * pseudo-terminal) running Android's own Linux shell. Ctrl, arrows, colours, history and
  * full-screen programs work. It runs with MackDex's permissions and has no package manager.
  */
-class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessionClient {
+open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessionClient {
+    /** True for MackShell, the window whose shell runs at shell level through the helper. Never taken from an intent. */
+    protected open val privileged = false
+    private var afterConfirm: ((Boolean) -> Unit)? = null
+    private val confirmLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        afterConfirm?.invoke(r.resultCode == RESULT_OK); afterConfirm = null
+    }
     private lateinit var view: TerminalView
     private var session: TerminalSession? = null
     private var ctrl = false
@@ -74,6 +80,7 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
 
         val home = filesDir.canonicalPath
         val who = termUser() + "@" + hostName()
+        if (privileged) { openPrivileged(); return }
         // The first start unpacks about a thousand small files for zsh. That is done off the main
         // thread, so the window opens at once; the shell attaches as soon as it is ready.
         Thread({
@@ -85,6 +92,71 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
                 view.requestFocus(); showKeyboard()
             }
         }, "MackDex-zsh-setup").start()
+    }
+
+    // ------------------------------------------------------------ MackShell (shell level, behind the gate)
+
+    /** Asks for the person's yes (device lock, or a plain confirmation without one), then runs [go] with the answer. */
+    private fun confirmPrivileged(title: String, text: String, go: (Boolean) -> Unit) {
+        if (io.github.mackdex.privileged.ShellGate.isOpen()) { go(true); return }
+        val intent = if (io.github.mackdex.privileged.ShellGate.hasDeviceLock(this)) io.github.mackdex.privileged.ShellGate.confirmIntent(this, title, text) else null
+        if (intent != null) { afterConfirm = go; confirmLauncher.launch(intent); return }
+        AlertDialog.Builder(this).setTitle(title).setMessage(text + "\n\n" + getString(R.string.mackshell_no_lock))
+            .setPositiveButton(R.string.mackshell_allow) { _, _ -> go(true) }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> go(false) }
+            .setOnCancelListener { go(false) }.show()
+    }
+
+    private fun openPrivileged() {
+        Thread({
+            val ok = try { io.github.mackdex.privileged.AdbShell.init(applicationContext); io.github.mackdex.privileged.AdbShell.isAvailable() } catch (_: Exception) { false }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (!ok) {
+                    AlertDialog.Builder(this).setTitle(R.string.mackshell_unavailable_title).setMessage(R.string.mackshell_unavailable)
+                        .setPositiveButton(android.R.string.ok) { _, _ -> finish() }.setOnCancelListener { finish() }.show()
+                    return@runOnUiThread
+                }
+                confirmPrivileged(getString(R.string.mackshell_confirm_title), getString(R.string.mackshell_confirm_text)) { yes ->
+                    if (isFinishing || isDestroyed) return@confirmPrivileged
+                    if (!yes) {
+                        io.github.mackdex.privileged.ShellGate.audit(this, "mackshell", "DENIED", "window")
+                        finish(); return@confirmPrivileged
+                    }
+                    io.github.mackdex.privileged.ShellGate.grant()
+                    io.github.mackdex.privileged.ShellGate.audit(this, "mackshell", "OPEN", "interactive shell")
+                    session = startAdbShell()
+                    view.attachSession(session)
+                    view.requestFocus(); showKeyboard()
+                }
+            }
+        }, "MackDex-shell-check").start()
+    }
+
+    private fun startAdbShell(): TerminalSession {
+        val ctx = applicationContext
+        val transport = object : TerminalSession.Transport {
+            @Volatile private var pty: io.github.mackdex.privileged.AdbShell.PtyShell? = null
+            private val ready = java.util.concurrent.CountDownLatch(1)
+            override fun start(columns: Int, rows: Int, sink: TerminalSession.Sink) {
+                try {
+                    io.github.mackdex.privileged.MdxShell.prepare()
+                    pty = io.github.mackdex.privileged.AdbShell.openPty(io.github.mackdex.privileged.MdxShell.LAUNCH, columns, rows,
+                        { d, n -> sink.output(d, n) },
+                        { code ->
+                            io.github.mackdex.privileged.ShellGate.audit(ctx, "mackshell", "CLOSE", "exit $code")
+                            sink.exited(code)
+                        })
+                } finally { ready.countDown() }
+            }
+            override fun write(data: ByteArray, offset: Int, count: Int) {
+                ready.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                pty?.write(data, offset, count)
+            }
+            override fun resize(columns: Int, rows: Int) { pty?.resize(columns, rows) }
+            override fun close() { pty?.close() }
+        }
+        return TerminalSession(transport, 2000, this)
     }
 
     /** zsh, the default shell where the app carries it (arm64). */
@@ -157,12 +229,12 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
     /** The header of GNOME-style terminals: new window, the title, search and the menu. */
     private fun buildHeader(): View {
         val bar = FrameLayout(this).apply {
-            setBackgroundColor(0xFF232B31.toInt())
+            setBackgroundColor(if (privileged) 0xFF4A1F24.toInt() else 0xFF232B31.toInt())
             setPadding(dp(10), headerTop(), dp(10), dp(2))
         }
         bar.addView(headerButton("＋") { newWindow() }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
         titleTv = TextView(this).apply {
-            text = termUser() + "@" + hostName() + ":~"; setTextColor(0xFFCFE3EA.toInt())
+            text = if (privileged) getString(R.string.mackshell_title, hostName()) else termUser() + "@" + hostName() + ":~"; setTextColor(0xFFCFE3EA.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setTypeface(typeface, Typeface.BOLD); maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
         }
@@ -211,12 +283,17 @@ class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessio
         zoomRow.addView(headerButton("＋") { applyZoom(10, pct) }.apply { background = round(0xFF2B353B.toInt(), 8) }, LinearLayout.LayoutParams(0, dp(38), 1f))
         card.addView(zoomRow); rule()
         item(getString(R.string.terminal_new_window)) { newWindow() }
+        item(getString(R.string.mackshell_new)) { startActivity(Intent(this, PrivilegedTerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) }
         item(getString(R.string.terminal_full_screen)) { setFull(true) }
         rule()
         val ro = CheckBox(this).apply { text = getString(R.string.terminal_read_only); isChecked = readOnly; setTextColor(0xFFD7E3E8.toInt()); setOnCheckedChangeListener { _, on -> readOnly = on } }
         card.addView(ro); rule()
         item(getString(R.string.terminal_advanced) + "  ▸") { advanced() }
         rule()
+        item(getString(R.string.mackshell_log)) {
+            AlertDialog.Builder(this).setTitle(R.string.mackshell_log)
+                .setMessage(io.github.mackdex.privileged.ShellGate.readLog(this)).setPositiveButton(android.R.string.ok, null).show()
+        }
         item(getString(R.string.terminal_prefs)) { prefs() }
         item(getString(R.string.terminal_help)) { info(R.string.terminal_help, R.string.terminal_help_text) }
         item(getString(R.string.terminal_about)) { info(R.string.terminal_about, R.string.terminal_about_text) }

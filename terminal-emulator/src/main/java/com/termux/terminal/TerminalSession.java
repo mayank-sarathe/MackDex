@@ -82,6 +82,39 @@ public final class TerminalSession extends TerminalOutput {
 
     private static final String LOG_TAG = "TerminalSession";
 
+    /**
+     * A terminal whose other end is not a local process but a byte pipe (an adb shell, say). The
+     * session feeds it the user's keystrokes and the window size; it calls back with what the far
+     * side printed and, once, when the far side ends.
+     */
+    public interface Transport {
+        /** Starts the far side with the given size. {@code sink} receives its output; call {@code sink.exited} once at the end. */
+        void start(int columns, int rows, Sink sink) throws IOException;
+        /** Keystrokes from the user. Must not block for long. */
+        void write(byte[] data, int offset, int count) throws IOException;
+        void resize(int columns, int rows);
+        /** Ends the far side. Safe to call more than once. */
+        void close();
+    }
+
+    public interface Sink {
+        void output(byte[] data, int length);
+        void exited(int code);
+    }
+
+    private final Transport mTransport;
+
+    /** A session over a {@link Transport} instead of a local process. */
+    public TerminalSession(Transport transport, Integer transcriptRows, TerminalSessionClient client) {
+        this.mShellPath = null;
+        this.mCwd = null;
+        this.mArgs = null;
+        this.mEnv = null;
+        this.mTranscriptRows = transcriptRows;
+        this.mClient = client;
+        this.mTransport = transport;
+    }
+
     public TerminalSession(String shellPath, String cwd, String[] args, String[] env, Integer transcriptRows, TerminalSessionClient client) {
         this.mShellPath = shellPath;
         this.mCwd = cwd;
@@ -89,6 +122,7 @@ public final class TerminalSession extends TerminalOutput {
         this.mEnv = env;
         this.mTranscriptRows = transcriptRows;
         this.mClient = client;
+        this.mTransport = null;
     }
 
     /**
@@ -107,7 +141,8 @@ public final class TerminalSession extends TerminalOutput {
         if (mEmulator == null) {
             initializeEmulator(columns, rows, cellWidthPixels, cellHeightPixels);
         } else {
-            JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
+            if (mTransport != null) mTransport.resize(columns, rows);
+            else JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
             mEmulator.resize(columns, rows, cellWidthPixels, cellHeightPixels);
         }
     }
@@ -125,6 +160,11 @@ public final class TerminalSession extends TerminalOutput {
      */
     public void initializeEmulator(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
         mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
+
+        if (mTransport != null) {
+            startTransport(columns, rows);
+            return;
+        }
 
         int[] processId = new int[1];
         mTerminalFileDescriptor = JNI.createSubprocess(mShellPath, mCwd, mArgs, mEnv, processId, rows, columns, cellWidthPixels, cellHeightPixels);
@@ -181,6 +221,53 @@ public final class TerminalSession extends TerminalOutput {
             }
         }.start();
 
+    }
+
+    private void startTransport(int columns, int rows) {
+        mShellPid = 1; // "running"; there is no local process
+        final Sink sink = new Sink() {
+            private final AtomicBoolean done = new AtomicBoolean();
+            @Override public void output(byte[] data, int length) {
+                if (done.get() || length <= 0) return;
+                if (!mProcessToTerminalIOQueue.write(data, 0, length)) return;
+                if (mNewInputMessagePending.compareAndSet(false, true) &&
+                    !mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT)) {
+                    mNewInputMessagePending.set(false);
+                }
+            }
+            @Override public void exited(int code) {
+                if (!done.compareAndSet(false, true)) return;
+                mMainThreadHandler.sendMessage(mMainThreadHandler.obtainMessage(MSG_PROCESS_EXITED, code));
+            }
+        };
+        new Thread("TermTransportWriter") {
+            @Override
+            public void run() {
+                final byte[] buffer = new byte[4096];
+                try {
+                    while (true) {
+                        int n = mTerminalToProcessIOQueue.read(buffer, true);
+                        if (n == -1) return;
+                        mTransport.write(buffer, 0, n);
+                    }
+                } catch (IOException e) {
+                    sink.exited(1);
+                }
+            }
+        }.start();
+        new Thread("TermTransportStarter") {
+            @Override
+            public void run() {
+                try {
+                    mTransport.start(columns, rows, sink);
+                } catch (Exception e) {
+                    String msg = "\r\n[Could not start: " + e.getMessage() + "]";
+                    byte[] b = msg.getBytes(StandardCharsets.UTF_8);
+                    sink.output(b, b.length);
+                    sink.exited(1);
+                }
+            }
+        }.start();
     }
 
     /** Write data to the shell process. */
@@ -243,6 +330,10 @@ public final class TerminalSession extends TerminalOutput {
 
     /** Finish this terminal session by sending SIGKILL to the shell. */
     public void finishIfRunning() {
+        if (mTransport != null) {
+            if (isRunning()) mTransport.close();
+            return;
+        }
         if (isRunning()) {
             try {
                 Os.kill(mShellPid, OsConstants.SIGKILL);
@@ -262,7 +353,7 @@ public final class TerminalSession extends TerminalOutput {
         // Stop the reader and writer threads, and close the I/O streams
         mTerminalToProcessIOQueue.close();
         mProcessToTerminalIOQueue.close();
-        JNI.close(mTerminalFileDescriptor);
+        if (mTransport != null) mTransport.close(); else JNI.close(mTerminalFileDescriptor);
     }
 
     @Override
@@ -305,7 +396,7 @@ public final class TerminalSession extends TerminalOutput {
 
     /** Returns the shell's working directory or null if it was unavailable. */
     public String getCwd() {
-        if (mShellPid < 1) {
+        if (mShellPid < 1 || mTransport != null) {
             return null;
         }
         try {

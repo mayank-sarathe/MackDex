@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- New: MackShell, a terminal window that runs as the shell user (like `adb shell`, with a real pseudo-terminal: colours, Ctrl+C, resizing) through MackDex's own adb client. Open it from the terminal menu. It is a separate window that other apps cannot start.
+- A "sudo" gate in front of it: the window opens only after the person confirms (the device's own lock screen when there is one, a plain confirmation when not), the confirmation lasts five minutes, every open, close and refusal is written to a log shown in the menu ("Shell-level log"), and `reboot`, `poweroff`, `shutdown`, `halt` and `svc power reboot` ask you to repeat them with `command` so a typo cannot restart the device.
+
 ## 0.3.6 (2026-12-21)
 
 - Fixed a crash found by a stress test on the tablet: switching the accessibility service off while a navigation change had queued a rebuild of the dock threw a BadTokenException. The rebuild is now skipped and MackDex recovers (checked by repeating the change three times).

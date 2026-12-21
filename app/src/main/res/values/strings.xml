@@ -716,6 +716,16 @@
     <string name="choose_layout_title">Choose your desktop</string>
     <string name="choose_layout_message">Pick the style you like. You can change it later in MackDex settings under Appearance.</string>
     <string name="support_mackdex">Support MackDex</string>
+    <string name="mackshell_name">MackShell</string>
+    <string name="mackshell_title">mackshell@%1$s · shell level</string>
+    <string name="mackshell_new">New MackShell (shell level)</string>
+    <string name="mackshell_confirm_title">Open MackShell?</string>
+    <string name="mackshell_confirm_text">This window runs commands with shell-level permission (like adb shell). It can change system settings and remove apps. Everything you run is logged.</string>
+    <string name="mackshell_no_lock">This device has no screen lock, so MackDex can only ask you to confirm. Setting a PIN or password is recommended.</string>
+    <string name="mackshell_log">Shell-level log</string>
+    <string name="mackshell_allow">Allow</string>
+    <string name="mackshell_unavailable_title">Shell access is not on</string>
+    <string name="mackshell_unavailable">MackShell needs MackDex\'s helper (Wireless debugging or adb over TCP). Turn it on in MackDex\'s helper settings, then open MackShell again.</string>
     <string name="terminal_find">Find</string>
     <string name="terminal_find_hint">Text to find</string>
     <string name="terminal_found">%1$d matching lines</string>

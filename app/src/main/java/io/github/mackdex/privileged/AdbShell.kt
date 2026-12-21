@@ -171,56 +171,177 @@ object AdbShell {
         return false
     }
 
-    private fun runOn(command: String, timeoutMs: Int, raw: Boolean = false): Output {
+    /** One authenticated connection to the debug daemon: framing and the handshake, nothing else. */
+    class Link internal constructor(val socket: Socket, internal var input: DataInputStream, internal var output: java.io.OutputStream) : java.io.Closeable {
+        class Msg(val cmd: Int, val a0: Int, val a1: Int, val data: ByteArray)
+
+        @Synchronized fun send(cmd: Int, a0: Int, a1: Int, data: ByteArray = ByteArray(0)) {
+            val b = ByteBuffer.allocate(24 + data.size).order(ByteOrder.LITTLE_ENDIAN)
+            var sum = 0
+            data.forEach { sum += it.toInt() and 0xFF }
+            b.putInt(cmd).putInt(a0).putInt(a1).putInt(data.size).putInt(sum).putInt(cmd xor -1).put(data)
+            output.write(b.array()); output.flush()
+        }
+
+        fun read(): Msg {
+            val h = ByteArray(24); input.readFully(h)
+            val b = ByteBuffer.wrap(h).order(ByteOrder.LITTLE_ENDIAN)
+            val cmd = b.int; val a0 = b.int; val a1 = b.int; val len = b.int
+            if (len < 0 || len > 4 * MAX_DATA) throw java.io.IOException("bad adb frame length $len")
+            val data = ByteArray(len); if (len > 0) input.readFully(data)
+            return Msg(cmd, a0, a1, data)
+        }
+
+        override fun close() { try { socket.close() } catch (_: Exception) {} }
+    }
+
+    /** Connects to the daemon on [port] and authenticates. The caller owns (and must close) the link. */
+    private fun connectLink(port: Int, timeoutMs: Int): Link {
         val ctx = appContext ?: throw IllegalStateException("AdbShell.init was not called")
         val key = key(ctx)
-        Socket().use { socket ->
+        val socket = Socket()
+        try {
             socket.tcpNoDelay = true
             socket.connect(InetSocketAddress("127.0.0.1", port), 1_500)
             socket.soTimeout = timeoutMs
-            var input = DataInputStream(socket.getInputStream())
-            var output: java.io.OutputStream = socket.getOutputStream()
-            fun send(cmd: Int, a0: Int, a1: Int, data: ByteArray = ByteArray(0)) {
-                val b = ByteBuffer.allocate(24 + data.size).order(ByteOrder.LITTLE_ENDIAN)
-                var sum = 0
-                data.forEach { sum += it.toInt() and 0xFF }
-                b.putInt(cmd).putInt(a0).putInt(a1).putInt(data.size).putInt(sum).putInt(cmd xor -1).put(data)
-                output.write(b.array()); output.flush()
-            }
-            class Msg(val cmd: Int, val a0: Int, val a1: Int, val data: ByteArray)
-            fun read(): Msg {
-                val h = ByteArray(24); input.readFully(h)
-                val b = ByteBuffer.wrap(h).order(ByteOrder.LITTLE_ENDIAN)
-                val cmd = b.int; val a0 = b.int; val a1 = b.int; val len = b.int
-                val data = ByteArray(len); if (len > 0) input.readFully(data)
-                return Msg(cmd, a0, a1, data)
-            }
-
-            send(A_CNXN, VERSION, MAX_DATA, "host::mackdex\u0000".toByteArray())
-            var msg = read()
+            val link = Link(socket, DataInputStream(socket.getInputStream()), socket.getOutputStream())
+            link.send(A_CNXN, VERSION, MAX_DATA, "host::mackdex\u0000".toByteArray())
+            var msg = link.read()
             if (msg.cmd == A_STLS) {
                 // Wireless debugging: switch the connection to TLS, using the certificate of the paired key.
-                send(A_STLS, STLS_VERSION, 0)
+                link.send(A_STLS, STLS_VERSION, 0)
                 val ssl = AdbTls.context(key).socketFactory.createSocket(socket, "127.0.0.1", port, true) as javax.net.ssl.SSLSocket
                 ssl.startHandshake()
-                input = DataInputStream(ssl.inputStream)
-                output = ssl.outputStream
-                msg = read()
+                link.input = DataInputStream(ssl.inputStream)
+                link.output = ssl.outputStream
+                msg = link.read()
             }
             var triedKey = false
             while (msg.cmd == A_AUTH && msg.a0 == AUTH_TOKEN) {
                 if (!triedKey) {
                     triedKey = true
-                    send(A_AUTH, AUTH_SIGNATURE, 0, sign(key, msg.data))
+                    link.send(A_AUTH, AUTH_SIGNATURE, 0, sign(key, msg.data))
                 } else {
                     // Unknown key: offer it; the device asks the person to allow it once.
                     socket.soTimeout = 60_000
-                    send(A_AUTH, AUTH_RSAPUBLICKEY, 0, publicKeyBlob(key))
+                    link.send(A_AUTH, AUTH_RSAPUBLICKEY, 0, publicKeyBlob(key))
                 }
-                msg = read()
+                msg = link.read()
             }
             if (msg.cmd != A_CNXN) throw IllegalStateException("adb did not accept the connection")
             socket.soTimeout = timeoutMs
+            return link
+        } catch (e: Throwable) {
+            try { socket.close() } catch (_: Exception) {}
+            throw e
+        }
+    }
+
+    /**
+     * Opens an interactive shell with a pseudo-terminal, as the shell user. [onOutput] gets the screen
+     * bytes, [onExit] is called once with the exit code. Throws if the daemon is not reachable.
+     */
+    fun openPty(command: String, columns: Int, rows: Int, onOutput: (ByteArray, Int) -> Unit, onExit: (Int) -> Unit): PtyShell {
+        var last: Exception? = null
+        for (p in candidatePorts) {
+            port = p
+            try {
+                val link = connectLink(p, 0)   // no read timeout: an idle shell is not an error
+                return PtyShell(link, command, columns, rows, onOutput, onExit)
+            } catch (e: java.net.ConnectException) { last = e }
+        }
+        throw last ?: IllegalStateException("no adb port")
+    }
+
+    /** A live shell with a pseudo-terminal (shell v2 protocol: stdin 0, stdout 1, exit 3, resize 5). */
+    class PtyShell internal constructor(
+        private val link: Link, command: String, columns: Int, rows: Int,
+        private val onOutput: (ByteArray, Int) -> Unit, private val onExit: (Int) -> Unit
+    ) {
+        @Volatile private var remote = 0
+        @Volatile private var closed = false
+        private val ended = java.util.concurrent.atomic.AtomicBoolean()
+
+        init {
+            link.send(A_OPEN, 1, 0, "shell,v2,pty:$command\u0000".toByteArray())
+            val m = link.read()
+            if (m.cmd != A_OKAY) { link.close(); throw IllegalStateException("adb refused the shell") }
+            remote = m.a0
+            resize(columns, rows)
+            Thread({ pump() }, "MackDex-adb-pty").apply { isDaemon = true }.start()
+        }
+
+        private fun finish(code: Int) { if (ended.compareAndSet(false, true)) { link.close(); onExit(code) } }
+
+        private fun pump() {
+            var exit = 0
+            var buf = ByteArray(0)
+            try {
+                while (true) {
+                    val msg = link.read()
+                    when (msg.cmd) {
+                        A_WRTE -> {
+                            link.send(A_OKAY, 1, remote)
+                            // Frames can be split across messages: keep what is left over.
+                            buf += msg.data
+                            var i = 0
+                            while (i + 5 <= buf.size) {
+                                val id = buf[i].toInt()
+                                val len = ByteBuffer.wrap(buf, i + 1, 4).order(ByteOrder.LITTLE_ENDIAN).int
+                                if (len < 0 || len > MAX_DATA) throw java.io.IOException("bad shell frame")
+                                if (i + 5 + len > buf.size) break
+                                when (id) {
+                                    1, 2 -> onOutput(buf.copyOfRange(i + 5, i + 5 + len), len)
+                                    3 -> if (len > 0) exit = buf[i + 5].toInt() and 0xFF
+                                }
+                                i += 5 + len
+                            }
+                            buf = buf.copyOfRange(i, buf.size)
+                        }
+                        A_CLSE -> { try { link.send(A_CLSE, 1, remote) } catch (_: Exception) {}; break }
+                        else -> {}
+                    }
+                }
+            } catch (e: Exception) {
+                if (!closed) exit = 255
+            }
+            finish(exit)
+        }
+
+        private fun frame(id: Int, data: ByteArray) {
+            val b = ByteBuffer.allocate(5 + data.size).order(ByteOrder.LITTLE_ENDIAN)
+            b.put(id.toByte()).putInt(data.size).put(data)
+            link.send(A_WRTE, 1, remote, b.array())
+        }
+
+        /** Keystrokes. Written whole; the daemon answers each write with an OKAY that the pump consumes. */
+        fun write(data: ByteArray, offset: Int, count: Int) {
+            if (closed) return
+            var o = offset; var left = count
+            while (left > 0) {
+                val n = minOf(left, 4096)
+                frame(0, data.copyOfRange(o, o + n)); o += n; left -= n
+            }
+        }
+
+        fun resize(columns: Int, rows: Int) {
+            if (closed) return
+            try { frame(5, "${rows}x${columns},0x0".toByteArray()) } catch (_: Exception) {}
+        }
+
+        fun close() {
+            if (closed) return
+            closed = true
+            try { link.send(A_CLSE, 1, remote) } catch (_: Exception) {}
+            finish(0)
+        }
+    }
+
+    private fun runOn(command: String, timeoutMs: Int, raw: Boolean = false): Output {
+        connectLink(port, timeoutMs).use { link ->
+            fun send(cmd: Int, a0: Int, a1: Int, data: ByteArray = ByteArray(0)) = link.send(cmd, a0, a1, data)
+            fun read() = link.read()
+            var msg: Link.Msg
 
             send(A_OPEN, 1, 0, (if (raw) command else "shell,v2,raw:$command").plus("\u0000").toByteArray())
             msg = read()
