@@ -40,10 +40,6 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
     /** True for MackShell, the window whose shell runs at shell level through the helper. Never taken from an intent. */
     protected open val privileged = false
     private var mdx: io.github.mackdex.privileged.MdxServer? = null
-    private var afterConfirm: ((Boolean) -> Unit)? = null
-    private val confirmLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
-        afterConfirm?.invoke(r.resultCode == RESULT_OK); afterConfirm = null
-    }
     private lateinit var view: TerminalView
     private var session: TerminalSession? = null
     private var ctrl = false
@@ -97,15 +93,83 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
 
     // ------------------------------------------------------------ MackShell (shell level, behind the gate)
 
-    /** Asks for the person's yes (device lock, or a plain confirmation without one), then runs [go] with the answer. */
+    /**
+     * The sudo password prompt (Linux style): asks for the MackShell password, or creates it the first time.
+     * Wrong answers are slowed and locked out by [io.github.mackdex.privileged.SudoAuth]. Runs [go] with the outcome.
+     */
+    private fun askPassword(title: String, text: String, go: (Boolean) -> Unit) {
+        val auth = io.github.mackdex.privileged.SudoAuth
+        val creating = !auth.isSet(this)
+        val pad = (resources.displayMetrics.density * 20).toInt()
+        val box = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
+        fun field(hint: Int) = android.widget.EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setHint(hint); setSingleLine()
+            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            // Never show a typed character, not even for a moment (the stock method reveals the last one).
+            transformationMethod = object : android.text.method.TransformationMethod {
+                override fun getTransformation(source: CharSequence, v: android.view.View?): CharSequence =
+                    object : CharSequence {
+                        override val length get() = source.length
+                        override fun get(index: Int) = '\u2022'
+                        override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = "\u2022".repeat(endIndex - startIndex)
+                        override fun toString() = "\u2022".repeat(source.length)
+                    }
+                override fun onFocusChanged(v: android.view.View?, s: CharSequence?, focused: Boolean, d: Int, r: android.graphics.Rect?) {}
+            }
+        }
+        val pw = field(R.string.sudo_pw_hint)
+        val pw2 = field(R.string.sudo_pw_repeat)
+        val status = android.widget.TextView(this).apply { setTextColor(0xFFFF8A80.toInt()); setPadding(0, pad / 2, 0, 0) }
+        box.addView(pw); if (creating) box.addView(pw2); box.addView(status)
+        var done = false
+        fun end(ok: Boolean) { if (done) return; done = true; go(ok) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(if (creating) getString(R.string.sudo_pw_create_title) else title)
+            .setMessage(if (creating) getString(R.string.sudo_pw_create_text) else text)
+            .setView(box)
+            .setPositiveButton(R.string.mackshell_allow, null)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> end(false) }
+            .setOnCancelListener { end(false) }.create()
+        dialog.setOnShowListener {
+            dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+            pw.requestFocus()
+            val ok = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            val submit = android.view.View.OnKeyListener { _, code, ev ->
+                if (code == android.view.KeyEvent.KEYCODE_ENTER && ev.action == android.view.KeyEvent.ACTION_UP) { if (ok.isEnabled) ok.performClick(); true } else code == android.view.KeyEvent.KEYCODE_ENTER
+            }
+            (if (creating) pw2 else pw).apply {
+                setOnKeyListener(submit)
+                setOnEditorActionListener { _, _, _ -> if (ok.isEnabled) ok.performClick(); true }
+            }
+            ok.setOnClickListener {
+                val typed = pw.text.toString()
+                if (creating) {
+                    if (typed != pw2.text.toString() || !auth.setFirst(this, typed)) { status.setText(R.string.sudo_pw_mismatch); return@setOnClickListener }
+                    pw.text.clear(); pw2.text.clear(); dialog.dismiss(); end(true); return@setOnClickListener
+                }
+                ok.isEnabled = false; status.setTextColor(0xFFB0BEC5.toInt()); status.setText(R.string.sudo_pw_checking)
+                Thread({
+                    val r = auth.verify(applicationContext, typed)
+                    runOnUiThread {
+                        status.setTextColor(0xFFFF8A80.toInt())
+                        when (r) {
+                            is io.github.mackdex.privileged.SudoAuth.Result.Ok -> { pw.text.clear(); dialog.dismiss(); end(true) }
+                            is io.github.mackdex.privileged.SudoAuth.Result.Bad -> { status.text = getString(R.string.sudo_pw_wrong, r.left); pw.text.clear(); ok.isEnabled = true }
+                            is io.github.mackdex.privileged.SudoAuth.Result.Locked -> { status.text = getString(R.string.sudo_pw_locked, r.seconds); pw.text.clear(); ok.isEnabled = true }
+                            else -> { dialog.dismiss(); end(false) }
+                        }
+                    }
+                }, "MackDex-sudo-auth").start()
+            }
+        }
+        dialog.show()
+    }
+
+    /** Opening MackShell is like `sudo -i`: the password, then a five-minute window. */
     private fun confirmPrivileged(title: String, text: String, go: (Boolean) -> Unit) {
         if (io.github.mackdex.privileged.ShellGate.isOpen()) { go(true); return }
-        val intent = if (io.github.mackdex.privileged.ShellGate.hasDeviceLock(this)) io.github.mackdex.privileged.ShellGate.confirmIntent(this, title, text) else null
-        if (intent != null) { afterConfirm = go; confirmLauncher.launch(intent); return }
-        AlertDialog.Builder(this).setTitle(title).setMessage(text + "\n\n" + getString(R.string.mackshell_no_lock))
-            .setPositiveButton(R.string.mackshell_allow) { _, _ -> go(true) }
-            .setNegativeButton(android.R.string.cancel) { _, _ -> go(false) }
-            .setOnCancelListener { go(false) }.show()
+        askPassword(title, text, go)
     }
 
     private fun openPrivileged() {
@@ -142,8 +206,9 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
             override fun start(columns: Int, rows: Int, sink: TerminalSession.Sink) {
                 try {
                     val srv = ensureMdx() ?: throw java.io.IOException("could not start the confirmation listener")
-                    io.github.mackdex.privileged.MdxShell.prepare(srv.port, srv.secret)
-                    pty = io.github.mackdex.privileged.AdbShell.openPty(io.github.mackdex.privileged.MdxShell.LAUNCH, columns, rows,
+                    val zsh = io.github.mackdex.utils.ZshSetup.binary(ctx)
+                    io.github.mackdex.privileged.MdxShell.prepare(srv.port, srv.secret, zsh?.absolutePath)
+                    pty = io.github.mackdex.privileged.AdbShell.openPty(io.github.mackdex.privileged.MdxShell.launch(zsh != null), columns, rows,
                         { d, n -> sink.output(d, n) },
                         { code ->
                             io.github.mackdex.privileged.ShellGate.audit(ctx, "mackshell", "CLOSE", "exit $code")
@@ -191,13 +256,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
             val shown = command.take(600)
             val text = getString(if (dangerous) R.string.sudo_text_danger else R.string.sudo_text, shown)
             fun finish(ok: Boolean) { if (ok && !dangerous) gate.grant(); answer.set(ok); latch.countDown() }
-            AlertDialog.Builder(this).setTitle(if (dangerous) R.string.sudo_title_danger else R.string.sudo_title).setMessage(text)
-                .setPositiveButton(R.string.mackshell_allow) { _, _ ->
-                    val intent = if (gate.hasDeviceLock(this)) gate.confirmIntent(this, getString(R.string.sudo_title), shown) else null
-                    if (intent != null) { afterConfirm = { ok -> finish(ok) }; confirmLauncher.launch(intent) } else finish(true)
-                }
-                .setNegativeButton(android.R.string.cancel) { _, _ -> finish(false) }
-                .setOnCancelListener { finish(false) }.show()
+            askPassword(getString(if (dangerous) R.string.sudo_title_danger else R.string.sudo_title), text) { ok -> finish(ok) }
         }
         latch.await(90, java.util.concurrent.TimeUnit.SECONDS)
         return answer.get()

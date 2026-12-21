@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Shell-level commands now ask for a password, the way `sudo` does on Linux, instead of a Yes button. You create the MackShell password the first time (6+ characters, stored only as a salted PBKDF2 hash, not your screen lock). Wrong answers are slowed down and locked out (30 s after three misses, then longer). Opening MackShell and every `sudo` use it; harmless commands then run without asking for five minutes, dangerous ones ask every time.
+- MackShell now runs zsh (where the phone can) with a hook that checks every command line before it runs: `/system/bin/settings put ...`, `sh -c "..."` and `xargs reboot` are caught as well, not only the plain command names. Where zsh is not available it falls back to the wrapper programs.
+
 - MackShell now asks per command, not only when the window opens: in front of `reboot`, `svc`, `pm`, `cmd`, `settings`, `setprop`, `wm`, `sm`, `input`, `am`, `dd`, `rm`, `stop`, `start`, `killall`, `pkill` it puts a small wrapper that asks MackDex the same question `sudo` asks. Harmless uses (`pm list packages`) pass without a prompt inside the five-minute window; risky ones (`settings put`, `reboot`, `rm -r`, `pm uninstall`...) ask every time and are logged. A full path such as /system/bin/reboot goes round the wrapper, as `sudo -i` trusts you in Linux.
 - `sudo` and `mdx` also work in the fallback `sh` terminal (phones that cannot run the bundled zsh).
 - `mdx log` shows the newest 30 lines; `-n N`, `-a`, or a word (`denied`, `run`, `exit`) narrow it, and the last line says how many matched. The danger check now ignores quotes, so `svc 'power' reboot` is caught too.

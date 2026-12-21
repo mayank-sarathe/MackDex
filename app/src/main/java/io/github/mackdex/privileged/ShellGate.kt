@@ -36,11 +36,15 @@ object ShellGate {
 
     enum class Risk { NORMAL, DANGEROUS }
 
+
     // The first word of each simple command in the line, plus the few two-word and flag forms that matter.
     private val dangerousWords = setOf(
         "reboot", "poweroff", "shutdown", "halt", "recovery", "bootloader", "fastboot", "wipe", "dd", "mkfs", "mke2fs",
         "newfs_msdos", "vdc", "make_f2fs", "tune2fs", "resize2fs", "e2fsck", "fsck", "setprop", "stop", "start", "kill", "killall", "pkill"
     )
+    private val strongWords = setOf("reboot", "poweroff", "shutdown", "halt", "mkfs", "wipe", "fastboot", "bootloader")
+    /** Words a MackShell line is checked for (the zsh hook looks for these; MackDex decides). */
+    val watchWords: Set<String> get() = dangerousWords + strongWords + setOf("svc", "pm", "cmd", "settings", "wm", "sm", "input", "am", "rm")
     private val dangerousPatterns = listOf(
         Regex("""\bsvc\s+power\s+(reboot|shutdown)"""),
         Regex("""\bam\s+(start|broadcast|startservice)\b.*\b(REBOOT|REQUEST_SHUTDOWN|MASTER_CLEAR|FACTORY_RESET)\b""", RegexOption.IGNORE_CASE),
@@ -60,6 +64,8 @@ object ShellGate {
         // Quotes and backslashes only group words; "svc" "power" reboot is the same command as svc power reboot.
         val command = raw.replace(Regex("""['"\\]"""), "")
         if (dangerousPatterns.any { it.containsMatchIn(command) }) return Risk.DANGEROUS
+        // The strongest words count wherever they stand (sh -c reboot, xargs reboot, /system/bin/reboot).
+        if (command.split(Regex("""[\s;&|()`$<>]+""")).any { it.substringAfterLast('/') in strongWords }) return Risk.DANGEROUS
         // Split on the usual separators and look at the word that starts each part (also after env, sudo-like prefixes).
         val parts = command.split(Regex("""[;&|\n`]|\$\(|&&|\|\|"""))
         for (part in parts) {

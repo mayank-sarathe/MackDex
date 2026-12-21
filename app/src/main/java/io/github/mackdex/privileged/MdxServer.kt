@@ -73,7 +73,7 @@ class MdxServer(private val context: Context, private val host: Host) {
                 val verb = parts[1]
                 val len = parts[3].toIntOrNull() ?: return
                 if (len < 0 || len > 8192) return
-                val exitFile = File(if (verb == "ask") "${context.cacheDir.path}/ignored" else parts[2])
+                val exitFile = File(if (verb == "ask" || verb == "line") "${context.cacheDir.path}/ignored" else parts[2])
                 val cache = context.cacheDir.canonicalFile
                 if (!exitFile.canonicalFile.path.startsWith(cache.path + "/")) return   // only a file in MackDex's cache
                 val cmd = ByteArray(len).also { var o = 0; while (o < len) { val n = input.read(it, o, len - o); if (n < 0) return; o += n } }
@@ -85,11 +85,16 @@ class MdxServer(private val context: Context, private val host: Host) {
 
                 when (verb) {
                     "log" -> { say(logQuery(cmd) + "\n"); done(0) }
-                    "ask" -> {
-                        // From the wrappers inside MackShell: may this command run? The answer is one word.
+                    "ask", "line" -> {
+                        // From inside MackShell: may this command run? "ask" comes from the wrappers, "line" from the
+                        // zsh hook that sees whatever was typed, full paths included. The answer is one word.
                         val risk = ShellGate.risk(cmd)
-                        val yes = synchronized(ask) { host.consent(cmd, risk) }
-                        if (risk == ShellGate.Risk.DANGEROUS || !yes) ShellGate.audit(context, "mackshell", if (yes) "ALLOWED!" else "REFUSED", cmd)
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        // A typed line the person just approved also covers the programs it starts (settings runs cmd settings).
+                        val pre = verb == "ask" && now < lineOkUntil
+                        val yes = pre || synchronized(ask) { host.consent(cmd, risk) }
+                        if (!pre && (risk == ShellGate.Risk.DANGEROUS || !yes)) ShellGate.audit(context, "mackshell", if (yes) "ALLOWED!" else "REFUSED", cmd)
+                        if (yes && verb == "line") lineOkUntil = android.os.SystemClock.elapsedRealtime() + 6_000L
                         say(if (yes) "OK\n" else "NO\n")
                     }
                     "forget" -> { ShellGate.forget(); say("mdx: confirmation forgotten; the next command asks again.\n"); ShellGate.audit(context, "sudo", "FORGET"); done(0) }
@@ -101,6 +106,8 @@ class MdxServer(private val context: Context, private val host: Host) {
     }
 
     /** `mdx log [-a] [-n N] [word]`: arguments arrive shell-quoted (backslashes before special characters). */
+    @Volatile private var lineOkUntil = 0L
+
     private fun logQuery(args: String): String {
         val words = args.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }.map { it.replace(Regex("""['"\\]"""), "") }
         var count = 30; var all = false; var pattern: String? = null
