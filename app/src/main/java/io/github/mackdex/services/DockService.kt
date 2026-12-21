@@ -555,7 +555,22 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     }
 
+    private var connectedBefore = false
+
     override fun onServiceConnected() {
+        // The system can connect an accessibility service again without having destroyed it. Whatever the first
+        // connection put on screen or registered would otherwise stay behind: windows nobody can close any more.
+        if (connectedBefore) {
+            Log.w("MackDex/Service", "Connected again without being stopped: clearing what the first connection built")
+            try { removeAllViews() } catch (_: Exception) {}
+            try { magnifier.clear(immediate = true) } catch (_: Exception) {}
+            ownReceivers.forEach { try { unregisterReceiver(it) } catch (_: Exception) {} }
+            ownReceivers.clear()
+            try { if (::batteryReceiver.isInitialized) unregisterReceiver(batteryReceiver) } catch (_: Exception) {}
+            try { if (::soundEventsReceiver.isInitialized) unregisterReceiver(soundEventsReceiver) } catch (_: Exception) {}
+            try { if (::displayListener.isInitialized) displayManager.unregisterDisplayListener(displayListener) } catch (_: Exception) {}
+        }
+        connectedBefore = true
         serviceStopped = false
         super.onServiceConnected()
         for (delay in longArrayOf(800, 3_000, 8_000)) frontAppHandler.postDelayed({ checkDesktopNow() }, delay)
@@ -862,6 +877,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         io.github.mackdex.utils.ServiceHealth.lastEventAt = SystemClock.uptimeMillis()
         watchDesktop(event)
+        if (event.packageName == "com.android.systemui" && (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+                    event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED)) checkShade()
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
             || event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) scheduleFrontAppRefresh()
@@ -887,6 +904,32 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             val text = event.text[0].toString()
             val app = event.packageName.toString()
             showToast(app, text)
+        }
+    }
+
+    private var shadeOpen = false
+
+    /**
+     * The system's own control centre or notification shade covers the whole screen. MackDex's panels are drawn above
+     * it, so one left open would sit on top of the shade and swallow its taps; they close when the shade opens.
+     */
+    private fun checkShade() {
+        if (serviceStopped) return
+        val screenHeight = resources.displayMetrics.heightPixels
+        val rect = android.graphics.Rect()
+        val open = try {
+            windows.any { w ->
+                if (w.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM) return@any false
+                w.getBoundsInScreen(rect)
+                rect.height() >= screenHeight * 0.9 && w.root?.packageName == "com.android.systemui"
+            }
+        } catch (_: Exception) { false }
+        if (open == shadeOpen) return
+        shadeOpen = open
+        Log.d("MackDex/SystemUi", "System shade ${if (open) "opened: closing MackDex panels" else "closed"}")
+        if (open) {
+            hideFlyouts(); controlPanel?.hide(); notificationCenter?.hide(); spotlight.hide(); taskView.hide()
+            if (appMenuVisible) hideAppMenu()
         }
     }
 
@@ -2319,6 +2362,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         release("weather") { weather.release() }
         release("windows") { removeAllViews() }
+        release("magnifier") { magnifier.clear(immediate = true) }
         release("helper listener") { io.github.mackdex.engine.Engine.removeReadyListener(engineReadyListener) }
         ownReceivers.forEach { release("receiver") { unregisterReceiver(it) } }
         ownReceivers.clear()
@@ -2506,6 +2550,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         volumeBtn = trayHost.findViewById(R.id.volume_btn)
         batteryBtn = trayHost.findViewById(R.id.battery_btn)
         dateTv = trayHost.findViewById(R.id.date_btn)
+        if (barDockLayout) {
+            // The menu bar shows the day and date in the order and language of the device.
+            val day = android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "EEEMMMd")
+            dateTv.format12Hour = "$day   h:mm a"; dateTv.format24Hour = "$day   HH:mm"
+        }
         dock!!.findViewById<View>(R.id.system_tray).isGone = barDockLayout
         dock!!.setOnHoverListener { _, event ->
             if (event.action == MotionEvent.ACTION_HOVER_ENTER) {

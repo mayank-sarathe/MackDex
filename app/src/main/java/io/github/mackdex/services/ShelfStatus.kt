@@ -53,7 +53,7 @@ object ShelfStatus {
 
         // The date in a pill: it opens the notifications too, where ChromeOS shows its calendar.
         val datePill = TextClock(context).apply {
-            format12Hour = "MMM d"; format24Hour = "MMM d"
+            format12Hour = android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "MMMd"); format24Hour = format12Hour
             setTextColor(Color.WHITE); textSize = 13f; gravity = Gravity.CENTER
             background = pill(); setPadding(dp(14), 0, dp(14), 0)
             isClickable = true; setOnClickListener { parts.openNotifications() }

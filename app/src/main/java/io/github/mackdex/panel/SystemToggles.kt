@@ -54,9 +54,13 @@ object SystemToggles {
                 Settings.Global.getInt(context.contentResolver, Settings.Global.BLUETOOTH_ON, 0) == 1
             SystemToggle.NIGHT_LIGHT ->
                 Settings.Secure.getInt(context.contentResolver, NIGHT_LIGHT_KEY, 0) == 1
-            SystemToggle.DARK_STYLE ->
-                context.applicationContext.resources.configuration.uiMode and
+            // The system's own choice (1 light, 2 dark, 0 automatic), so the toggle agrees with the tray icon.
+            SystemToggle.DARK_STYLE -> when (Settings.Secure.getInt(context.contentResolver, "ui_night_mode", 0)) {
+                2 -> true
+                1 -> false
+                else -> context.applicationContext.resources.configuration.uiMode and
                         Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+            }
             SystemToggle.AIRPLANE ->
                 Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1
             SystemToggle.DO_NOT_DISTURB ->

@@ -51,7 +51,7 @@ class WidgetBoard(
         }
         val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
         head.addView(TextClock(context).apply {
-            format12Hour = "EEEE, d MMMM"; format24Hour = "EEEE, d MMMM"
+            format12Hour = android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "EEEEdMMMM"); format24Hour = format12Hour
             setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, -2, 1f))
