@@ -79,6 +79,7 @@ object DesktopMode {
         val size = android.graphics.Point().also { @Suppress("DEPRECATION") display.getRealSize(it) }
         // Already wide: keep the way it is held. Tall: turn it a quarter.
         val rotation = if (size.x >= size.y) display.rotation else (display.rotation + 1) % 4
+        heldRotation = rotation
         ShizukuManager.exec("settings put system accelerometer_rotation 0; settings put system user_rotation $rotation")
         // Also written where the helper can read it, so an uninstall while desktop mode is on gives rotation back too.
         val auto = prefs.getInt(KEY_PREVIOUS_AUTO_ROTATE, 1); val user = prefs.getInt(KEY_PREVIOUS_USER_ROTATION, 0)
@@ -88,6 +89,7 @@ object DesktopMode {
     /** True once the user changed rotation themselves in desktop mode (the rotation switch in the panel): then it is left alone. */
     @Volatile private var rotationOverride = false
     private var lastRotationKeep = 0L
+    @Volatile private var heldRotation = -1
 
     fun userChoseRotation() { rotationOverride = true }
 
@@ -103,8 +105,11 @@ object DesktopMode {
         if (now - lastRotationKeep < 1_000) return
         lastRotationKeep = now
         val resolver = context.contentResolver
-        if (Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 0) return
-        Log.i(TAG, "Auto-rotate was switched back on during desktop mode; holding landscape again")
+        // Held already: auto-rotate is off and the rotation is the one set (an app that asks for portrait changes what is
+        // shown, not these settings, so it is left alone).
+        if (Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 0 &&
+            Settings.System.getInt(resolver, Settings.System.USER_ROTATION, -1) == heldRotation) return
+        Log.i(TAG, "Auto-rotate came back on, or the screen turned upright, during desktop mode; holding landscape again")
         holdLandscape(context, prefs)
     }
 

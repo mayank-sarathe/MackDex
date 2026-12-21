@@ -1,0 +1,1 @@
+Fixed: the ChromeOS and Windows 11 taskbars keep room for whole app icons on a phone in landscape instead of showing a cut-off one, and the landscape hold now also comes back after an update or when Samsung turns the screen upright.

@@ -855,6 +855,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      */
     private fun checkDesktopNow() {
         if (serviceStopped || !DesktopMode.isOn(this)) return
+        // After a restart of the service (an update, a crash) nothing announces that the screen has turned upright.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { DesktopMode.keepLandscape(context) }
         val top = try {
             windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
                 .mapNotNull { it.root?.packageName?.toString() }
@@ -2514,7 +2516,18 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 id(R.id.dock_finder_btn), id(R.id.dock_separator), id(R.id.notifications_btn), id(R.id.dock_show_desktop),
                 id(R.id.wifi_btn), id(R.id.assist_btn)
             )
-            val hiddenCount = io.github.mackdex.utils.BarFit.run(order, reset) { io.github.mackdex.utils.BarFit.widthOf(nav, h) + io.github.mackdex.utils.BarFit.widthOf(weather, h) + io.github.mackdex.utils.BarFit.widthOf(tray, h) + appsWant <= room }
+            val gap0 = Utils.dpToPx(context, 8)
+            // The apps sit in the middle on ChromeOS and Windows 11, so the room they get is what is left after twice the
+            // wider side. Fitting on the sum alone left a phone in landscape with room for three icons and a clipped fourth.
+            val hiddenCount = io.github.mackdex.utils.BarFit.run(order, reset) {
+                val navW0 = io.github.mackdex.utils.BarFit.widthOf(nav, h) + io.github.mackdex.utils.BarFit.widthOf(weather, h)
+                val trayW0 = io.github.mackdex.utils.BarFit.widthOf(tray, h)
+                when (shellLayout) {
+                    ShellLayout.SHELF -> 2 * maxOf(navW0, trayW0) + appsWant + gap0 <= bar.width
+                    ShellLayout.CENTERED -> 2 * maxOf(navW0 + shiftRoom(navW0), trayW0) + appsWant + gap0 <= bar.width
+                    else -> navW0 + trayW0 + appsWant <= room
+                }
+            }
             if (reset && hiddenCount > 0) Log.i("MackDex/Fit", "dock reset=$reset netVis=${bar.findViewById<View>(R.id.net_speed)?.visibility} appsW=${apps.layoutParams.width} w=${bar.width} h=$h room=$room nav=${io.github.mackdex.utils.BarFit.widthOf(nav, h)} tray=${io.github.mackdex.utils.BarFit.widthOf(tray, h)} appsWant=$appsWant hidden=$hiddenCount")
             // Apps in the middle must not run under the buttons on either side; the list scrolls past that.
             val natural = io.github.mackdex.utils.BarFit.widthOf(apps, h)
@@ -2526,7 +2539,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 ShellLayout.CENTERED -> bar.width - 2 * maxOf(navW + shiftRoom(navW), trayW) - gap
                 else -> bar.width - navW - trayW - gap
             }.coerceAtLeast(icon)
-            val wanted = minOf(natural, cap)
+            // When the list has to scroll, show whole icons only: a half icon at the edge looks like a cut-off bar.
+            val count = tasksGv.adapter?.itemCount ?: 0
+            val wanted = if (natural <= cap || count == 0) minOf(natural, cap) else {
+                val step = (natural / count).coerceAtLeast(1)
+                maxOf(step, cap / step * step)
+            }
+            if (reset) Log.d("MackDex/Fit", "apps list: bar=${bar.width} nav=$navW tray=$trayW natural=$natural cap=$cap wanted=$wanted")
             if (apps.layoutParams.width != wanted) apps.layoutParams = apps.layoutParams.also { it.width = wanted }
         } finally { fitting = false }
     }
@@ -2825,6 +2844,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         this.rotationObserver = rotationObserver
         contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION), false, rotationObserver)
+        contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.USER_ROTATION), false, rotationObserver)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 val unlocked = intent.action == Intent.ACTION_USER_PRESENT

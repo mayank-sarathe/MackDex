@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.5 (2026-12-21)
+
+- Tested on the S24 in landscape: the ChromeOS and Windows 11 taskbars, which keep the apps in the middle, now make room for at least four apps by hiding tray items first, and a list that has to scroll shows whole icons instead of a half one at the edge.
+- The landscape hold also comes back after MackDex is updated or restarted while desktop mode is on, and when One UI sets the screen upright again without touching auto-rotate.
+
 ## 0.3.4 (2026-12-21)
 
 - Found in stress tests on the S24: turning desktop mode on and off quickly could leave auto-rotate off afterwards (a second switch started before the first had finished); switches now queue one after the other. Samsung also turns auto-rotate back on whenever an app opens, which let the screen swing back to portrait; desktop mode now puts the landscape hold back at once (unless you changed rotation yourself in the control panel).
