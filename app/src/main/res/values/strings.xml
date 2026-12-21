@@ -723,6 +723,10 @@
     <string name="mackshell_confirm_text">This window runs commands with shell-level permission (like adb shell). It can change system settings and remove apps. Everything you run is logged.</string>
     <string name="mackshell_no_lock">This device has no screen lock, so MackDex can only ask you to confirm. Setting a PIN or password is recommended.</string>
     <string name="mackshell_log">Shell-level log</string>
+    <string name="sudo_title">Run at shell level?</string>
+    <string name="sudo_title_danger">This can power off, restart or erase things</string>
+    <string name="sudo_text">The terminal asks to run this with shell-level permission:\n\n%1$s\n\nIt is logged.</string>
+    <string name="sudo_text_danger">The terminal asks to run this with shell-level permission:\n\n%1$s\n\nIt can power off or restart the device, remove apps or change system settings, and you will be asked again every time. Only allow it if you typed it yourself.</string>
     <string name="mackshell_allow">Allow</string>
     <string name="mackshell_unavailable_title">Shell access is not on</string>
     <string name="mackshell_unavailable">MackShell needs MackDex\'s helper (Wireless debugging or adb over TCP). Turn it on in MackDex\'s helper settings, then open MackShell again.</string>

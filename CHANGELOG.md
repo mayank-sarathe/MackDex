@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New: `sudo <command>` and `mdx <command>` in the normal terminal run one command at shell level, like sudo on Linux. Without them the terminal has only MackDex's own permissions. Each command is shown to you first and needs your confirmation (the device lock when you have one); a confirmation lasts five minutes. Commands that power off, restart, wipe, remove apps or change settings ask again every time. `sudo -k` forgets the confirmation, `sudo -i` opens MackShell, `mdx log` shows what ran. Output arrives line by line, the exit code is kept, and Ctrl+C stops the command on the device too. Another app cannot use it: each window has its own secret token.
+
 - New: MackShell, a terminal window that runs as the shell user (like `adb shell`, with a real pseudo-terminal: colours, Ctrl+C, resizing) through MackDex's own adb client. Open it from the terminal menu. It is a separate window that other apps cannot start.
 - A "sudo" gate in front of it: the window opens only after the person confirms (the device's own lock screen when there is one, a plain confirmation when not), the confirmation lasts five minutes, every open, close and refusal is written to a log shown in the menu ("Shell-level log"), and `reboot`, `poweroff`, `shutdown`, `halt` and `svc power reboot` ask you to repeat them with `command` so a typo cannot restart the device.
 

@@ -39,6 +39,7 @@ import io.github.mackdex.utils.Utils
 open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessionClient {
     /** True for MackShell, the window whose shell runs at shell level through the helper. Never taken from an intent. */
     protected open val privileged = false
+    private var mdx: io.github.mackdex.privileged.MdxServer? = null
     private var afterConfirm: ((Boolean) -> Unit)? = null
     private val confirmLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
         afterConfirm?.invoke(r.resultCode == RESULT_OK); afterConfirm = null
@@ -159,6 +160,41 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         return TerminalSession(transport, 2000, this)
     }
 
+    /** Starts the listener that `sudo` and `mdx` call; returns the environment entries that let this window's shell reach it. */
+    private fun startMdx(): Array<String> = try {
+        io.github.mackdex.privileged.AdbShell.init(applicationContext)
+        val server = io.github.mackdex.privileged.MdxServer(applicationContext, object : io.github.mackdex.privileged.MdxServer.Host {
+            override fun consent(command: String, risk: io.github.mackdex.privileged.ShellGate.Risk): Boolean = askConsent(command, risk)
+            override fun openShell() { runOnUiThread { startActivity(Intent(this@TerminalActivity, PrivilegedTerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) } }
+        })
+        server.start(); mdx = server
+        arrayOf("MDX_PORT=${server.port}", "MDX_TOKEN=${server.secret}")
+    } catch (_: Exception) { emptyArray() }
+
+    /** The sudo question: shows the exact command, then (if the device has a lock) asks for it. Blocks the calling thread. */
+    private fun askConsent(command: String, risk: io.github.mackdex.privileged.ShellGate.Risk): Boolean {
+        val gate = io.github.mackdex.privileged.ShellGate
+        val dangerous = risk == io.github.mackdex.privileged.ShellGate.Risk.DANGEROUS
+        if (!dangerous && gate.isOpen()) return true
+        val answer = java.util.concurrent.atomic.AtomicBoolean(false)
+        val latch = java.util.concurrent.CountDownLatch(1)
+        runOnUiThread {
+            if (isFinishing || isDestroyed || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) { latch.countDown(); return@runOnUiThread }
+            val shown = command.take(600)
+            val text = getString(if (dangerous) R.string.sudo_text_danger else R.string.sudo_text, shown)
+            fun finish(ok: Boolean) { if (ok && !dangerous) gate.grant(); answer.set(ok); latch.countDown() }
+            AlertDialog.Builder(this).setTitle(if (dangerous) R.string.sudo_title_danger else R.string.sudo_title).setMessage(text)
+                .setPositiveButton(R.string.mackshell_allow) { _, _ ->
+                    val intent = if (gate.hasDeviceLock(this)) gate.confirmIntent(this, getString(R.string.sudo_title), shown) else null
+                    if (intent != null) { afterConfirm = { ok -> finish(ok) }; confirmLauncher.launch(intent) } else finish(true)
+                }
+                .setNegativeButton(android.R.string.cancel) { _, _ -> finish(false) }
+                .setOnCancelListener { finish(false) }.show()
+        }
+        latch.await(90, java.util.concurrent.TimeUnit.SECONDS)
+        return answer.get()
+    }
+
     /** zsh, the default shell where the app carries it (arm64). */
     private fun startZsh(zsh: java.io.File, home: String): TerminalSession {
         val host = hostName()
@@ -167,7 +203,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
             "HOME=$home", "ZDOTDIR=${zdot.absolutePath}", "TERM=xterm-256color", "COLORTERM=truecolor",
             "LANG=en_US.UTF-8", "PATH=/system/bin:/system/xbin:/vendor/bin", "TMPDIR=${cacheDir.absolutePath}",
             "SHELL=${zsh.absolutePath}"
-        )
+        ) + startMdx()
         return TerminalSession(zsh.absolutePath, home, arrayOf("-zsh"), env, 2000, this)
     }
 
@@ -362,7 +398,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         }
     }
 
-    override fun onDestroy() { super.onDestroy(); session?.finishIfRunning() }
+    override fun onDestroy() { super.onDestroy(); mdx?.stop(); session?.finishIfRunning() }
 
     // ---------------------------------------------------------------- TerminalViewClient
     override fun onScale(scale: Float): Float {

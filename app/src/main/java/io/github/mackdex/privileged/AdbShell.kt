@@ -246,8 +246,57 @@ object AdbShell {
         for (p in candidatePorts) {
             port = p
             try {
-                val link = connectLink(p, 0)   // no read timeout: an idle shell is not an error
+                val link = connectLink(p, 10_000); link.socket.soTimeout = 0   // an idle shell is not an error
                 return PtyShell(link, command, columns, rows, onOutput, onExit)
+            } catch (e: java.net.ConnectException) { last = e }
+        }
+        throw last ?: IllegalStateException("no adb port")
+    }
+
+    /**
+     * Runs one command as the shell user and hands its output (stdout and stderr together) to [onData] as it
+     * arrives. Returns the exit code. If [onData] throws, the connection is dropped, which stops the command.
+     */
+    class StreamHandle { @Volatile var link: Link? = null; @Volatile var cancelled = false
+        fun cancel() { cancelled = true; link?.close() } }
+
+    fun runStream(command: String, handle: StreamHandle = StreamHandle(), onData: (ByteArray, Int) -> Unit): Int {
+        var last: Exception? = null
+        for (p in candidatePorts) {
+            port = p
+            try {
+                connectLink(p, 10_000).use { link ->
+                    handle.link = link
+                    if (handle.cancelled) return 130
+                    link.socket.soTimeout = 0
+                    link.send(A_OPEN, 1, 0, "shell,v2,raw:$command\u0000".toByteArray())
+                    var msg = link.read()
+                    if (msg.cmd != A_OKAY) throw IllegalStateException("adb refused the shell")
+                    val remote = msg.a0
+                    var exit = 0
+                    var buf = ByteArray(0)
+                    while (true) {
+                        msg = link.read()
+                        if (msg.cmd == A_CLSE) { try { link.send(A_CLSE, 1, remote) } catch (_: Exception) {}; break }
+                        if (msg.cmd != A_WRTE) continue
+                        link.send(A_OKAY, 1, remote)
+                        buf += msg.data
+                        var i = 0
+                        while (i + 5 <= buf.size) {
+                            val id = buf[i].toInt()
+                            val len = ByteBuffer.wrap(buf, i + 1, 4).order(ByteOrder.LITTLE_ENDIAN).int
+                            if (len < 0 || len > 4 * MAX_DATA) throw java.io.IOException("bad shell frame")
+                            if (i + 5 + len > buf.size) break
+                            when (id) {
+                                1, 2 -> onData(buf.copyOfRange(i + 5, i + 5 + len), len)
+                                3 -> if (len > 0) exit = buf[i + 5].toInt() and 0xFF
+                            }
+                            i += 5 + len
+                        }
+                        buf = buf.copyOfRange(i, buf.size)
+                    }
+                    return exit
+                }
             } catch (e: java.net.ConnectException) { last = e }
         }
         throw last ?: IllegalStateException("no adb port")
