@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
+import io.github.mackdex.termux.TermuxGate
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -22,6 +23,7 @@ class MdxServer(private val context: Context, private val host: Host) {
     interface Host {
         fun openShell()
         fun openTermuxSetup()
+        fun openTermuxShell()
     }
 
     private val token = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
@@ -85,6 +87,15 @@ class MdxServer(private val context: Context, private val host: Host) {
                     "log" -> { say(logQuery(cmd) + "\n"); done(0) }
                     // Does this command need the password? OK, PW (ask for it) or SET (no password exists yet).
                     "need" -> say(need(cmd) + "\n")
+                    // The same two questions for `tx`: its own classifier (TermuxGate) and its own five-minute window.
+                    "txneed" -> say(txNeed(cmd) + "\n")
+                    "txauth" -> {
+                        val i = cmd.indexOf('\n')
+                        val r = if (i < 0) SudoAuth.Result.Bad(0) else SudoAuth.verify(context, cmd.substring(0, i))
+                        if (r is SudoAuth.Result.Ok) allowTx(cmd.substring(i + 1))
+                        else ShellGate.audit(context, "tx", "BADPW", cmd.substring(i + 1).take(200))
+                        say(answer(r) + "\n")
+                    }
                     "setpw" -> say(if (cmd.length >= SudoAuth.MIN_LENGTH && SudoAuth.setFirst(context, cmd)) "OK\n" else "NO\n")
                     "chpw" -> {
                         val i = cmd.indexOf('\n')
@@ -123,6 +134,7 @@ class MdxServer(private val context: Context, private val host: Host) {
                     // sandbox and only works once the person has switched on Termux's allow-external-apps.
                     "tx" -> tx(cmd, input, out, ::done)
                     "txsetup" -> { host.openTermuxSetup(); done(0) }
+                    "txshell" -> { host.openTermuxShell(); done(0) }
                 }
             } catch (_: Exception) {}
         }
@@ -130,7 +142,7 @@ class MdxServer(private val context: Context, private val host: Host) {
 
     /** `mdx log [-a] [-n N] [word]`: arguments arrive shell-quoted (backslashes before special characters). */
     @Volatile private var lineOkUntil = 0L
-    private val ignoredExit = setOf("ask", "line", "need", "setpw", "chpw", "authpw")
+    private val ignoredExit = setOf("ask", "line", "need", "setpw", "chpw", "authpw", "txneed", "txauth")
     private val tickets = HashMap<String, Long>()
 
     private fun key(command: String) =
@@ -139,6 +151,23 @@ class MdxServer(private val context: Context, private val host: Host) {
     private fun need(cmd: String): String {
         if (!SudoAuth.isSet(context)) return "SET"
         return if (ShellGate.risk(cmd) == ShellGate.Risk.DANGEROUS || !ShellGate.isOpen()) "PW" else "OK"
+    }
+
+    @Volatile private var txOpenUntil = 0L
+
+    private fun txNeed(cmd: String): String {
+        val level = TermuxGate.level(cmd)
+        if (level == TermuxGate.Level.NORMAL) return "OK"
+        if (!SudoAuth.isSet(context)) return "SET"
+        return if (level == TermuxGate.Level.DANGEROUS || android.os.SystemClock.elapsedRealtime() >= txOpenUntil) "PW" else "OK"
+    }
+
+    private fun allowTx(cmd: String) {
+        if (TermuxGate.level(cmd) == TermuxGate.Level.DANGEROUS) synchronized(tickets) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            tickets.entries.removeAll { it.value < now }
+            tickets["tx:" + key(cmd)] = now + 10_000L
+        } else txOpenUntil = android.os.SystemClock.elapsedRealtime() + ShellGate.GRACE_MS
     }
 
     /** A good password for [cmd]: open the window, or leave a one-use ticket for a dangerous command. */
@@ -179,7 +208,16 @@ class MdxServer(private val context: Context, private val host: Host) {
 
     private fun tx(cmd: String, input: java.io.InputStream, out: java.io.OutputStream, done: (Int) -> Unit) {
         if (cmd.isBlank()) { try { out.write("usage: tx <command>   run it in Termux, output live\n       tx --setup     check or finish the Termux setup\n".toByteArray()); out.flush() } catch (_: Exception) {}; done(2); return }
-        ShellGate.audit(context, "tx", "RUN", cmd)
+        val level = TermuxGate.level(cmd)
+        if (level != TermuxGate.Level.NORMAL) {
+            val ticket = synchronized(tickets) { val t = tickets.remove("tx:" + key(cmd)); t != null && android.os.SystemClock.elapsedRealtime() < t }
+            if (!ticket && txNeed(cmd) != "OK") {
+                ShellGate.audit(context, "tx", "DENIED", cmd)
+                try { out.write("tx: this command needs your password; nothing was run.\n".toByteArray()); out.flush() } catch (_: Exception) {}
+                done(1); return
+            }
+        }
+        ShellGate.audit(context, "tx", if (level == TermuxGate.Level.DANGEROUS) "RUN!" else "RUN", cmd)
         val code = try { io.github.mackdex.termux.TermuxBridge.stream(context, cmd, out, input) } catch (e: Exception) { 127 }
         ShellGate.audit(context, "tx", "EXIT", "$code  $cmd")
         done(code)

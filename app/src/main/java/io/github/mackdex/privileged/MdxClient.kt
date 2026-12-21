@@ -15,9 +15,10 @@ object MdxClient {
         _mdx_raw() { _l=§(printf %s "§2" | wc -c); _l=§{_l##* }; printf '%s %s - %s\n%s' "§MDX_TOKEN" "§1" "§_l" "§2" | nc 127.0.0.1 "§MDX_PORT" 2>/dev/null; }
         _mdx_read() { printf '%s' "§1" >/dev/tty; stty -echo </dev/tty 2>/dev/null; read -r _mdx_in </dev/tty; _rc=§?; stty echo </dev/tty 2>/dev/null; printf '\n' >/dev/tty; return §_rc; }
         _mdx_auth() {
-          _c=§1
+          _c=§1; _nv=need; _av=authpw
+          [ "§2" = tx ] && { _nv=txneed; _av=txauth; }
           [ -n "§MDX_PORT" ] && [ -n "§MDX_TOKEN" ] || { echo "sudo: cannot reach MackDex." >&2; return 1; }
-          _r=§(_mdx_raw need "§_c")
+          _r=§(_mdx_raw "§_nv" "§_c")
           case §_r in
             OK) return 0;;
             SET)
@@ -26,7 +27,7 @@ object MdxClient {
               _mdx_read "Retype new password: " || return 1; _p2=§_mdx_in
               if [ "§_p1" != "§_p2" ] || [ §{#_p1} -lt 6 ]; then echo "sudo: the passwords differ or are too short; nothing was run." >&2; return 1; fi
               [ "§(_mdx_raw setpw "§_p1")" = OK ] || { echo "sudo: could not set the password." >&2; return 1; }
-              _r=§(_mdx_raw authpw "§_p1§_nl§_c"); _p1=; _p2=
+              _r=§(_mdx_raw "§_av" "§_p1§_nl§_c"); _p1=; _p2=
               [ "§_r" = OK ]; return;;
             PW) ;;
             *) echo "sudo: cannot reach MackDex." >&2; return 1;;
@@ -35,7 +36,7 @@ object MdxClient {
           while [ §_i -lt 3 ]; do
             _i=§((_i+1))
             _mdx_read "[sudo] password for §{USER:-shell}: " || return 1
-            _r=§(_mdx_raw authpw "§_mdx_in§_nl§_c"); _mdx_in=
+            _r=§(_mdx_raw "§_av" "§_mdx_in§_nl§_c"); _mdx_in=
             [ "§_r" = OK ] && return 0
             echo "§{_r#NO }" >&2
             case §_r in *wait*) return 1;; esac
@@ -62,6 +63,7 @@ object MdxClient {
           set +m   # no "[1] 1234" job lines
           _c=§(_mdx_q "§@"); _c=§{_c# }
           if [ "§_v" = run ]; then _mdx_auth "§_c" || { set -m; return 1; }; fi
+          if [ "§_v" = tx ]; then _mdx_auth "§_c" tx || { set -m; return 1; }; fi
           _ef=§{TMPDIR:-/data/local/tmp}/.mdx-exit.§§.§RANDOM
           _ff=§_ef.in
           : > §_ef; rm -f §_ff; mkfifo §_ff
@@ -80,7 +82,7 @@ object MdxClient {
         }
         _mdx_help() { echo "usage: §1 <command>   run at shell level (asks for your password)" >&2; echo "       §1 -k          forget the password (ask again)" >&2; echo "       §1 -i          open MackShell" >&2; echo "       §1 passwd      set or change the password" >&2; echo "       §1 log [-a] [-n N] [word]   show what ran at shell level" >&2; }
         sudo() { case §1 in -k) _mdx_call forget;; -i|-s) _mdx_call shell;; -h|--help|'') _mdx_help sudo; return 2;; --) shift; _mdx_call run "§@";; *) _mdx_call run "§@";; esac; }
-        tx() { case §1 in --setup|setup) _mdx_call txsetup;; -h|--help|'') echo "usage: tx <command>   run it in Termux, output live (Ctrl+C stops it)" >&2; echo "       tx --setup     check or finish the Termux setup" >&2; return 2;; --) shift; _mdx_call tx "§@";; *) _mdx_call tx "§@";; esac; }
+        tx() { case §1 in --setup|setup) _mdx_call txsetup;; -i|--shell|shell) _mdx_call txshell;; -h|--help|'') echo "usage: tx <command>   run it in Termux, output live (Ctrl+C stops it)" >&2; echo "       tx -i          open a full Termux session in a new window" >&2; echo "       tx --setup     check or finish the Termux setup" >&2; return 2;; --) shift; _mdx_call tx "§@";; *) _mdx_call tx "§@";; esac; }
         mdx() { case §1 in log) shift; _mdx_call log "§@";; -k|forget) _mdx_call forget;; -i|shell) _mdx_call shell;; passwd) _mdx_passwd;; -h|--help|help|'') _mdx_help mdx; return 2;; run) shift; _mdx_call run "§@";; *) _mdx_call run "§@";; esac; }
     """.trimIndent()) + "\n"
 
@@ -98,9 +100,10 @@ object MdxClient {
           return 0
         }
         _mdx_auth() {
-          local cmd=§1 r pw pw2 i
+          local cmd=§1 r pw pw2 i nv=need av=authpw
+          [[ "§2" == tx ]] && { nv=txneed; av=txauth; }
           [[ -n §MDX_PORT && -n §MDX_TOKEN ]] || { print -u2 "sudo: cannot reach MackDex."; return 1 }
-          r=§(_mdx_raw need "§cmd")
+          r=§(_mdx_raw "§nv" "§cmd")
           case §r in
             OK) return 0;;
             SET)
@@ -109,14 +112,14 @@ object MdxClient {
               _mdx_read "Retype new password: " || return 1; pw2=§_mdx_in
               if [[ §pw != §pw2 || §{#pw} -lt 6 ]]; then print -u2 "sudo: the passwords differ or are too short; nothing was run."; return 1; fi
               [[ §(_mdx_raw setpw "§pw") == OK ]] || { print -u2 "sudo: could not set the password."; return 1 }
-              r=§(_mdx_raw authpw "§pw"§'\n'"§cmd"); pw=; pw2=
+              r=§(_mdx_raw "§av" "§pw"§'\n'"§cmd"); pw=; pw2=
               [[ §r == OK ]]; return;;
             PW) ;;
             *) print -u2 "sudo: cannot reach MackDex."; return 1;;
           esac
           for i in 1 2 3; do
             _mdx_read "[sudo] password for §{USER:-shell}: " || return 1
-            r=§(_mdx_raw authpw "§_mdx_in"§'\n'"§cmd"); _mdx_in=
+            r=§(_mdx_raw "§av" "§_mdx_in"§'\n'"§cmd"); _mdx_in=
             [[ §r == OK ]] && return 0
             print -u2 "§{r#NO }"
             [[ §r == *wait* ]] && return 1

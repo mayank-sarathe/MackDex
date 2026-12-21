@@ -10,35 +10,35 @@ import java.util.concurrent.TimeUnit
  * echoed while you type, Backspace works, Ctrl+C or Ctrl+D gives up. The terminal feeds the typed bytes in
  * with [feed]; [authenticate] blocks the thread that starts the session until the person is in or out.
  */
-class TerminalLogin(private val context: Context, private val user: String) {
+class TerminalLogin(private val context: Context, private val user: String, private val label: String = "mackshell", private val shellLevel: Boolean = true) {
     private val typed = LinkedBlockingQueue<Int>()
 
     fun feed(data: ByteArray, offset: Int, count: Int) { for (i in offset until offset + count) typed.offer(data[i].toInt() and 0xff) }
 
     fun authenticate(say: (String) -> Unit): Boolean {
         if (!SudoAuth.isSet(context)) return create(say)
-        if (ShellGate.isOpen()) return true
+        if (shellLevel && ShellGate.isOpen()) return true
         repeat(3) {
-            val pw = read(say, "[mackshell] password for $user: ") ?: return false
+            val pw = read(say, "[$label] password for $user: ") ?: return false
             when (val r = SudoAuth.verify(context, pw)) {
-                is SudoAuth.Result.Ok -> { ShellGate.grant(); return true }
+                is SudoAuth.Result.Ok -> { if (shellLevel) ShellGate.grant(); return true }
                 is SudoAuth.Result.Bad -> say("Sorry, try again.\r\n")
                 is SudoAuth.Result.Locked -> { say("Too many wrong passwords; wait ${r.seconds} seconds.\r\n"); return false }
                 else -> return false
             }
         }
-        say("mackshell: 3 incorrect password attempts\r\n")
+        say("$label: 3 incorrect password attempts\r\n")
         return false
     }
 
     private fun create(say: (String) -> Unit): Boolean {
-        say("MackShell has no password yet. Create one (6 or more characters; kept only as a salted hash).\r\n")
+        say("MackDex has no password yet. Create one (6 or more characters; kept only as a salted hash).\r\n")
         val a = read(say, "New password: ") ?: return false
         val b = read(say, "Retype new password: ") ?: return false
         if (a != b || a.length < SudoAuth.MIN_LENGTH || !SudoAuth.setFirst(context, a)) {
             say("The passwords differ or are too short; no password was set.\r\n"); return false
         }
-        ShellGate.grant()
+        if (shellLevel) ShellGate.grant()
         return true
     }
 

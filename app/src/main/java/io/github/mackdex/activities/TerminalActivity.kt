@@ -39,6 +39,8 @@ import io.github.mackdex.utils.Utils
 open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalSessionClient {
     /** True for MackShell, the window whose shell runs at shell level through the helper. Never taken from an intent. */
     protected open val privileged = false
+    /** True for the window that holds a full Termux shell. Never taken from an intent. */
+    protected open val termux = false
     private var mdx: io.github.mackdex.privileged.MdxServer? = null
     private lateinit var view: TerminalView
     private var session: TerminalSession? = null
@@ -78,6 +80,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         val home = filesDir.canonicalPath
         val who = termUser() + "@" + hostName()
         if (privileged) { openPrivileged(); return }
+        if (termux) { openTermuxSession(); return }
         // The first start unpacks about a thousand small files for zsh. That is done off the main
         // thread, so the window opens at once; the shell attaches as soon as it is ready.
         Thread({
@@ -108,6 +111,51 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
                 view.requestFocus(); showKeyboard()
             }
         }, "MackDex-shell-check").start()
+    }
+
+    // ------------------------------------------------------------ Termux session (a real Termux shell in this tab)
+
+    private fun openTermuxSession() {
+        val ctx = applicationContext
+        val transport = object : TerminalSession.Transport {
+            @Volatile private var inner: io.github.mackdex.termux.TermuxSession? = null
+            private val ready = java.util.concurrent.CountDownLatch(1)
+            @Volatile private var login: io.github.mackdex.privileged.TerminalLogin? =
+                io.github.mackdex.privileged.TerminalLogin(ctx, termUser(), "termux", false)
+            override fun start(columns: Int, rows: Int, sink: TerminalSession.Sink) {
+                try {
+                    // Like MackShell: the password is typed in the terminal, hidden. This shell cannot be vetted line by
+                    // line, so it is gated as a whole (it stays inside Termux's own sandbox, as Termux does).
+                    val l = login!!
+                    val ok = try { l.authenticate { t -> val b = t.toByteArray(); sink.output(b, b.size) } } finally { login = null }
+                    if (!ok) {
+                        io.github.mackdex.privileged.ShellGate.audit(ctx, "termux", "DENIED", "window")
+                        sink.exited(1); return
+                    }
+                    io.github.mackdex.privileged.ShellGate.audit(ctx, "termux", "OPEN", "interactive session")
+                    val t = io.github.mackdex.termux.TermuxSession(ctx)
+                    inner = t
+                    ready.countDown()
+                    t.start(columns, rows, object : TerminalSession.Sink {
+                        override fun output(data: ByteArray, length: Int) = sink.output(data, length)
+                        override fun exited(code: Int) {
+                            io.github.mackdex.privileged.ShellGate.audit(ctx, "termux", "CLOSE", "exit $code")
+                            sink.exited(code)
+                        }
+                    })
+                } finally { ready.countDown() }
+            }
+            override fun write(data: ByteArray, offset: Int, count: Int) {
+                login?.let { it.feed(data, offset, count); return }
+                ready.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                inner?.write(data, offset, count)
+            }
+            override fun resize(columns: Int, rows: Int) { inner?.resize(columns, rows) }
+            override fun close() { inner?.close() }
+        }
+        session = TerminalSession(transport, 2000, this)
+        view.attachSession(session)
+        view.requestFocus(); showKeyboard()
     }
 
     private fun startAdbShell(): TerminalSession {
@@ -159,6 +207,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         io.github.mackdex.privileged.AdbShell.init(applicationContext)
         val server = io.github.mackdex.privileged.MdxServer(applicationContext, object : io.github.mackdex.privileged.MdxServer.Host {
             override fun openShell() { runOnUiThread { startActivity(Intent(this@TerminalActivity, PrivilegedTerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) } }
+            override fun openTermuxShell() { runOnUiThread { startActivity(Intent(this@TerminalActivity, TermuxTerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) } }
             override fun openTermuxSetup() { runOnUiThread { startActivity(Intent(this@TerminalActivity, TermuxSetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         })
         server.start(); mdx = server
@@ -323,6 +372,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         val ro = CheckBox(this).apply { text = getString(R.string.terminal_read_only); isChecked = readOnly; setTextColor(0xFFD7E3E8.toInt()); setOnCheckedChangeListener { _, on -> readOnly = on } }
         card.addView(ro); rule()
         if (!privileged && io.github.mackdex.utils.ZshSetup.binary(this) != null) item(getString(R.string.omz_menu)) { ohMyZsh() }
+        if (!privileged && !termux && io.github.mackdex.termux.TermuxBridge.isInstalled(this)) item(getString(R.string.termux_session_menu)) { startActivity(Intent(this, TermuxTerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) }
         if (!privileged) item(getString(R.string.termux_menu)) { startActivity(Intent(this, TermuxSetupActivity::class.java)) }
         item(getString(R.string.terminal_advanced) + "  ▸") { advanced() }
         rule()

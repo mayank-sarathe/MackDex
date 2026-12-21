@@ -120,6 +120,18 @@ class TermuxSetupActivity : AppCompatActivity() {
         })
 
         if (installed) {
+            val allOn = perm && testResult?.startsWith("✓") == true
+            column.addView(card().apply {
+                addView(text(getString(R.string.termux_quick_title), 17f, bold = true))
+                addView(text(getString(R.string.termux_quick_info), 14f, alpha = 0.8f))
+                val row = LinearLayout(this@TermuxSetupActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                row.addView(button(R.string.termux_quick_setup) { setUpAll() })
+                if (perm) {
+                    row.addView(button(R.string.termux_session_open) { startActivity(Intent(this@TermuxSetupActivity, TermuxTerminalActivity::class.java)) }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8) })
+                    row.addView(button(R.string.termux_remove) { removeAccess() }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8) })
+                }
+                addView(row)
+            })
             val helper = helperUp
             column.addView(step(R.string.termux_step_perm, perm,
                 if (perm) getString(R.string.termux_perm_ok) else getString(if (helper) R.string.termux_perm_no else R.string.termux_perm_no_helper)).apply {
@@ -139,6 +151,37 @@ class TermuxSetupActivity : AppCompatActivity() {
             })
         }
         column.addView(text(getString(R.string.termux_howto), 13f, alpha = 0.7f).apply { setPadding(dp(4), dp(16), dp(4), 0) })
+    }
+
+    /** One button: allow, switch on, test. Each step is skipped when it is already done or cannot be done from here. */
+    private fun setUpAll() {
+        if (testing) return
+        testing = true; testResult = null; render()
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                if (!TermuxBridge.hasPermission(applicationContext)) TermuxBridge.grantPermission(applicationContext)
+                if (TermuxBridge.hasPermission(applicationContext)) TermuxBridge.enableExternalApps()
+                TermuxBridge.probe(applicationContext)
+            }
+            testing = false
+            testResult = (if (r.ok) "✓ " else "") + r.message
+            render()
+        }
+    }
+
+    private fun removeAccess() {
+        MaterialAlertDialogBuilder(this).setTitle(R.string.termux_remove).setMessage(R.string.termux_remove_msg)
+            .setPositiveButton(R.string.termux_remove) { _, _ ->
+                scope.launch {
+                    val off = withContext(Dispatchers.IO) { TermuxBridge.disableExternalApps() }
+                    extResult = getString(if (off) R.string.termux_ext_removed else R.string.termux_ext_remove_manual)
+                    testResult = null
+                    io.github.mackdex.privileged.ShellGate.audit(applicationContext, "tx", "REMOVE", "access removed")
+                    render()
+                    // Last: Android restarts MackDex when a permission is taken away.
+                    withContext(Dispatchers.IO) { TermuxBridge.revokePermission(applicationContext) }
+                }
+            }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
     private fun turnOnExternal() {

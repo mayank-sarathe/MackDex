@@ -25,9 +25,9 @@ import java.security.SecureRandom
 object TermuxBridge {
     const val PKG = "com.termux"
     const val PERM = "com.termux.permission.RUN_COMMAND"
-    private const val BASH = "/data/data/com.termux/files/usr/bin/bash"
-    private const val HOME = "/data/data/com.termux/files/home"
-    private const val START_TIMEOUT_MS = 25_000
+    internal const val BASH = "/data/data/com.termux/files/usr/bin/bash"
+    internal const val HOME = "/data/data/com.termux/files/home"
+    internal const val START_TIMEOUT_MS = 25_000
 
     /** The one line to paste into Termux when MackDex cannot do it itself. */
     const val ENABLE_COMMAND = "mkdir -p ~/.termux && echo 'allow-external-apps = true' >> ~/.termux/termux.properties"
@@ -55,6 +55,21 @@ object TermuxBridge {
             if (ok) AdbShell.run("am force-stop $PKG", 5_000)
             ok
         }
+    } catch (_: Exception) { false }
+
+    /** Takes allow-external-apps out of Termux's properties again (the reverse of [enableExternalApps]). */
+    fun disableExternalApps(): Boolean = try {
+        if (!canEditTermux()) false else {
+            val f = "files/home/.termux/termux.properties"
+            val ok = AdbShell.run("run-as $PKG sh -c \"[ -f $f ] && grep -v '^allow-external-apps' $f > $f.new && mv $f.new $f; true\"", 8_000).exitOk
+            if (ok) AdbShell.run("am force-stop $PKG", 5_000)
+            ok
+        }
+    } catch (_: Exception) { false }
+
+    /** Takes the permission away. Android restarts MackDex when it does, so call this last. */
+    fun revokePermission(c: Context): Boolean = try {
+        if (!AdbShell.isAvailable()) false else { AdbShell.run("pm revoke ${c.packageName} $PERM", 8_000); true }
     } catch (_: Exception) { false }
 
     class Probe(val ok: Boolean, val message: String)
@@ -141,7 +156,7 @@ object TermuxBridge {
     }
 
     /** Waits for a connection whose first line is "<nonce> <kind>[ ...]"; anything else (stray, wrong nonce) is dropped. */
-    private fun acceptWith(server: ServerSocket, nonce: String, kind: String, timeoutMs: Int): Pair<Socket, String>? {
+    internal fun acceptWith(server: ServerSocket, nonce: String, kind: String, timeoutMs: Int): Pair<Socket, String>? {
         val end = System.currentTimeMillis() + timeoutMs
         while (true) {
             val left = (end - System.currentTimeMillis()).toInt()
