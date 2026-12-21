@@ -93,85 +93,6 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
 
     // ------------------------------------------------------------ MackShell (shell level, behind the gate)
 
-    /**
-     * The sudo password prompt (Linux style): asks for the MackShell password, or creates it the first time.
-     * Wrong answers are slowed and locked out by [io.github.mackdex.privileged.SudoAuth]. Runs [go] with the outcome.
-     */
-    private fun askPassword(title: String, text: String, go: (Boolean) -> Unit) {
-        val auth = io.github.mackdex.privileged.SudoAuth
-        val creating = !auth.isSet(this)
-        val pad = (resources.displayMetrics.density * 20).toInt()
-        val box = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; setPadding(pad, pad / 2, pad, 0) }
-        fun field(hint: Int) = android.widget.EditText(this).apply {
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setHint(hint); setSingleLine()
-            imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-            // Never show a typed character, not even for a moment (the stock method reveals the last one).
-            transformationMethod = object : android.text.method.TransformationMethod {
-                override fun getTransformation(source: CharSequence, v: android.view.View?): CharSequence =
-                    object : CharSequence {
-                        override val length get() = source.length
-                        override fun get(index: Int) = '\u2022'
-                        override fun subSequence(startIndex: Int, endIndex: Int): CharSequence = "\u2022".repeat(endIndex - startIndex)
-                        override fun toString() = "\u2022".repeat(source.length)
-                    }
-                override fun onFocusChanged(v: android.view.View?, s: CharSequence?, focused: Boolean, d: Int, r: android.graphics.Rect?) {}
-            }
-        }
-        val pw = field(R.string.sudo_pw_hint)
-        val pw2 = field(R.string.sudo_pw_repeat)
-        val status = android.widget.TextView(this).apply { setTextColor(0xFFFF8A80.toInt()); setPadding(0, pad / 2, 0, 0) }
-        box.addView(pw); if (creating) box.addView(pw2); box.addView(status)
-        var done = false
-        fun end(ok: Boolean) { if (done) return; done = true; go(ok) }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(if (creating) getString(R.string.sudo_pw_create_title) else title)
-            .setMessage(if (creating) getString(R.string.sudo_pw_create_text) else text)
-            .setView(box)
-            .setPositiveButton(R.string.mackshell_allow, null)
-            .setNegativeButton(android.R.string.cancel) { _, _ -> end(false) }
-            .setOnCancelListener { end(false) }.create()
-        dialog.setOnShowListener {
-            dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-            pw.requestFocus()
-            val ok = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            val submit = android.view.View.OnKeyListener { _, code, ev ->
-                if (code == android.view.KeyEvent.KEYCODE_ENTER && ev.action == android.view.KeyEvent.ACTION_UP) { if (ok.isEnabled) ok.performClick(); true } else code == android.view.KeyEvent.KEYCODE_ENTER
-            }
-            (if (creating) pw2 else pw).apply {
-                setOnKeyListener(submit)
-                setOnEditorActionListener { _, _, _ -> if (ok.isEnabled) ok.performClick(); true }
-            }
-            ok.setOnClickListener {
-                val typed = pw.text.toString()
-                if (creating) {
-                    if (typed != pw2.text.toString() || !auth.setFirst(this, typed)) { status.setText(R.string.sudo_pw_mismatch); return@setOnClickListener }
-                    pw.text.clear(); pw2.text.clear(); dialog.dismiss(); end(true); return@setOnClickListener
-                }
-                ok.isEnabled = false; status.setTextColor(0xFFB0BEC5.toInt()); status.setText(R.string.sudo_pw_checking)
-                Thread({
-                    val r = auth.verify(applicationContext, typed)
-                    runOnUiThread {
-                        status.setTextColor(0xFFFF8A80.toInt())
-                        when (r) {
-                            is io.github.mackdex.privileged.SudoAuth.Result.Ok -> { pw.text.clear(); dialog.dismiss(); end(true) }
-                            is io.github.mackdex.privileged.SudoAuth.Result.Bad -> { status.text = getString(R.string.sudo_pw_wrong, r.left); pw.text.clear(); ok.isEnabled = true }
-                            is io.github.mackdex.privileged.SudoAuth.Result.Locked -> { status.text = getString(R.string.sudo_pw_locked, r.seconds); pw.text.clear(); ok.isEnabled = true }
-                            else -> { dialog.dismiss(); end(false) }
-                        }
-                    }
-                }, "MackDex-sudo-auth").start()
-            }
-        }
-        dialog.show()
-    }
-
-    /** Opening MackShell is like `sudo -i`: the password, then a five-minute window. */
-    private fun confirmPrivileged(title: String, text: String, go: (Boolean) -> Unit) {
-        if (io.github.mackdex.privileged.ShellGate.isOpen()) { go(true); return }
-        askPassword(title, text, go)
-    }
-
     private fun openPrivileged() {
         Thread({
             val ok = try { io.github.mackdex.privileged.AdbShell.init(applicationContext); io.github.mackdex.privileged.AdbShell.isAvailable() } catch (_: Exception) { false }
@@ -182,18 +103,9 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
                         .setPositiveButton(android.R.string.ok) { _, _ -> finish() }.setOnCancelListener { finish() }.show()
                     return@runOnUiThread
                 }
-                confirmPrivileged(getString(R.string.mackshell_confirm_title), getString(R.string.mackshell_confirm_text)) { yes ->
-                    if (isFinishing || isDestroyed) return@confirmPrivileged
-                    if (!yes) {
-                        io.github.mackdex.privileged.ShellGate.audit(this, "mackshell", "DENIED", "window")
-                        finish(); return@confirmPrivileged
-                    }
-                    io.github.mackdex.privileged.ShellGate.grant()
-                    io.github.mackdex.privileged.ShellGate.audit(this, "mackshell", "OPEN", "interactive shell")
-                    session = startAdbShell()
-                    view.attachSession(session)
-                    view.requestFocus(); showKeyboard()
-                }
+                session = startAdbShell()
+                view.attachSession(session)
+                view.requestFocus(); showKeyboard()
             }
         }, "MackDex-shell-check").start()
     }
@@ -203,8 +115,17 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         val transport = object : TerminalSession.Transport {
             @Volatile private var pty: io.github.mackdex.privileged.AdbShell.PtyShell? = null
             private val ready = java.util.concurrent.CountDownLatch(1)
+            @Volatile private var login: io.github.mackdex.privileged.TerminalLogin? = io.github.mackdex.privileged.TerminalLogin(ctx, termUser())
             override fun start(columns: Int, rows: Int, sink: TerminalSession.Sink) {
                 try {
+                    // The password is typed in the terminal itself, hidden, like sudo.
+                    val l = login!!
+                    val ok = try { l.authenticate { t -> val b = t.toByteArray(); sink.output(b, b.size) } } finally { login = null }
+                    if (!ok) {
+                        io.github.mackdex.privileged.ShellGate.audit(ctx, "mackshell", "DENIED", "window")
+                        sink.exited(1); return
+                    }
+                    io.github.mackdex.privileged.ShellGate.audit(ctx, "mackshell", "OPEN", "interactive shell")
                     val srv = ensureMdx() ?: throw java.io.IOException("could not start the confirmation listener")
                     val zsh = io.github.mackdex.utils.ZshSetup.binary(ctx)
                     io.github.mackdex.privileged.MdxShell.prepare(srv.port, srv.secret, zsh?.absolutePath)
@@ -217,6 +138,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
                 } finally { ready.countDown() }
             }
             override fun write(data: ByteArray, offset: Int, count: Int) {
+                login?.let { it.feed(data, offset, count); return }
                 ready.await(10, java.util.concurrent.TimeUnit.SECONDS)
                 pty?.write(data, offset, count)
             }
@@ -236,31 +158,12 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         mdx ?: run {
         io.github.mackdex.privileged.AdbShell.init(applicationContext)
         val server = io.github.mackdex.privileged.MdxServer(applicationContext, object : io.github.mackdex.privileged.MdxServer.Host {
-            override fun consent(command: String, risk: io.github.mackdex.privileged.ShellGate.Risk): Boolean = askConsent(command, risk)
             override fun openShell() { runOnUiThread { startActivity(Intent(this@TerminalActivity, PrivilegedTerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) } }
         })
         server.start(); mdx = server
         server
         }
     } catch (_: Exception) { null }
-
-    /** The sudo question: shows the exact command, then (if the device has a lock) asks for it. Blocks the calling thread. */
-    private fun askConsent(command: String, risk: io.github.mackdex.privileged.ShellGate.Risk): Boolean {
-        val gate = io.github.mackdex.privileged.ShellGate
-        val dangerous = risk == io.github.mackdex.privileged.ShellGate.Risk.DANGEROUS
-        if (!dangerous && gate.isOpen()) return true
-        val answer = java.util.concurrent.atomic.AtomicBoolean(false)
-        val latch = java.util.concurrent.CountDownLatch(1)
-        runOnUiThread {
-            if (isFinishing || isDestroyed || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) { latch.countDown(); return@runOnUiThread }
-            val shown = command.take(600)
-            val text = getString(if (dangerous) R.string.sudo_text_danger else R.string.sudo_text, shown)
-            fun finish(ok: Boolean) { if (ok && !dangerous) gate.grant(); answer.set(ok); latch.countDown() }
-            askPassword(getString(if (dangerous) R.string.sudo_title_danger else R.string.sudo_title), text) { ok -> finish(ok) }
-        }
-        latch.await(90, java.util.concurrent.TimeUnit.SECONDS)
-        return answer.get()
-    }
 
     /** zsh, the default shell where the app carries it (arm64). */
     private fun startZsh(zsh: java.io.File, home: String): TerminalSession {

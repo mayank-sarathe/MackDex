@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The password is now typed in the terminal itself, hidden, exactly like Linux: `[sudo] password for ...:` for `sudo`, `[mackshell] password for ...:` when MackShell opens, and the same prompt inside MackShell for risky lines. Three tries, "Sorry, try again.", then a lockout. No dialog any more. First use asks you to create the password in the terminal; `mdx passwd` changes it.
+
 - Shell-level commands now ask for a password, the way `sudo` does on Linux, instead of a Yes button. You create the MackShell password the first time (6+ characters, stored only as a salted PBKDF2 hash, not your screen lock). Wrong answers are slowed down and locked out (30 s after three misses, then longer). Opening MackShell and every `sudo` use it; harmless commands then run without asking for five minutes, dangerous ones ask every time.
 - MackShell now runs zsh (where the phone can) with a hook that checks every command line before it runs: `/system/bin/settings put ...`, `sh -c "..."` and `xargs reboot` are caught as well, not only the plain command names. Where zsh is not available it falls back to the wrapper programs.
 

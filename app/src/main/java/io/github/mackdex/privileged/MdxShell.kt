@@ -24,17 +24,16 @@ object MdxShell {
         "dd", "rm", "vdc", "stop", "start", "killall", "pkill"
     )
 
-    private val wrapper = """
-        #!/system/bin/sh
-        n=${'$'}{0##*/}
-        bin=/system/bin/${'$'}n; [ -x "${'$'}bin" ] || bin=/system/xbin/${'$'}n
-        [ -n "${'$'}MDX_PORT" ] && [ -n "${'$'}MDX_TOKEN" ] || { echo "mackshell: cannot reach MackDex to confirm ${'$'}n; not run." >&2; exit 126; }
-        cmd="${'$'}n"; for a in "${'$'}@"; do cmd="${'$'}cmd ${'$'}a"; done
-        len=${'$'}(printf %s "${'$'}cmd" | wc -c); len=${'$'}{len##* }
-        r=${'$'}(printf '%s ask - %s\n%s' "${'$'}MDX_TOKEN" "${'$'}len" "${'$'}cmd" | nc 127.0.0.1 "${'$'}MDX_PORT" 2>/dev/null)
-        [ "${'$'}r" = OK ] || { echo "mackshell: ${'$'}n was not confirmed; not run." >&2; exit 126; }
-        exec "${'$'}bin" "${'$'}@"
-    """.trimIndent() + "\n"
+    private val wrapper = ("#!/system/bin/sh\n" + """
+        n=§{0##*/}
+        bin=/system/bin/§n; [ -x "§bin" ] || bin=/system/xbin/§n
+    """.trimIndent() + "\n" + MdxClient.SH_AUTH + "\n" + """
+        cmd="§n"; for a in "§@"; do cmd="§cmd §a"; done
+        r=§(_mdx_raw ask "§cmd")
+        case §r in PW|SET) _mdx_auth "§cmd" && r=§(_mdx_raw ask "§cmd");; esac
+        [ "§r" = OK ] || { echo "mackshell: §n was not confirmed; not run." >&2; exit 126; }
+        exec "§bin" "§@"
+    """.trimIndent() + "\n").replace('§', '$')
 
     private fun rc(port: Int, token: String) = """
         export MDX_PORT=$port MDX_TOKEN=$token
@@ -68,13 +67,16 @@ object MdxShell {
         for _w in $words; do _mdxw[${'$'}_w]=1; done
         typeset -g _mdx_busy=
         _mdx_hit() { local w; for w in ${'$'}{(s: :)${'$'}{1//[^A-Za-z0-9_.\/-]/ }}; do [[ -n ${'$'}{_mdxw[${'$'}{w:t}]} ]] && return 0; done; return 1 }
+        ${MdxClient.ZSH_AUTH}
         _mdx_line() {
-          local c=${'$'}1 n r
+          local c=${'$'}1 r
           [[ -n ${'$'}MDX_PORT && -n ${'$'}MDX_TOKEN ]] || return 1
-          n=${'$'}(print -rn -- ${'$'}c | wc -c); n=${'$'}{n// /}
-          r=${'$'}(printf '%s line - %s
-%s' ${'$'}MDX_TOKEN ${'$'}n ${'$'}c | nc 127.0.0.1 ${'$'}MDX_PORT 2>/dev/null)
-          [[ ${'$'}r == OK ]]
+          r=${'$'}(_mdx_raw line "${'$'}c")
+          case ${'$'}r in
+            OK) return 0;;
+            PW|SET) _mdx_auth "${'$'}c" || return 1; r=${'$'}(_mdx_raw line "${'$'}c"); [[ ${'$'}r == OK ]];;
+            *) return 1;;
+          esac
         }
         TRAPDEBUG() {
           [[ -n ${'$'}_mdx_busy ]] && return 0
@@ -83,6 +85,7 @@ object MdxShell {
           if ! _mdx_line "${'$'}ZSH_DEBUG_CMD"; then print -u2 "mackshell: not confirmed; not run."; _mdx_busy=; return 2; fi
           _mdx_busy=
         }
+        mdx() { [[ ${'$'}1 == passwd ]] && _mdx_passwd || print -u2 "mdx: here only 'mdx passwd' is available" }
         setopt debug_before_cmd
         cd ${'$'}HOME 2>/dev/null
         print "MackShell - shell-level access (uid 2000). Sensitive commands ask for your password; everything is logged. Type exit to leave."

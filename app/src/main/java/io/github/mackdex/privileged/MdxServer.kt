@@ -13,21 +13,18 @@ import java.util.concurrent.Executors
 
 /**
  * The other end of `sudo` and `mdx` in MackDex's normal terminal. The shell there runs with MackDex's
- * own permissions; `sudo pm list packages` makes it call this server, which asks the person (the
- * [Host]), and only on a yes runs the command at shell level through the helper and streams the output
- * back. A fresh random token per terminal window is handed to that window's shell through its
+ * own permissions; `sudo pm list packages` makes it call this server. The terminal itself asks for the
+ * MackShell password (typed hidden, like sudo) and sends it here to be checked ([SudoAuth]); only then
+ * is the command run at shell level through the helper and its output streamed back. A fresh random token per terminal window is handed to that window's shell through its
  * environment, so another app that finds the loopback port still cannot use it.
  */
 class MdxServer(private val context: Context, private val host: Host) {
     interface Host {
-        /** Asks the person; blocks (not on the main thread) until they answer. */
-        fun consent(command: String, risk: ShellGate.Risk): Boolean
         fun openShell()
     }
 
     private val token = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
     private val pool = Executors.newFixedThreadPool(4) { r -> Thread(r, "MackDex-mdx").apply { isDaemon = true } }
-    private val ask = Any()
     @Volatile private var server: ServerSocket? = null
 
     val port: Int get() = server?.localPort ?: 0
@@ -73,7 +70,7 @@ class MdxServer(private val context: Context, private val host: Host) {
                 val verb = parts[1]
                 val len = parts[3].toIntOrNull() ?: return
                 if (len < 0 || len > 8192) return
-                val exitFile = File(if (verb == "ask" || verb == "line") "${context.cacheDir.path}/ignored" else parts[2])
+                val exitFile = File(if (verb in ignoredExit) "${context.cacheDir.path}/ignored" else parts[2])
                 val cache = context.cacheDir.canonicalFile
                 if (!exitFile.canonicalFile.path.startsWith(cache.path + "/")) return   // only a file in MackDex's cache
                 val cmd = ByteArray(len).also { var o = 0; while (o < len) { val n = input.read(it, o, len - o); if (n < 0) return; o += n } }
@@ -85,17 +82,38 @@ class MdxServer(private val context: Context, private val host: Host) {
 
                 when (verb) {
                     "log" -> { say(logQuery(cmd) + "\n"); done(0) }
+                    // Does this command need the password? OK, PW (ask for it) or SET (no password exists yet).
+                    "need" -> say(need(cmd) + "\n")
+                    "setpw" -> say(if (cmd.length >= SudoAuth.MIN_LENGTH && SudoAuth.setFirst(context, cmd)) "OK\n" else "NO\n")
+                    "chpw" -> {
+                        val i = cmd.indexOf('\n')
+                        val r = if (i < 0) SudoAuth.Result.Bad(0) else SudoAuth.change(context, cmd.substring(0, i), cmd.substring(i + 1))
+                        if (r is SudoAuth.Result.Ok) ShellGate.audit(context, "sudo", "PASSWD")
+                        say(answer(r) + "\n")
+                    }
+                    // Body: the password, a newline, the command it is for. A good password opens the five-minute window,
+                    // or (for dangerous commands) is good for exactly that command, once, within ten seconds.
+                    "authpw" -> {
+                        val i = cmd.indexOf('\n')
+                        val r = if (i < 0) SudoAuth.Result.Bad(0) else SudoAuth.verify(context, cmd.substring(0, i))
+                        if (r is SudoAuth.Result.Ok) allow(cmd.substring(i + 1))
+                        else ShellGate.audit(context, "sudo", "BADPW", cmd.substring(i + 1).take(200))
+                        say(answer(r) + "\n")
+                    }
+                    // From inside MackShell: "ask" comes from the wrapper programs, "line" from the zsh hook that sees
+                    // whatever was typed, full paths included. One word back: OK, PW or SET (then the client asks for the
+                    // password, sends "authpw", and repeats this).
                     "ask", "line" -> {
-                        // From inside MackShell: may this command run? "ask" comes from the wrappers, "line" from the
-                        // zsh hook that sees whatever was typed, full paths included. The answer is one word.
-                        val risk = ShellGate.risk(cmd)
                         val now = android.os.SystemClock.elapsedRealtime()
                         // A typed line the person just approved also covers the programs it starts (settings runs cmd settings).
                         val pre = verb == "ask" && now < lineOkUntil
-                        val yes = pre || synchronized(ask) { host.consent(cmd, risk) }
-                        if (!pre && (risk == ShellGate.Risk.DANGEROUS || !yes)) ShellGate.audit(context, "mackshell", if (yes) "ALLOWED!" else "REFUSED", cmd)
-                        if (yes && verb == "line") lineOkUntil = android.os.SystemClock.elapsedRealtime() + 6_000L
-                        say(if (yes) "OK\n" else "NO\n")
+                        val n = if (pre) "OK" else need(cmd)
+                        val r = if (n == "PW" && takeTicket(cmd)) "OK" else n
+                        if (r == "OK" && !pre) {
+                            if (ShellGate.risk(cmd) == ShellGate.Risk.DANGEROUS) ShellGate.audit(context, "mackshell", "ALLOWED!", cmd)
+                            if (verb == "line") lineOkUntil = android.os.SystemClock.elapsedRealtime() + 6_000L
+                        }
+                        say(r + "\n")
                     }
                     "forget" -> { ShellGate.forget(); say("mdx: confirmation forgotten; the next command asks again.\n"); ShellGate.audit(context, "sudo", "FORGET"); done(0) }
                     "shell" -> { host.openShell(); done(0) }
@@ -107,6 +125,37 @@ class MdxServer(private val context: Context, private val host: Host) {
 
     /** `mdx log [-a] [-n N] [word]`: arguments arrive shell-quoted (backslashes before special characters). */
     @Volatile private var lineOkUntil = 0L
+    private val ignoredExit = setOf("ask", "line", "need", "setpw", "chpw", "authpw")
+    private val tickets = HashMap<String, Long>()
+
+    private fun key(command: String) =
+        MessageDigest.getInstance("SHA-256").digest(command.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private fun need(cmd: String): String {
+        if (!SudoAuth.isSet(context)) return "SET"
+        return if (ShellGate.risk(cmd) == ShellGate.Risk.DANGEROUS || !ShellGate.isOpen()) "PW" else "OK"
+    }
+
+    /** A good password for [cmd]: open the window, or leave a one-use ticket for a dangerous command. */
+    private fun allow(cmd: String) {
+        if (ShellGate.risk(cmd) == ShellGate.Risk.DANGEROUS) synchronized(tickets) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            tickets.entries.removeAll { it.value < now }
+            tickets[key(cmd)] = now + 10_000L
+        } else ShellGate.grant()
+    }
+
+    private fun takeTicket(cmd: String): Boolean = synchronized(tickets) {
+        val t = tickets.remove(key(cmd)) ?: return false
+        android.os.SystemClock.elapsedRealtime() < t
+    }
+
+    private fun answer(r: SudoAuth.Result) = when (r) {
+        is SudoAuth.Result.Ok -> "OK"
+        is SudoAuth.Result.Bad -> "NO Sorry, try again."
+        is SudoAuth.Result.Locked -> "NO Too many wrong passwords; wait ${r.seconds} seconds."
+        SudoAuth.Result.NotSet -> "NO No password is set yet."
+    }
 
     private fun logQuery(args: String): String {
         val words = args.trim().split(Regex("""\s+""")).filter { it.isNotEmpty() }.map { it.replace(Regex("""['"\\]"""), "") }
@@ -127,10 +176,9 @@ class MdxServer(private val context: Context, private val host: Host) {
         fun say(t: String) { try { out.write(t.toByteArray()); out.flush() } catch (_: Exception) {} }
         if (cmd.isBlank()) { say("usage: sudo <command>\n"); done(2); return }
         val risk = ShellGate.risk(cmd)
-        val yes = synchronized(ask) { host.consent(cmd, risk) }
-        if (!yes) {
+        if (need(cmd) != "OK" && !takeTicket(cmd)) {
             ShellGate.audit(context, "sudo", "DENIED", cmd)
-            say("sudo: not confirmed; nothing was run.\n"); done(1); return
+            say("sudo: no valid password for this command; nothing was run.\n"); done(1); return
         }
         ShellGate.audit(context, "sudo", if (risk == ShellGate.Risk.DANGEROUS) "RUN!" else "RUN", cmd)
         val code = try {

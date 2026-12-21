@@ -76,6 +76,7 @@ object ZshSetup {
             alias ...='cd ../..'
             # sudo / mdx: run a command at shell level, after MackDex asks you (see docs). Without them, this
             # terminal has only MackDex's own permissions.
+            ${io.github.mackdex.privileged.MdxClient.ZSH_AUTH}
             _mdx_call() {
               [[ -n ${'$'}MDX_PORT ]] || { print -u2 "mdx: not available in this window"; return 127 }
               local verb=${'$'}1; shift
@@ -83,7 +84,7 @@ object ZshSetup {
               local ef=${'$'}{TMPDIR:-/data/local/tmp}/.mdx-exit.${'$'}${'$'}.${'$'}RANDOM
               : > ${'$'}ef
               local len=${'$'}(printf %s "${'$'}cmd" | LC_ALL=C wc -c); len=${'$'}{len//[^0-9]/}
-              [[ ${'$'}verb == run ]] && print -u2 "[sudo] waiting for your confirmation in MackDex..."
+              [[ ${'$'}verb == run ]] && { _mdx_auth "${'$'}cmd" || return 1 }
               # The request goes out and the connection stays open until the command is done, so that Ctrl+C
               # (which ends nc) tells MackDex to stop the command. The feeder ends when the done marker appears.
               {
@@ -98,9 +99,9 @@ object ZshSetup {
               local rc=${'$'}(<${'$'}ef 2>/dev/null); rm -f ${'$'}ef
               return ${'$'}{rc:-1}
             }
-            _mdx_help() { print -u2 "usage: ${'$'}1 <command>   run at shell level (asks you first)\n       ${'$'}1 -k          forget the confirmation\n       ${'$'}1 -i          open MackShell (interactive shell level)\n       ${'$'}1 log [-a] [-n N] [word]   show what ran at shell level"; }
+            _mdx_help() { print -u2 "usage: ${'$'}1 <command>   run at shell level (asks for your password)\n       ${'$'}1 -k          forget the password (ask again)\n       ${'$'}1 passwd      set or change the password\n       ${'$'}1 -i          open MackShell (interactive shell level)\n       ${'$'}1 log [-a] [-n N] [word]   show what ran at shell level"; }
             sudo() { case ${'$'}1 in -k) _mdx_call forget;; -i|-s) _mdx_call shell;; -h|--help|'') _mdx_help sudo; return 2;; --) shift; _mdx_call run "${'$'}@";; *) _mdx_call run "${'$'}@";; esac }
-            mdx() { case ${'$'}1 in log) shift; _mdx_call log "${'$'}@";; -k|forget) _mdx_call forget;; -i|shell) _mdx_call shell;; -h|--help|help|'') _mdx_help mdx; return 2;; run) shift; _mdx_call run "${'$'}@";; *) _mdx_call run "${'$'}@";; esac }
+            mdx() { case ${'$'}1 in log) shift; _mdx_call log "${'$'}@";; -k|forget) _mdx_call forget;; -i|shell) _mdx_call shell;; passwd) _mdx_passwd;; -h|--help|help|'') _mdx_help mdx; return 2;; run) shift; _mdx_call run "${'$'}@";; *) _mdx_call run "${'$'}@";; esac }
             [ -f ${'$'}HOME/.zshrc.local ] && . ${'$'}HOME/.zshrc.local
             """.trimIndent() + "\n"
         )
