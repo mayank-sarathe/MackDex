@@ -43,6 +43,12 @@
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
+            android:key="desktop_force_landscape"
+            android:summary="@string/force_landscape_summary"
+            android:title="@string/force_landscape_title" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
             android:key="reserve_dock_space"
             android:summary="@string/reserve_dock_space_summary"
             android:title="@string/reserve_dock_space_title" />

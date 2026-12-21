@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Desktop mode holds the screen in landscape (a new switch, on by default, in Dock settings): auto-rotate is turned off and the screen turned to landscape when desktop mode starts, even on a phone, and your own rotation setting comes back when it ends or if MackDex is uninstalled.
+- On a phone, desktop mode keeps gesture navigation instead of switching to the three buttons, so no system buttons appear at the side in landscape; the dock stays pinned since no strip is reserved for it. Tablets are unchanged.
 - Tested on a Samsung Galaxy S24 (One UI, Android 17), phone screen:
   - The notification shade and quick settings no longer close the moment they open (One UI reports them as a window of its own launcher, which MackDex took for the stock home screen coming back).
   - Desktop mode now remembers the exact navigation-bar overlay in use and puts that one back, so other makers' gesture styles are restored as they were.

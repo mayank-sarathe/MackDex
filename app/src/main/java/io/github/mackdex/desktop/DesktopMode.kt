@@ -31,6 +31,10 @@ object DesktopMode {
     // and does not turn them back on afterwards, so the value is saved and put back.
     private const val XIAOMI_GESTURES = "force_fsg_nav_bar"
     private const val KEY_RESERVE_DOCK = "reserve_dock_space"
+    private const val KEY_FORCE_LANDSCAPE = "desktop_force_landscape"
+    private const val KEY_ROTATION_SAVED = "desktop_mode_rotation_saved"
+    private const val KEY_PREVIOUS_AUTO_ROTATE = "desktop_mode_previous_auto_rotate"
+    private const val KEY_PREVIOUS_USER_ROTATION = "desktop_mode_previous_user_rotation"
     private const val GESTURE_SETTLE_MS = 1_500L
     private const val GESTURE_ATTEMPTS = 3
 
@@ -48,6 +52,44 @@ object DesktopMode {
         object Success : Result()
         object NeedsShizuku : Result()
         data class Failure(val reason: String) : Result()
+    }
+
+    /** A phone-sized screen. Button navigation there puts system buttons at the side in landscape, so phones stay on gestures. */
+    private fun isPhone(): Boolean = android.content.res.Resources.getSystem().configuration.smallestScreenWidthDp < 600
+
+    private fun reservesDock(prefs: android.content.SharedPreferences) = prefs.getBoolean(KEY_RESERVE_DOCK, true) && !isPhone()
+
+    /**
+     * A desktop is wide, so desktop mode turns auto-rotate off and holds the screen in landscape (the user's own rotation
+     * settings are saved the first time and put back when desktop mode ends).
+     */
+    private suspend fun holdLandscape(context: Context, prefs: android.content.SharedPreferences) {
+        if (!prefs.getBoolean(KEY_FORCE_LANDSCAPE, true)) return
+        val resolver = context.contentResolver
+        if (!prefs.getBoolean(KEY_ROTATION_SAVED, false)) {
+            prefs.edit {
+                putBoolean(KEY_ROTATION_SAVED, true)
+                putInt(KEY_PREVIOUS_AUTO_ROTATE, Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 1))
+                putInt(KEY_PREVIOUS_USER_ROTATION, Settings.System.getInt(resolver, Settings.System.USER_ROTATION, 0))
+            }
+        }
+        val display = (context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
+            .getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: return
+        val size = android.graphics.Point().also { @Suppress("DEPRECATION") display.getRealSize(it) }
+        // Already wide: keep the way it is held. Tall: turn it a quarter.
+        val rotation = if (size.x >= size.y) display.rotation else (display.rotation + 1) % 4
+        ShizukuManager.exec("settings put system accelerometer_rotation 0; settings put system user_rotation $rotation")
+        // Also written where the helper can read it, so an uninstall while desktop mode is on gives rotation back too.
+        val auto = prefs.getInt(KEY_PREVIOUS_AUTO_ROTATE, 1); val user = prefs.getInt(KEY_PREVIOUS_USER_ROTATION, 0)
+        ShizukuManager.exec("printf '%s\\n' 'autorot=$auto' 'userrot=$user' >> ${restoreFile(context)}")
+    }
+
+    private suspend fun releaseLandscape(context: Context, prefs: android.content.SharedPreferences) {
+        if (!prefs.getBoolean(KEY_ROTATION_SAVED, false)) return
+        val user = prefs.getInt(KEY_PREVIOUS_USER_ROTATION, 0)
+        val auto = prefs.getInt(KEY_PREVIOUS_AUTO_ROTATE, 1)
+        ShizukuManager.exec("settings put system user_rotation $user; settings put system accelerometer_rotation $auto")
+        prefs.edit { remove(KEY_ROTATION_SAVED); remove(KEY_PREVIOUS_AUTO_ROTATE); remove(KEY_PREVIOUS_USER_ROTATION) }
     }
 
     fun isOn(context: Context): Boolean = currentHome(context)?.packageName == context.packageName
@@ -85,7 +127,7 @@ object DesktopMode {
 
         val mine = ComponentName(context, LauncherActivity::class.java)
         setHome(context, mine)?.let { return it }
-        if (prefs.getBoolean(KEY_RESERVE_DOCK, true)) {
+        if (reservesDock(prefs)) {
             if (gestures != null) useButtonNavigation(context, gestures)
             else if (navMode != null) useStockButtonNavigation(context, navMode)
         } else keepGestures(context, gestures)
@@ -95,6 +137,7 @@ object DesktopMode {
             Log.w(TAG, "Could not start the dock service", e)
             return Result.Failure("MackDex is now the home screen, but the dock could not be started: ${e.message}")
         }
+        holdLandscape(context, prefs)
         goHome(context)
         return Result.Success
     }
@@ -114,6 +157,7 @@ object DesktopMode {
         keepGestures(context, prefs.getInt(KEY_PREVIOUS_GESTURES, -1).takeIf { it >= 0 })
         restoreStockNavigation(prefs.getInt(KEY_PREVIOUS_NAV_MODE, -1).takeIf { it >= 0 }, prefs.getString(KEY_PREVIOUS_NAV_OVERLAY, null))
         prefs.edit { remove(KEY_NAV_SAVED); remove(KEY_PREVIOUS_GESTURES); remove(KEY_PREVIOUS_NAV_MODE); remove(KEY_PREVIOUS_NAV_OVERLAY) }
+        releaseLandscape(context, prefs)
         ShizukuManager.exec("rm -f ${restoreFile(context)}")
         try {
             DeviceUtils.disableService(context)
@@ -133,7 +177,7 @@ object DesktopMode {
     suspend fun keepDockClear(context: Context) {
         if (!isOn(context) || !ShizukuManager.hasPermission) return
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        if (!prefs.getBoolean(KEY_RESERVE_DOCK, true)) return
+        if (!reservesDock(prefs)) return
         if (DeviceProfile.isXiaomi) {
             if (readGestures(context) == 1) useButtonNavigationNow()
         } else if (readNavMode(context) == NAV_GESTURE) setNavigationOverlay(OVERLAY_THREE_BUTTON)
@@ -165,8 +209,8 @@ object DesktopMode {
                 else -> OVERLAY_THREE_BUTTON
             }))
         }
-        if (lines.isEmpty()) return
-        ShizukuManager.exec("printf '%s\\n' ${lines.joinToString(" ") { "'$it'" }} > ${restoreFile(context)}")
+        // An empty file is still written: the rotation lines are appended to it afterwards.
+        ShizukuManager.exec("printf '%s\\n' ${lines.joinToString(" ") { "'$it'" }.ifEmpty { "''" }} > ${restoreFile(context)}")
     }
 
     /** Xiaomi's own full-screen-gesture switch. Null on every other device. */

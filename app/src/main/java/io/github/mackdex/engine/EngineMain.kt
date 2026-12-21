@@ -228,6 +228,9 @@ object EngineMain {
         val fsg = lines.firstOrNull { it.startsWith("fsg=") }?.removePrefix("fsg=")?.trim()?.toIntOrNull()
         val overlay = lines.firstOrNull { it.startsWith("overlay=") }?.removePrefix("overlay=")?.trim()
             ?.takeIf { it.startsWith("com.android.internal.systemui.navbar.") && it.all { c -> c.isLetterOrDigit() || c == '.' } }
+        val autoRot = lines.firstOrNull { it.startsWith("autorot=") }?.removePrefix("autorot=")?.trim()?.toIntOrNull()?.takeIf { it in 0..1 }
+        val userRot = lines.firstOrNull { it.startsWith("userrot=") }?.removePrefix("userrot=")?.trim()?.toIntOrNull()?.takeIf { it in 0..3 }
+        if (autoRot != null && userRot != null) { sh("settings put system user_rotation $userRot"); sh("settings put system accelerometer_rotation $autoRot") }
         System.err.println("MackDex was uninstalled; restoring navigation (fsg=$fsg overlay=$overlay)")
         repeat(4) {
             if (fsg != null && sh("settings get global force_fsg_nav_bar") != fsg.toString()) sh("settings put global force_fsg_nav_bar $fsg")

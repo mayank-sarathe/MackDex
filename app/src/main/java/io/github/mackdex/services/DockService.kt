@@ -1539,9 +1539,16 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             showDock()
     }
 
+    /**
+     * Desktop mode on a phone stays on gesture navigation (no system buttons at the side), so no strip is reserved
+     * for the dock. A desktop always shows its taskbar, so it is kept pinned instead of sliding away.
+     */
+    private fun phoneDesktop() = !dockInReservedStrip && DesktopMode.isOn(this) &&
+        android.content.res.Resources.getSystem().configuration.smallestScreenWidthDp < 600
+
     private fun unpinDock() {
         // Its space is reserved, so hiding it would only leave an empty strip.
-        if (dockInReservedStrip) return
+        if (dockInReservedStrip || phoneDesktop()) return
         pinBtn.setImageResource(R.drawable.ic_unpin)
         isPinned = false
         if (dockLayout.isVisible)
@@ -2748,6 +2755,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             dockLayoutParams.gravity = Gravity.BOTTOM or Gravity.START
         }
         dockWindowManager().addView(dock, dockLayoutParams)
+        if (phoneDesktop()) dockHandler.post { pinDock() }
         dock!!.findViewById<View>(R.id.tray_clipboard).setOnClickListener { toggleClipboard() }
         applyClipboardIcon()
         // ChromeOS used to show a files button here that opened the same shelf of pinned items as the clipboard

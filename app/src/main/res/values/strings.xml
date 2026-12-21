@@ -491,6 +491,8 @@
     <string name="win_close">Close</string>
     <string name="win_needs_shizuku">This window button needs MackDex advanced access. Pair it in MackDex settings.</string>
     <string name="win_cannot_float">This app cannot be switched to a window</string>
+    <string name="force_landscape_title">Hold the screen in landscape</string>
+    <string name="force_landscape_summary">A desktop is wide: while desktop mode is on, the screen is held in landscape even when auto-rotate is off, and your own rotation setting comes back when it ends.</string>
     <string name="reserve_dock_space_title">Keep apps clear of the dock</string>
     <string name="reserve_dock_space_summary">Desktop mode uses button navigation and puts the dock in the strip Android keeps free at the bottom, so apps end above it. Takes effect the next time desktop mode is turned on.</string>
     <string name="win_recents">Recent Apps</string>
