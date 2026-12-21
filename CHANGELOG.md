@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Found in stress tests on the S24: turning desktop mode on and off quickly could leave auto-rotate off afterwards (a second switch started before the first had finished); switches now queue one after the other. Samsung also turns auto-rotate back on whenever an app opens, which let the screen swing back to portrait; desktop mode now puts the landscape hold back at once (unless you changed rotation yourself in the control panel).
 - Desktop mode holds the screen in landscape (a new switch, on by default, in Dock settings): auto-rotate is turned off and the screen turned to landscape when desktop mode starts, even on a phone, and your own rotation setting comes back when it ends or if MackDex is uninstalled.
 - On a phone, desktop mode keeps gesture navigation instead of switching to the three buttons, so no system buttons appear at the side in landscape; the dock stays pinned since no strip is reserved for it. Tablets are unchanged.
 - Tested on a Samsung Galaxy S24 (One UI, Android 17), phone screen:

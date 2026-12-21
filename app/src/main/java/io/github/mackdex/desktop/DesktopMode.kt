@@ -14,6 +14,7 @@ import io.github.mackdex.privileged.ShizukuManager
 import io.github.mackdex.utils.DeviceProfile
 import io.github.mackdex.utils.DeviceUtils
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Switches the device between desktop mode (MackDex is the home screen and the dock runs)
@@ -84,6 +85,29 @@ object DesktopMode {
         ShizukuManager.exec("printf '%s\\n' 'autorot=$auto' 'userrot=$user' >> ${restoreFile(context)}")
     }
 
+    /** True once the user changed rotation themselves in desktop mode (the rotation switch in the panel): then it is left alone. */
+    @Volatile private var rotationOverride = false
+    private var lastRotationKeep = 0L
+
+    fun userChoseRotation() { rotationOverride = true }
+
+    /**
+     * Some systems (Samsung One UI) switch auto-rotate back on as soon as an app opens. While desktop mode is on and the
+     * landscape hold is wanted, put it back; at most once a second, and never against the user's own choice.
+     */
+    suspend fun keepLandscape(context: Context) {
+        if (rotationOverride || !isOn(context) || !ShizukuManager.hasPermission) return
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        if (!prefs.getBoolean(KEY_FORCE_LANDSCAPE, true) || !prefs.getBoolean(KEY_ROTATION_SAVED, false)) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastRotationKeep < 1_000) return
+        lastRotationKeep = now
+        val resolver = context.contentResolver
+        if (Settings.System.getInt(resolver, Settings.System.ACCELEROMETER_ROTATION, 0) == 0) return
+        Log.i(TAG, "Auto-rotate was switched back on during desktop mode; holding landscape again")
+        holdLandscape(context, prefs)
+    }
+
     private suspend fun releaseLandscape(context: Context, prefs: android.content.SharedPreferences) {
         if (!prefs.getBoolean(KEY_ROTATION_SAVED, false)) return
         val user = prefs.getInt(KEY_PREVIOUS_USER_ROTATION, 0)
@@ -94,10 +118,19 @@ object DesktopMode {
 
     fun isOn(context: Context): Boolean = currentHome(context)?.packageName == context.packageName
 
-    suspend fun toggle(context: Context): Result =
-        if (isOn(context)) disable(context) else enable(context)
+    /** Switching on and off never overlap: a second tap while one is running waits, then acts on the state that results. */
+    private val switching = kotlinx.coroutines.sync.Mutex()
 
-    suspend fun enable(context: Context): Result {
+    suspend fun toggle(context: Context): Result = switching.withLock {
+        if (isOn(context)) disableNow(context) else enableNow(context)
+    }
+
+    suspend fun enable(context: Context): Result = switching.withLock { enableNow(context) }
+
+    suspend fun disable(context: Context): Result = switching.withLock { disableNow(context) }
+
+    private suspend fun enableNow(context: Context): Result {
+        rotationOverride = false
         if (!ShizukuManager.hasPermission) return Result.NeedsShizuku
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         val previous = currentHome(context)?.takeIf { it.packageName != context.packageName }
@@ -142,7 +175,7 @@ object DesktopMode {
         return Result.Success
     }
 
-    suspend fun disable(context: Context): Result {
+    private suspend fun disableNow(context: Context): Result {
         if (!ShizukuManager.hasPermission) return Result.NeedsShizuku
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         val previous = prefs.getString(KEY_PREVIOUS_HOME, null)

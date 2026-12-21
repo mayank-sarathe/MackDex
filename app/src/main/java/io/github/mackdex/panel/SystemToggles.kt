@@ -78,6 +78,8 @@ object SystemToggles {
 
     /** Flips [toggle] and returns true only once the system reports the new state. */
     suspend fun set(context: Context, toggle: SystemToggle, on: Boolean): Boolean {
+        // The user's own rotation choice in desktop mode stands: the landscape hold stops fighting it.
+        if (toggle == SystemToggle.ROTATION_LOCK) io.github.mackdex.desktop.DesktopMode.userChoseRotation()
         if (toggle == SystemToggle.NIGHT_LIGHT && putNightLight(context, on))
             return awaitState(context, toggle, on)
         if (!ShizukuManager.hasPermission) {

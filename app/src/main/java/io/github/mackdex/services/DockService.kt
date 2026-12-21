@@ -326,6 +326,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private var topBarHeight = 0
     private var lockStateReceiver: BroadcastReceiver? = null
     private var navModeObserver: ContentObserver? = null
+    private var rotationObserver: ContentObserver? = null
     @Volatile private var serviceStopped = false
     /**
      * Number settings are stored as text the user typed. A value that is empty or not a number
@@ -2383,6 +2384,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         ownReceivers.clear()
         release("clipboard") { if (clipboardStarted) clipboardHistory.stop() }
         release("navigation observer") { navModeObserver?.let { contentResolver.unregisterContentObserver(it) }; navModeObserver = null }
+        release("rotation observer") { rotationObserver?.let { contentResolver.unregisterContentObserver(it) }; rotationObserver = null }
         release("preference listener") { sharedPreferences.unregisterOnSharedPreferenceChangeListener(this) }
         release("lock receiver") { lockStateReceiver?.let { unregisterReceiver(it) }; lockStateReceiver = null }
         release("battery receiver") { if (::batteryReceiver.isInitialized) unregisterReceiver(batteryReceiver) }
@@ -2812,6 +2814,17 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
         navModeObserver = observer
         contentResolver.registerContentObserver(Settings.Secure.getUriFor("navigation_mode"), false, observer)
+        val rotationObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                if (serviceStopped) return
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    kotlinx.coroutines.delay(400)
+                    io.github.mackdex.desktop.DesktopMode.keepLandscape(context)
+                }
+            }
+        }
+        this.rotationObserver = rotationObserver
+        contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.ACCELEROMETER_ROTATION), false, rotationObserver)
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 val unlocked = intent.action == Intent.ACTION_USER_PRESENT
