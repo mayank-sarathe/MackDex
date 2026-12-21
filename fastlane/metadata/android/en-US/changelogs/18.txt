@@ -1,0 +1,1 @@
+Fixed: a rare crash when MackDex's accessibility service was switched off at the moment the navigation style changed (a queued rebuild of the dock found its windows gone). It now skips the rebuild and recovers.

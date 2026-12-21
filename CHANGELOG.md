@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.6 (2026-12-21)
+
+- Fixed a crash found by a stress test on the tablet: switching the accessibility service off while a navigation change had queued a rebuild of the dock threw a BadTokenException. The rebuild is now skipped and MackDex recovers (checked by repeating the change three times).
+
 ## 0.3.5 (2026-12-21)
 
 - Tested on the S24 in landscape: the ChromeOS and Windows 11 taskbars, which keep the apps in the middle, now make room for at least four apps by hiding tray items first, and a list that has to scroll shows whole icons instead of a half one at the edge.

@@ -3111,8 +3111,17 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun restartUI() {
+        if (serviceStopped) return
         removeAllViews()
-        createViews()
+        try {
+            createViews()
+        } catch (e: android.view.WindowManager.BadTokenException) {
+            // The accessibility service was switched off or unbound while a rebuild was queued (a navigation change, a
+            // permission revoked): its windows are gone for good, so there is nothing to rebuild.
+            Log.w("MackDex/Dock", "Rebuild skipped: the service is no longer connected", e)
+            try { removeAllViews() } catch (_: Exception) {}
+            return
+        }
         updateBatteryBtn()
         if (dockInReservedStrip || sharedPreferences.getBoolean("pin_dock", true))
             pinDock()
