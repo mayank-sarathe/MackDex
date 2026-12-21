@@ -121,10 +121,12 @@ class NotificationCenter(
         bindDoNotDisturb(view.findViewById(R.id.nc_dnd), newScope)
 
         val today = LocalDate.now()
-        view.findViewById<TextView>(R.id.nc_weekday).text =
-            today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
-        view.findViewById<TextView>(R.id.nc_date).text =
-            today.format(DateTimeFormatter.ofPattern("MMMM d yyyy", Locale.getDefault()))
+        fun paintDate() {
+            val now = LocalDate.now()
+            view.findViewById<TextView>(R.id.nc_weekday).text = now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+            view.findViewById<TextView>(R.id.nc_date).text = now.format(DateTimeFormatter.ofPattern("MMMM d yyyy", Locale.getDefault()))
+        }
+        paintDate()
 
         refreshNotifications()
         showMonth(shownMonth)
@@ -134,8 +136,17 @@ class NotificationCenter(
 
         val clocks = view.findViewById<LinearLayout>(R.id.nc_clocks)
         newScope.launch {
+            var shownDay = today
             while (isActive) {
                 showClocks(clocks)
+                // Past midnight the heading, the month and the day's events move on without reopening the panel.
+                val now = LocalDate.now()
+                if (now != shownDay) {
+                    shownDay = now
+                    paintDate()
+                    showMonth(YearMonth.from(now).also { shownMonth = it })
+                    showEvents(view.findViewById(R.id.nc_events), now, newScope)
+                }
                 delay(CLOCK_REFRESH_MS)
             }
         }

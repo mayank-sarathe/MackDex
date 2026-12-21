@@ -626,19 +626,26 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
 
-        val filter = IntentFilter(Intent.ACTION_PACKAGE_FULLY_REMOVED)
-        filter.addDataScheme("package")
-        val removedReceiver = object : BroadcastReceiver() {
-            override fun onReceive(
-                context: Context?,
-                intent: Intent?
-            ) {
-                loadPinnedApps()
-                updateRunningTasks()
+        // Apps come and go: installing, updating, removing or switching a work profile on or off must show up in
+        // the launcher, the start menu, Spotlight and the dock without restarting anything.
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED); addAction(Intent.ACTION_PACKAGE_FULLY_REMOVED)
+            addDataScheme("package")
+        }
+        val profileFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE); addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
+            addAction(Intent.ACTION_PROFILE_ADDED); addAction(Intent.ACTION_PROFILE_REMOVED)
+        }
+        val appsChangedReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                dockHandler.removeCallbacks(appsChanged)
+                dockHandler.postDelayed(appsChanged, 800)
             }
         }
-        ownReceivers += removedReceiver
-        ContextCompat.registerReceiver(this, removedReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        ownReceivers += appsChangedReceiver
+        ContextCompat.registerReceiver(this, appsChangedReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(this, appsChangedReceiver, profileFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
 
         displayListener = object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(displayId: Int) {
@@ -1632,6 +1639,17 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private var spotlightApps: List<App>? = null
+
+    /** Runs a moment after the last install, update, removal or profile change. */
+    private val appsChanged = Runnable {
+        if (serviceStopped || !::context.isInitialized || dock == null) return@Runnable
+        Log.i("MackDex/Apps", "Installed apps changed: refreshing the launcher lists")
+        AppUtils.clearIconCache()
+        spotlightApps = null
+        loadPinnedApps()
+        updateRunningTasks()
+        drawer.update()
+    }
     private val spotlight by lazy {
         io.github.mackdex.spotlight.Spotlight(
             context, windowManager,
@@ -1954,6 +1972,9 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        val look = (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) to newConfig.locales.toLanguageTags()
+        val lookChanged = lastLook != null && lastLook != look
+        lastLook = look
         orientation = newConfig.orientation
         orientationValue =
             if (orientation == Configuration.ORIENTATION_PORTRAIT) "" else "_landscape"
@@ -1961,13 +1982,20 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         // connected (right after the app was killed and restarted). There is no dock to update
         // then, and touching it crashed the process, twice in a row, before the desktop came back.
         if (serviceStopped || !::context.isInitialized || dock == null) return
+        // Dark or light mode and the language change what every panel shows, so they are drawn again from scratch.
+        if (lookChanged) { restartUI(); return }
         updateRunningTasks()
         updateNavigationBar()
         updateQuickSettings()
         updateBatteryBtn()
+        // Open panels were laid out for the old size: they are closed instead of left half off the screen.
+        hideFlyouts(); controlPanel?.hide(); notificationCenter?.hide()
+        if (spotlight.isShowing) spotlight.hide()
         if (appMenuVisible)
             hideAppMenu()
     }
+
+    private var lastLook: Pair<Int, String>? = null
 
     private fun updateDockShape() {
         dockLayout.setBackgroundResource(

@@ -310,7 +310,7 @@ class Win10StartMenu(
             Tile("date", "date", "wide", 0), Tile("clock", "clock", "medium", 0), Tile("weather", "weather", "wide", 0)
         )
         val pinned = AppUtils.getPinnedApps(context, AppUtils.PINNED_LIST)
-        (if (pinned.isNotEmpty()) pinned else apps).take(12).forEach { list.add(Tile("app", it.packageName, "medium", 1)) }
+        (if (pinned.isNotEmpty()) pinned.take(12) else AppUtils.suggestedPinned(context, apps, 12)).forEach { list.add(Tile("app", it.packageName, "medium", 1)) }
         return list
     }
 
@@ -461,7 +461,8 @@ class Win10StartMenu(
         val tick = object : Runnable {
             override fun run() {
                 if (!view.isAttachedToWindow && view.parent == null) return
-                text.text = java.time.LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm\na", Locale.getDefault()))
+                val pattern = if (android.text.format.DateFormat.is24HourFormat(context)) "H:mm" else "h:mm\na"
+                text.text = java.time.LocalTime.now().format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
                 view.postDelayed(this, 15_000)
             }
         }
@@ -476,17 +477,28 @@ class Win10StartMenu(
         val place = TextView(context).apply { setTextColor(0xFFE0F0FF.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f) }
         column.addView(temp); column.addView(place)
         view.addView(column)
-        CoroutineScope(Dispatchers.Main).launch {
-            when (val state = Weather.load(context)) {
-                is Weather.State.Ready -> {
-                    val hour = state.forecast.hours.first()
-                    temp.text = "${hour.temperature}°"
-                    place.text = state.forecast.place
+        // The temperature now (not the next hour's), looked up again every ten minutes while the menu is open and
+        // again soon after a failure, so a tile that came up without a network recovers by itself.
+        val load = object : Runnable {
+            override fun run() {
+                if (!view.isAttachedToWindow && view.parent == null) return
+                val self = this
+                CoroutineScope(Dispatchers.Main).launch {
+                    var next = 10 * 60_000L
+                    when (val state = Weather.load(context)) {
+                        is Weather.State.Ready -> {
+                            val hour = state.forecast.current ?: state.forecast.hours.first()
+                            temp.text = "${hour.temperature}°"
+                            place.text = state.forecast.place
+                        }
+                        Weather.State.Off, Weather.State.NoCity -> { temp.text = context.getString(R.string.win10_weather); place.text = context.getString(R.string.win10_weather_off) }
+                        Weather.State.Unavailable -> { temp.text = context.getString(R.string.win10_weather); place.text = context.getString(R.string.win10_weather_failed); next = 30_000L }
+                    }
+                    view.postDelayed(self, next)
                 }
-                Weather.State.Off, Weather.State.NoCity -> { temp.text = context.getString(R.string.win10_weather); place.text = context.getString(R.string.win10_weather_off) }
-                Weather.State.Unavailable -> { temp.text = context.getString(R.string.win10_weather); place.text = context.getString(R.string.win10_weather_failed) }
             }
         }
+        view.post(load)
         view.setOnClickListener { apps.firstOrNull { it.name.contains("weather", true) }?.let { listener.onAppClicked(it, view) } }
     }
 

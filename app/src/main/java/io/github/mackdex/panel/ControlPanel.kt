@@ -244,7 +244,15 @@ class ControlPanel(
             if (win11) (if (autoBrightness()) style.tileOn else style.tileOff)
             else if (autoBrightness()) R.drawable.cc_icon_on else R.drawable.cc_icon_off
         )
-        val ringer = context.getSystemService(AudioManager::class.java).ringerMode
+        val audio = context.getSystemService(AudioManager::class.java)
+        val ringer = audio.ringerMode
+        // The sliders follow the hardware keys, the shade and other apps while the panel is open, but not a finger on them.
+        view.findViewById<SeekBar>(R.id.panel_volume)?.let { bar ->
+            if (!bar.isPressed) bar.progress = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        }
+        view.findViewById<SeekBar>(R.id.panel_brightness)?.let { bar ->
+            if (!bar.isPressed) bar.progress = Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, bar.progress)
+        }
         mapOf(
             R.id.panel_ring_normal to AudioManager.RINGER_MODE_NORMAL,
             R.id.panel_ring_vibrate to AudioManager.RINGER_MODE_VIBRATE,

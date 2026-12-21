@@ -340,7 +340,7 @@ class StartMenu(
 
     private fun pinned(): List<App> {
         val pinned = AppUtils.getPinnedApps(context, AppUtils.PINNED_LIST)
-        return if (pinned.isNotEmpty()) pinned.take(18) else apps.take(18)
+        return if (pinned.isNotEmpty()) pinned.take(18) else AppUtils.suggestedPinned(context, apps, 18)
     }
 
     private fun recentApps(): List<App> = try {

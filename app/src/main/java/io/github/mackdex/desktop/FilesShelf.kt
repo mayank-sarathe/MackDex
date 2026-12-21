@@ -53,6 +53,15 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
     private var host: LinearLayout? = null
     private var accessAsked = false
 
+    /** Follows the device's files while the cards are open: a new screenshot or download appears, a deleted file goes. */
+    private val observer = object : android.database.ContentObserver(main) {
+        override fun onChange(selfChange: Boolean) {
+            main.removeCallbacks(refresh)
+            main.postDelayed(refresh, 500)
+        }
+    }
+    private val refresh = Runnable { if (host != null) reload() }
+
     private fun dp(v: Int) = Utils.dpToPx(context, v)
     private val accent get() = WinStyle(layout()).accent
 
@@ -63,11 +72,19 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
         pinned = loadPinned()
         render()
         reload()
+        try {
+            context.contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, observer)
+        } catch (_: Exception) {}
         return column
     }
 
     /** Drops the view and stops waiting for results. */
-    fun release() { host = null; worker.shutdownNow() }
+    fun release() {
+        host = null
+        main.removeCallbacks(refresh)
+        try { context.contentResolver.unregisterContentObserver(observer) } catch (_: Exception) {}
+        worker.shutdownNow()
+    }
 
     // Reading the files -----------------------------------------------------------------------------
 
@@ -90,8 +107,11 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
         worker.execute {
             val recent = recentFiles(24)
             val shots = screenCaptures(3)
+            // A pinned file that has been deleted or moved since is let go rather than shown as a dead button.
+            val alive = pinned.filter { exists(it.uri) }
             main.post {
                 if (host == null) return@post
+                if (alive.size != pinned.size) { pinned = ArrayList(alive); savePinned() }
                 val keep = pinned.map { it.uri }.toSet()
                 suggested = recent.filter { it.uri !in keep }.take(4)
                 captures = shots
@@ -99,6 +119,10 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
             }
         }
     }
+
+    private fun exists(uri: Uri): Boolean = try {
+        context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { it.count > 0 } ?: true
+    } catch (_: SecurityException) { true } catch (_: Exception) { false }
 
     private fun recentFiles(limit: Int): List<FileEntry> = try {
         val base = MediaStore.Files.getContentUri("external")
@@ -232,7 +256,13 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
             head.setOnClickListener { suggestedOpen = !suggestedOpen; render() }
             addView(head)
             if (suggestedOpen) {
-                if (suggested.isEmpty()) addView(small(context.getString(if (hasAccess()) R.string.files_none else R.string.files_waiting), 0x99FFFFFF.toInt(), 12f).apply { setPadding(0, dp(4), 0, 0) })
+                if (suggested.isEmpty()) addView(small(context.getString(if (hasAccess()) R.string.files_none else R.string.files_waiting), 0x99FFFFFF.toInt(), 12f).apply {
+                    setPadding(0, dp(4), 0, 0)
+                    // Without access the hint is also the way to give it: it opens the all-files setting for MackDex.
+                    if (!hasAccess()) setOnClickListener {
+                        open(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                })
                 else addView(grid(suggested, false))
             }
         })

@@ -218,17 +218,30 @@ class WidgetCards(private val context: Context, private val accent: Int) {
     // Calendar ------------------------------------------------------------------------------------------
 
     private fun calendar(): View = column().apply {
-        val cal = java.util.Calendar.getInstance()
-        addView(text(android.text.format.DateFormat.format("MMMM yyyy", cal).toString().uppercase(), 12f, accent, true))
-        val first = (cal.clone() as java.util.Calendar).apply { set(java.util.Calendar.DAY_OF_MONTH, 1) }
-        val offset = (first.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
-        val days = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
-        val today = cal.get(java.util.Calendar.DAY_OF_MONTH)
-        val grid = android.widget.GridLayout(context).apply { columnCount = 7 }
-        listOf("M", "T", "W", "T", "F", "S", "S").forEach { grid.addView(cell(it, false, 0xFF909090.toInt())) }
-        repeat(offset) { grid.addView(cell("", false, 0)) }
-        for (d in 1..days) grid.addView(cell(d.toString(), d == today, Color.WHITE))
-        addView(grid, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) })
+        // Drawn again every minute, so the highlighted day and the month move on at midnight, and the week starts on the
+        // day (and the days are named in the language) the device is set to.
+        fun draw() {
+            removeAllViews()
+            val cal = java.util.Calendar.getInstance()
+            addView(text(android.text.format.DateFormat.format("MMMM yyyy", cal).toString().uppercase(), 12f, accent, true))
+            val firstDay = java.time.temporal.WeekFields.of(java.util.Locale.getDefault()).firstDayOfWeek
+            val first = (cal.clone() as java.util.Calendar).apply { set(java.util.Calendar.DAY_OF_MONTH, 1) }
+            // Calendar's Sunday is 1 and java.time's is 7: both are brought to a Monday-is-0 count.
+            val firstWeekday = (first.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7
+            val offset = (firstWeekday - (firstDay.value - 1) + 7) % 7
+            val days = cal.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+            val today = cal.get(java.util.Calendar.DAY_OF_MONTH)
+            val grid = android.widget.GridLayout(context).apply { columnCount = 7 }
+            for (i in 0 until 7) {
+                val day = firstDay.plus(i.toLong())
+                grid.addView(cell(day.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()), false, 0xFF909090.toInt()))
+            }
+            repeat(offset) { grid.addView(cell("", false, 0)) }
+            for (d in 1..days) grid.addView(cell(d.toString(), d == today, Color.WHITE))
+            addView(grid, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(6) })
+        }
+        draw()
+        refreshWhileShown(this, 60_000) { draw() }
     }
 
     private fun cell(value: String, today: Boolean, color: Int) = TextView(context).apply {

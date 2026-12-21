@@ -147,8 +147,10 @@ class TaskbarStyle(
             val inset = Utils.dpToPx(context, 4)
             host.recentBtn.setPadding(inset, inset, inset, inset)
             host.statusArea.background = null
-            host.dateTv.format12Hour = "h:mm a\nd/M/yyyy"
-            host.dateTv.format24Hour = "HH:mm\nd/M/yyyy"
+            // The date is written in the order and style of the device's language, not one fixed pattern.
+            val localDate = android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "yMd")
+            host.dateTv.format12Hour = "h:mm a\n$localDate"
+            host.dateTv.format24Hour = "HH:mm\n$localDate"
             host.dateTv.isSingleLine = false
             host.dateTv.setLines(2)
             host.dateTv.gravity = Gravity.END or Gravity.CENTER_VERTICAL

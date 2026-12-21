@@ -48,6 +48,35 @@ object AppUtils {
     /** Forgets the cached icons, for when the icon pack or theme changes. */
     fun clearIconCache() = iconCache.evictAll()
 
+    /**
+     * What to show as pinned before anything has been pinned: the apps that do the everyday jobs on this device
+     * (phone, browser, camera, messages, mail, photos, maps, music, calendar, contacts, calculator), as the system
+     * itself resolves them, instead of the first apps in alphabetical order.
+     */
+    fun suggestedPinned(context: Context, apps: List<App>, limit: Int): List<App> {
+        val pm = context.packageManager
+        val intents = listOf(
+            Intent(Intent.ACTION_DIAL), Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com")),
+            Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MESSAGING),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_EMAIL),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MAPS),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CONTACTS),
+            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR),
+            Intent(android.provider.Settings.ACTION_SETTINGS)
+        )
+        val chosen = LinkedHashSet<String>()
+        intents.forEach { i ->
+            val pkg = try { pm.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName } catch (_: Exception) { null }
+            if (pkg != null && pkg != "android" && apps.any { it.packageName == pkg }) chosen += pkg
+        }
+        val picked = chosen.mapNotNull { pkg -> apps.firstOrNull { it.packageName == pkg } }
+        return (picked + apps.filterNot { a -> picked.any { it.packageName == a.packageName } }).take(limit)
+    }
+
     const val PINNED_LIST = "pinned.lst"
     const val DOCK_PINNED_LIST = "dock_pinned.lst"
     const val DESKTOP_LIST = "desktop.lst"

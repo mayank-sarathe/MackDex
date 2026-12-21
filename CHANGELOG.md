@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **More of MackDex follows the device live.**
+  - The clipboard's Pinned files and Screen captures now update while the panel is open: a new screenshot or download appears within a second, a deleted file disappears, and pinned files that no longer exist are dropped. With file access off, the hint is a button that opens the setting.
+  - Installing, updating, removing an app, or switching a work profile on or off refreshes the launcher, Start menu, Spotlight and dock by itself.
+  - Dark or light mode and a language change redraw every panel; turning or resizing the screen closes open panels instead of leaving them half off screen.
+  - The control panel's volume and brightness sliders follow the hardware keys and other apps. The notification centre date, month and events move on at midnight.
+  - The Windows 10 Start weather tile shows the temperature now (not the next hour) and refreshes itself, the clock tile follows the 24-hour setting, and the calendar widget updates daily and uses the device's first day of the week and language. The Windows taskbar date follows the device's date style.
+  - Before anything is pinned, the Start menus suggest the apps that do everyday jobs (phone, browser, camera, messages, mail, photos, maps, music, calendar) instead of the first apps alphabetically.
+
 ## 0.3.2 (2026-12-21)
 
 - **Keyboard shortcuts that work on HyperOS.** HyperOS reads the Windows/Cmd key before MackDex can, so Win alone opened its deck and Win+A opened its control centre and took a screenshot. Every Windows/Cmd shortcut now also works as **Ctrl+Alt plus the same key** (Ctrl+Alt+D desktop, +E files, +L lock, +A control panel, +N notifications, +V clipboard, +S search, +. emoji, +I settings, +H/M minimise, +Q/W close, +arrows to snap windows), and **Ctrl+Esc** opens the menu, which HyperOS leaves alone. Alt+F4 closes the window in every layout.
