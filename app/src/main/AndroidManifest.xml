@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="ProtectedPermissions,QueryAllPackagesPermission">
 
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Mobile signal and network type in the menu bar. -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
@@ -87,6 +88,7 @@
         <activity android:name=".activities.TerminalActivity" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode|fontScale" android:taskAffinity="io.github.mackdex.terminal" android:label="@string/terminal" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".activities.PrivilegedTerminalActivity" android:exported="false" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode|fontScale" android:taskAffinity="io.github.mackdex.mackshell" android:label="@string/mackshell_name" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".activities.HelperActivity" android:exported="false" />
+        <activity android:name=".activities.TermuxSetupActivity" android:exported="false" />
         <activity android:name=".activities.PinFileActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="io.github.mackdex.pickfile" />
         <!-- Lets a copied picture from the clipboard history go back on the clipboard for other apps to paste. -->
         <provider

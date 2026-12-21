@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New: `tx <command>` in MackDex's terminal runs a command in Termux and shows its output live, with the exit code kept and Ctrl+C stopping the command inside Termux too (`tx pkg update`, `tx python script.py`, `tx git log`). `tx --setup` or Terminal menu, Termux opens a setup page that checks four steps: Termux installed, MackDex allowed to run commands in it (MackDex grants this itself through its helper, like `adb shell pm grant`), Termux set to accept other apps (switched on for you where Termux can be edited from outside, otherwise one line to paste in Termux), and a test run. MackDex does not bundle Termux and sends nothing off the phone: the output comes back through a one-use loopback connection guarded by a random code, and each `tx` use is written to the shell-level log (`mdx log tx`). Use the GitHub or F-Droid build of Termux, not the old Google Play one.
+
 - Oh My Zsh, on request: Terminal menu, Oh My Zsh, Download and install. It fetches the project's archive from github.com over HTTPS (the phone has no git), unpacks it itself (no entry can land outside its folder), and new windows load it with the default robbyrussell theme. Set ZSH_THEME or plugins=(...) in ~/.zshrc.local; the same menu entry removes it. Nothing is downloaded unless you tap Download.
 
 - The password is now typed in the terminal itself, hidden, exactly like Linux: `[sudo] password for ...:` for `sudo`, `[mackshell] password for ...:` when MackShell opens, and the same prompt inside MackShell for risky lines. Three tries, "Sorry, try again.", then a lockout. No dialog any more. First use asks you to create the password in the terminal; `mdx passwd` changes it.

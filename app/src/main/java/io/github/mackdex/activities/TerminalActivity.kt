@@ -159,6 +159,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         io.github.mackdex.privileged.AdbShell.init(applicationContext)
         val server = io.github.mackdex.privileged.MdxServer(applicationContext, object : io.github.mackdex.privileged.MdxServer.Host {
             override fun openShell() { runOnUiThread { startActivity(Intent(this@TerminalActivity, PrivilegedTerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) } }
+            override fun openTermuxSetup() { runOnUiThread { startActivity(Intent(this@TerminalActivity, TermuxSetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         })
         server.start(); mdx = server
         server
@@ -322,6 +323,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         val ro = CheckBox(this).apply { text = getString(R.string.terminal_read_only); isChecked = readOnly; setTextColor(0xFFD7E3E8.toInt()); setOnCheckedChangeListener { _, on -> readOnly = on } }
         card.addView(ro); rule()
         if (!privileged && io.github.mackdex.utils.ZshSetup.binary(this) != null) item(getString(R.string.omz_menu)) { ohMyZsh() }
+        if (!privileged) item(getString(R.string.termux_menu)) { startActivity(Intent(this, TermuxSetupActivity::class.java)) }
         item(getString(R.string.terminal_advanced) + "  ▸") { advanced() }
         rule()
         item(getString(R.string.mackshell_log)) {

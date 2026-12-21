@@ -80,6 +80,7 @@ object MdxClient {
         }
         _mdx_help() { echo "usage: §1 <command>   run at shell level (asks for your password)" >&2; echo "       §1 -k          forget the password (ask again)" >&2; echo "       §1 -i          open MackShell" >&2; echo "       §1 passwd      set or change the password" >&2; echo "       §1 log [-a] [-n N] [word]   show what ran at shell level" >&2; }
         sudo() { case §1 in -k) _mdx_call forget;; -i|-s) _mdx_call shell;; -h|--help|'') _mdx_help sudo; return 2;; --) shift; _mdx_call run "§@";; *) _mdx_call run "§@";; esac; }
+        tx() { case §1 in --setup|setup) _mdx_call txsetup;; -h|--help|'') echo "usage: tx <command>   run it in Termux, output live (Ctrl+C stops it)" >&2; echo "       tx --setup     check or finish the Termux setup" >&2; return 2;; --) shift; _mdx_call tx "§@";; *) _mdx_call tx "§@";; esac; }
         mdx() { case §1 in log) shift; _mdx_call log "§@";; -k|forget) _mdx_call forget;; -i|shell) _mdx_call shell;; passwd) _mdx_passwd;; -h|--help|help|'') _mdx_help mdx; return 2;; run) shift; _mdx_call run "§@";; *) _mdx_call run "§@";; esac; }
     """.trimIndent()) + "\n"
 

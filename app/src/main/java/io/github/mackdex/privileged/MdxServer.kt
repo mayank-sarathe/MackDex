@@ -21,6 +21,7 @@ import java.util.concurrent.Executors
 class MdxServer(private val context: Context, private val host: Host) {
     interface Host {
         fun openShell()
+        fun openTermuxSetup()
     }
 
     private val token = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
@@ -118,6 +119,10 @@ class MdxServer(private val context: Context, private val host: Host) {
                     "forget" -> { ShellGate.forget(); say("mdx: confirmation forgotten; the next command asks again.\n"); ShellGate.audit(context, "sudo", "FORGET"); done(0) }
                     "shell" -> { host.openShell(); done(0) }
                     "run" -> run(cmd, input, out, ::done)
+                    // `tx <command>`: run it in Termux with live output. No password: it stays inside Termux's own
+                    // sandbox and only works once the person has switched on Termux's allow-external-apps.
+                    "tx" -> tx(cmd, input, out, ::done)
+                    "txsetup" -> { host.openTermuxSetup(); done(0) }
                 }
             } catch (_: Exception) {}
         }
@@ -170,6 +175,14 @@ class MdxServer(private val context: Context, private val host: Host) {
             i++
         }
         return ShellGate.query(context, count, all, pattern)
+    }
+
+    private fun tx(cmd: String, input: java.io.InputStream, out: java.io.OutputStream, done: (Int) -> Unit) {
+        if (cmd.isBlank()) { try { out.write("usage: tx <command>   run it in Termux, output live\n       tx --setup     check or finish the Termux setup\n".toByteArray()); out.flush() } catch (_: Exception) {}; done(2); return }
+        ShellGate.audit(context, "tx", "RUN", cmd)
+        val code = try { io.github.mackdex.termux.TermuxBridge.stream(context, cmd, out, input) } catch (e: Exception) { 127 }
+        ShellGate.audit(context, "tx", "EXIT", "$code  $cmd")
+        done(code)
     }
 
     private fun run(cmd: String, input: java.io.InputStream, out: java.io.OutputStream, done: (Int) -> Unit) {
