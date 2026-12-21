@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.3 (2026-12-21)
 
 - **More of MackDex follows the device live.**
   - The clipboard's Pinned files and Screen captures now update while the panel is open: a new screenshot or download appears within a second, a deleted file disappears, and pinned files that no longer exist are dropped. With file access off, the hint is a button that opens the setting.

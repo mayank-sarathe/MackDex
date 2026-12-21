@@ -1,0 +1,2 @@
+New: much more of MackDex follows the device live: files, captures and favourite apps in the clipboard panel, app lists, theme and language, weather, calendar, Wi-Fi state. Clear history also clears captures and suggestions, and files have pin and unpin buttons.
+Fixed: turning the desktop on and off leaves nothing behind, and panels close when the system control centre opens.
