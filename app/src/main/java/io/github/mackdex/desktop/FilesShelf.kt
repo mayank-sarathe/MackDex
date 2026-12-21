@@ -62,6 +62,35 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
     }
     private val refresh = Runnable { if (host != null) reload() }
 
+    /** Watches what the cards show that is not in the device's files: favourite apps, pinned files, and Clear history. */
+    private var lastSignature = ""
+    private val watch = object : Runnable {
+        override fun run() {
+            if (host == null) return
+            val sig = signature()
+            if (sig != lastSignature) {
+                lastSignature = sig
+                val fromPrefs = loadPinned()
+                if (fromPrefs.map { it.uri } != pinned.map { it.uri }) pinned = fromPrefs
+                reload(); render()
+            }
+            main.postDelayed(this, 1500)
+        }
+    }
+
+    private fun signature(): String =
+        (prefs.getString(PINNED, "") ?: "") + "|" + favoritesText() + "|" + prefs.getLong(CLEARED_AT, 0)
+
+    private fun favoritesText(): String = try { java.io.File(context.filesDir, AppUtils.PINNED_LIST).readText() } catch (_: Exception) { "" }
+
+    /** Clear history: the capture and suggestion cards start empty again; only what is made from now on shows. */
+    fun clearAll() {
+        prefs.edit { putLong(CLEARED_AT, System.currentTimeMillis() / 1000) }
+        captures = emptyList(); suggested = emptyList()
+        lastSignature = signature()
+        render()
+    }
+
     private fun dp(v: Int) = Utils.dpToPx(context, v)
     private val accent get() = WinStyle(layout()).accent
 
@@ -75,13 +104,15 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
         try {
             context.contentResolver.registerContentObserver(MediaStore.Files.getContentUri("external"), true, observer)
         } catch (_: Exception) {}
+        lastSignature = signature()
+        main.postDelayed(watch, 1500)
         return column
     }
 
     /** Drops the view and stops waiting for results. */
     fun release() {
         host = null
-        main.removeCallbacks(refresh)
+        main.removeCallbacks(refresh); main.removeCallbacks(watch)
         try { context.contentResolver.unregisterContentObserver(observer) } catch (_: Exception) {}
         worker.shutdownNow()
     }
@@ -111,7 +142,10 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
             val alive = pinned.filter { exists(it.uri) }
             main.post {
                 if (host == null) return@post
-                if (alive.size != pinned.size) { pinned = ArrayList(alive); savePinned() }
+                if (alive.size != pinned.size) {
+                    android.util.Log.w("MackDex/Files", "Dropping pinned files that no longer exist: ${pinned.filter { p -> alive.none { it.uri == p.uri } }.map { it.uri }}")
+                    pinned = ArrayList(alive); savePinned()
+                }
                 val keep = pinned.map { it.uri }.toSet()
                 suggested = recent.filter { it.uri !in keep }.take(4)
                 captures = shots
@@ -121,7 +155,9 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
     }
 
     private fun exists(uri: Uri): Boolean = try {
-        context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { it.count > 0 } ?: true
+        if (uri.authority == MediaStore.AUTHORITY)
+            context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)?.use { it.count > 0 } ?: true
+        else context.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
     } catch (_: SecurityException) { true } catch (_: Exception) { false }
 
     private fun recentFiles(limit: Int): List<FileEntry> = try {
@@ -131,8 +167,8 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
             base,
             arrayOf(MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.DISPLAY_NAME, MediaStore.Files.FileColumns.MIME_TYPE),
             "${MediaStore.Files.FileColumns.MIME_TYPE} IS NOT NULL AND ${MediaStore.Files.FileColumns.SIZE} > 0 AND " +
-                    "${MediaStore.Files.FileColumns.DISPLAY_NAME} NOT LIKE '.%'",
-            null,
+                    "${MediaStore.Files.FileColumns.DISPLAY_NAME} NOT LIKE '.%' AND ${MediaStore.Files.FileColumns.DATE_ADDED} > ?",
+            arrayOf(prefs.getLong(CLEARED_AT, 0).toString()),
             "${MediaStore.Files.FileColumns.DATE_ADDED} DESC"
         )?.use { c ->
             while (c.moveToNext() && out.size < limit) {
@@ -152,8 +188,8 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
         context.contentResolver.query(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
             arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.MIME_TYPE),
-            "(${MediaStore.Images.Media.RELATIVE_PATH} LIKE ? OR ${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?) AND ${MediaStore.Images.Media.DISPLAY_NAME} NOT LIKE '.%'",
-            arrayOf("%Screenshot%", "%MackDex%"),
+            "(${MediaStore.Images.Media.RELATIVE_PATH} LIKE ? OR ${MediaStore.Images.Media.RELATIVE_PATH} LIKE ?) AND ${MediaStore.Images.Media.DISPLAY_NAME} NOT LIKE '.%' AND ${MediaStore.Images.Media.DATE_ADDED} > ?",
+            arrayOf("%Screenshot%", "%MackDex%", prefs.getLong(CLEARED_AT, 0).toString()),
             "${MediaStore.Images.Media.DATE_ADDED} DESC"
         )?.use { c ->
             while (c.moveToNext() && out.size < limit)
@@ -221,12 +257,19 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
 
     private fun chip(entry: FileEntry, isPinned: Boolean) = LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(8), dp(7), dp(10), dp(7))
+        setPadding(dp(8), dp(7), dp(6), dp(7))
         background = GradientDrawable().apply { setColor(if (isPinned) (accent and 0x00FFFFFF) or 0x33000000 else 0x22FFFFFF); cornerRadius = dp(12).toFloat() }
         addView(thumb(entry, 24).apply { }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(8) })
         addView(small(entry.name, Color.WHITE, 12f).apply {
             isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
         }, LinearLayout.LayoutParams(0, -2, 1f))
+        // A visible pin: it pins a suggestion, and unpins a pinned file.
+        addView(ImageView(context).apply {
+            setImageResource(if (isPinned) R.drawable.ic_unpin else R.drawable.ic_pin)
+            setColorFilter(0xCCFFFFFF.toInt()); setPadding(dp(4), dp(4), dp(4), dp(4)); isClickable = true
+            contentDescription = context.getString(if (isPinned) R.string.unpin else R.string.pin)
+            setOnClickListener { toggle(entry) }
+        }, LinearLayout.LayoutParams(dp(26), dp(26)))
         isClickable = true
         setOnClickListener { open(Intent(Intent.ACTION_VIEW).setDataAndType(entry.uri, entry.mime).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
         setOnLongClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); toggle(entry); true }
@@ -245,10 +288,14 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
         val column = host ?: return
         column.removeAllViews()
         column.addView(card(context.getString(R.string.files_pinned)) {
-            if (pinned.isEmpty()) {
-                addView(small(context.getString(R.string.files_pinned_help)).apply { setPadding(0, dp(8), 0, dp(10)) })
-                addView(appIcons())
-            } else addView(grid(pinned, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            val favorites = favoriteApps()
+            if (pinned.isEmpty() && favorites.isEmpty()) addView(small(context.getString(R.string.files_pinned_help)).apply { setPadding(0, dp(8), 0, dp(6)) })
+            if (favorites.isNotEmpty()) addView(appIcons(favorites), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10); bottomMargin = dp(2) })
+            if (pinned.isNotEmpty()) addView(grid(pinned, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            addView(small(context.getString(R.string.files_pin_file), accent, 12.5f).apply {
+                setPadding(0, dp(10), 0, dp(2)); isClickable = true
+                setOnClickListener { open(Intent(context, io.github.mackdex.activities.PinFileActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            })
             // The suggestions fold away like the ChromeOS card's arrow.
             val head = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(4)) }
             head.addView(small(context.getString(R.string.files_suggested)), LinearLayout.LayoutParams(0, -2, 1f))
@@ -291,17 +338,25 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
         setOnClickListener { open(Intent(Intent.ACTION_VIEW).setDataAndType(entry.uri, entry.mime).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
     }
 
-    /** The Drive and Docs apps, as the ChromeOS card shows them under its hint, when they are installed. */
-    private fun appIcons() = LinearLayout(context).apply {
-        listOf("com.google.android.apps.docs", "com.google.android.apps.docs.editors.docs", "com.google.android.apps.docs.editors.sheets", "com.google.android.apps.docs.editors.slides")
-            .filter { try { context.packageManager.getApplicationInfo(it, 0); true } catch (_: Exception) { false } }
-            .forEach { pkg ->
-                addView(ImageView(context).apply {
-                    setImageDrawable(AppUtils.getAppIcon(context, pkg))
-                    setOnClickListener { context.packageManager.getLaunchIntentForPackage(pkg)?.let { open(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-                }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(10) })
-            }
+    /** The apps the person pinned to favourites (from any app's menu), in the order they were pinned. */
+    private fun favoriteApps(): List<io.github.mackdex.models.App> = try { AppUtils.getPinnedApps(context, AppUtils.PINNED_LIST) } catch (_: Exception) { emptyList() }
+
+    private fun appIcons(apps: List<io.github.mackdex.models.App>) = LinearLayout(context).apply {
+        apps.take(8).forEach { app ->
+            addView(ImageView(context).apply {
+                setImageDrawable(app.icon)
+                contentDescription = app.name
+                isClickable = true
+                setOnClickListener { context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { open(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                // Press and hold takes it off the favourites.
+                setOnLongClickListener {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    AppUtils.unpinApp(context, app.packageName, AppUtils.PINNED_LIST)
+                    lastSignature = ""; true
+                }
+            }, LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginEnd = dp(12) })
+        }
     }
 
-    companion object { private const val PINNED = "pinned_files" }
+    companion object { private const val PINNED = "pinned_files"; private const val CLEARED_AT = "files_shelf_cleared_at" }
 }

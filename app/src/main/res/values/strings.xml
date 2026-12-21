@@ -880,7 +880,10 @@
     <string name="search_large">Large search box</string>
     <string name="search_small">Small search (icon only)</string>
     <string name="files_pinned">Pinned files</string>
-    <string name="files_pinned_help">You can pin important files, including Google Drive files. To pin, press and hold an item in the suggestions below. Press and hold a pinned file to unpin it.</string>
+    <string name="files_pinned_help">Pin the files you need often: tap the pin on a suggestion below, or choose Pin a file. Tap the pin on a pinned file to unpin it. Your favourite apps show here too.</string>
+    <string name="files_pin_file">Pin a file…</string>
+    <string name="files_favorites">Favourite apps</string>
+    <string name="files_unpin_app">Unpin %1$s from favourites</string>
     <string name="files_suggested">Suggested files</string>
     <string name="files_none">No recent files.</string>
     <string name="files_waiting">File access is off. Tap here to allow it for MackDex.</string>

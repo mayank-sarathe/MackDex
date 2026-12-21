@@ -141,7 +141,13 @@ object AppUtils {
                 val packageName = info[0]
                 val userHandle = userManager.getUserForSerialNumber(info[1].toLong())
                 val list = launcherApps.getActivityList(packageName, userHandle)
-                if (list.isNullOrEmpty()) unpinApp(context, packageName, type)
+                if (list.isNullOrEmpty()) {
+                    // Only an app that is really gone is let go; a lookup that came back empty for a moment (the system
+                    // busy, a profile switching) must not wipe the person's favourites.
+                    val installed = try { context.packageManager.getApplicationInfo(packageName, 0); true } catch (_: Exception) { false }
+                    if (!installed) { Log.w("MackDex/Apps", "Dropping $packageName from $type: not installed"); unpinApp(context, packageName, type) }
+                    continue
+                }
                 appsInfo.addAll(list)
             }
         }

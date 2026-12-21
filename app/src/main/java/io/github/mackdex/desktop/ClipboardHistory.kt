@@ -288,6 +288,8 @@ class ClipboardHistory(
         // What is on the clipboard now would be remembered again at the next look, so it goes too.
         suppressUntil = android.os.SystemClock.uptimeMillis() + 3_000
         try { clipboard.clearPrimaryClip() } catch (_: Exception) {}
+        // The screen captures and suggested files start over as well.
+        shelf?.clearAll()
         renderBody()
         Toast.makeText(context, if (kept > 0) context.getString(R.string.clipboard_cleared_kept, removed, kept)
         else context.getString(R.string.clipboard_cleared, removed), Toast.LENGTH_SHORT).show()
