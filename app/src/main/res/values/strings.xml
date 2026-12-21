@@ -194,6 +194,26 @@
     <string name="sc_terminal">Open the terminal</string>
     <string name="sc_overview">Overview of all windows</string>
 
+    <string name="spot_set_wifi">Wi-Fi</string>
+    <string name="spot_set_bluetooth">Bluetooth</string>
+    <string name="spot_set_network">Network</string>
+    <string name="spot_set_airplane">Airplane mode</string>
+    <string name="spot_set_display">Display</string>
+    <string name="spot_set_sound">Sound</string>
+    <string name="spot_set_battery">Battery</string>
+    <string name="spot_set_apps">Apps</string>
+    <string name="spot_set_storage">Storage</string>
+    <string name="spot_set_datetime">Date &amp; Time</string>
+    <string name="spot_set_locale">Language &amp; Region</string>
+    <string name="spot_set_keyboard">Keyboard</string>
+    <string name="spot_set_accessibility">Accessibility</string>
+    <string name="spot_set_location">Location</string>
+    <string name="spot_set_privacy">Privacy</string>
+    <string name="spot_set_developer">Developer options</string>
+    <string name="spot_set_syssettings">System Settings</string>
+    <string name="spot_state_on">On</string>
+    <string name="spot_state_off">Off</string>
+    <string name="spot_state_battery">%1$d%%</string>
     <string name="apps">Apps</string>
     <string name="general">General</string>
     <string name="enable_open_menu_title">Open the apps menu</string>

@@ -958,7 +958,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             }
     }
 
-    private val taskView by lazy { io.github.mackdex.desktop.TaskView(context, windowManager, taskHost).closedWith { it.hide() } }
+    private val taskView by lazy { taskViewStarted = true; io.github.mackdex.desktop.TaskView(context, windowManager, taskHost).closedWith { it.hide() } }
+    private var taskViewStarted = false
     private var clipboardStarted = false
     private val clipboardHistory by lazy {
         io.github.mackdex.desktop.ClipboardHistory(
@@ -1895,6 +1896,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     }
 
     private fun updateRunningTasks(recreateAdapter: Boolean = false) {
+        if (::context.isInitialized && taskViewStarted) taskView.refreshIfChanged()
         if (draggingDockIcon) return
         val now = System.currentTimeMillis()
         if (now - lastUpdate < 500 && !recreateAdapter)

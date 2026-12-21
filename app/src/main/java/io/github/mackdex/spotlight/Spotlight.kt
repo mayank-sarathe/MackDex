@@ -297,11 +297,14 @@ class Spotlight(
             out += Row(app.name, null, context.getString(R.string.spotlight_kind_app), app.icon) { launch(app) }
 
         val settingIcon = ContextCompat.getDrawable(context, R.drawable.ic_settings)
-        for ((name, action) in SETTINGS)
-            if (name.lowercase(Locale.US).contains(lower))
-                out += Row(name, null, context.getString(R.string.spotlight_kind_settings), settingIcon) {
-                    open(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
+        for ((nameRes, action) in SETTINGS) {
+            val name = context.getString(nameRes)
+            if (!name.lowercase(Locale.getDefault()).contains(lower)) continue
+            // A page this device's Settings app does not have is not offered.
+            val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (context.packageManager.resolveActivity(intent, 0) == null) continue
+            out += Row(name, settingState(action), context.getString(R.string.spotlight_kind_settings), settingIcon) { open(intent) }
+        }
 
         out += Row(
             context.getString(R.string.spotlight_web, query), null,
@@ -347,25 +350,41 @@ class Spotlight(
         }
     }
 
+    /** What a setting is at the moment, for the ones that have a state worth showing. */
+    private fun settingState(action: String): String? = try {
+        fun onOff(on: Boolean) = context.getString(if (on) R.string.spot_state_on else R.string.spot_state_off)
+        when (action) {
+            Settings.ACTION_WIFI_SETTINGS ->
+                onOff((context.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).isWifiEnabled)
+            Settings.ACTION_BLUETOOTH_SETTINGS ->
+                onOff(context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled == true)
+            Settings.ACTION_AIRPLANE_MODE_SETTINGS ->
+                onOff(Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1)
+            Intent.ACTION_POWER_USAGE_SUMMARY ->
+                context.getString(R.string.spot_state_battery, context.getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY))
+            else -> null
+        }
+    } catch (_: Exception) { null }
+
     private companion object {
         val SETTINGS = listOf(
-            "Wi-Fi" to Settings.ACTION_WIFI_SETTINGS,
-            "Bluetooth" to Settings.ACTION_BLUETOOTH_SETTINGS,
-            "Network" to Settings.ACTION_WIRELESS_SETTINGS,
-            "Airplane mode" to Settings.ACTION_AIRPLANE_MODE_SETTINGS,
-            "Display" to Settings.ACTION_DISPLAY_SETTINGS,
-            "Sound" to Settings.ACTION_SOUND_SETTINGS,
-            "Battery" to Intent.ACTION_POWER_USAGE_SUMMARY,
-            "Apps" to Settings.ACTION_APPLICATION_SETTINGS,
-            "Storage" to Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
-            "Date & Time" to Settings.ACTION_DATE_SETTINGS,
-            "Language & Region" to Settings.ACTION_LOCALE_SETTINGS,
-            "Keyboard" to Settings.ACTION_INPUT_METHOD_SETTINGS,
-            "Accessibility" to Settings.ACTION_ACCESSIBILITY_SETTINGS,
-            "Location" to Settings.ACTION_LOCATION_SOURCE_SETTINGS,
-            "Privacy" to Settings.ACTION_PRIVACY_SETTINGS,
-            "Developer options" to Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
-            "System Settings" to Settings.ACTION_SETTINGS
+            R.string.spot_set_wifi to Settings.ACTION_WIFI_SETTINGS,
+            R.string.spot_set_bluetooth to Settings.ACTION_BLUETOOTH_SETTINGS,
+            R.string.spot_set_network to Settings.ACTION_WIRELESS_SETTINGS,
+            R.string.spot_set_airplane to Settings.ACTION_AIRPLANE_MODE_SETTINGS,
+            R.string.spot_set_display to Settings.ACTION_DISPLAY_SETTINGS,
+            R.string.spot_set_sound to Settings.ACTION_SOUND_SETTINGS,
+            R.string.spot_set_battery to Intent.ACTION_POWER_USAGE_SUMMARY,
+            R.string.spot_set_apps to Settings.ACTION_APPLICATION_SETTINGS,
+            R.string.spot_set_storage to Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
+            R.string.spot_set_datetime to Settings.ACTION_DATE_SETTINGS,
+            R.string.spot_set_locale to Settings.ACTION_LOCALE_SETTINGS,
+            R.string.spot_set_keyboard to Settings.ACTION_INPUT_METHOD_SETTINGS,
+            R.string.spot_set_accessibility to Settings.ACTION_ACCESSIBILITY_SETTINGS,
+            R.string.spot_set_location to Settings.ACTION_LOCATION_SOURCE_SETTINGS,
+            R.string.spot_set_privacy to Settings.ACTION_PRIVACY_SETTINGS,
+            R.string.spot_set_developer to Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
+            R.string.spot_set_syssettings to Settings.ACTION_SETTINGS
         )
     }
 }

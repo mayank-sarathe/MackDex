@@ -166,7 +166,7 @@ class TrayStatus(private val service: AccessibilityService, private val host: Ho
             if (airplane) for (id in listOf(R.id.sim_signal, R.id.sim_type)) bar.findViewById<View>(id).visibility = View.GONE
             return
         }
-        show(R.id.wifi_btn, !airplane && wifiManager.isWifiEnabled)
+        show(R.id.wifi_btn, !airplane && wifiManager.isWifiEnabled).also { wifi -> paintWifi(wifi) }
         for (id in listOf(R.id.net_speed, R.id.sim_signal, R.id.sim_type)) {
             if (airplane) bar.findViewById<View>(id).visibility = View.GONE
         }
@@ -174,5 +174,17 @@ class TrayStatus(private val service: AccessibilityService, private val host: Ho
         show(R.id.volume_btn, ringer != android.media.AudioManager.RINGER_MODE_NORMAL).setImageResource(
             if (ringer == android.media.AudioManager.RINGER_MODE_VIBRATE) R.drawable.ic_vibrate else R.drawable.ic_volume_off
         )
+    }
+
+    /** Wi-Fi that is on but not joined to a network is drawn dimmed; the name of the icon says how strong the signal is. */
+    @Suppress("DEPRECATION")
+    private fun paintWifi(icon: android.widget.ImageView) {
+        try {
+            val info = wifiManager.connectionInfo
+            val joined = info != null && info.networkId != -1 && info.rssi > -127
+            icon.imageAlpha = if (joined) 255 else 110
+            val level = if (joined) WifiManager.calculateSignalLevel(info.rssi, 5) else -1
+            icon.contentDescription = if (level < 0) "Wi-Fi: not connected" else "Wi-Fi: signal ${level} of 4"
+        } catch (_: Exception) {}
     }
 }

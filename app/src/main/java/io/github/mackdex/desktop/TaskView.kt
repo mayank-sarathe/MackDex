@@ -59,6 +59,7 @@ class TaskView(
     @SuppressLint("ClickableViewAccessibility")
     fun show(top: Int, bottom: Int, screenWidth: Int, screenHeight: Int, style: Style, rounded: Boolean, accent: Int) {
         if (isShowing) return
+        lastShow = { show(top, bottom, screenWidth, screenHeight, style, rounded, accent) }
         val params = Utils.makeWindowParams(screenWidth, screenHeight - top - bottom, context)
         params.gravity = Gravity.TOP or Gravity.START
         params.y = top
@@ -74,6 +75,7 @@ class TaskView(
             }
         }.apply { setBackgroundColor(0xE6101010.toInt()); alpha = 0f }
         val windows = host.windows()
+        shownIds = windows.map { it.taskId }
         if (style == Style.MAC) {
             buildMission(frame, windows, screenWidth, screenHeight - top - bottom)
         } else if (windows.isEmpty()) {
@@ -108,6 +110,18 @@ class TaskView(
         frame.animate().alpha(1f).setDuration(160).setInterpolator(DecelerateInterpolator()).start()
         root = frame
         frame.requestFocus()
+    }
+
+    private var lastShow: (() -> Unit)? = null
+    private var shownIds: List<Int> = emptyList()
+
+    /** While it is open, follows the windows coming and going: drawn again when the set of windows has changed. */
+    fun refreshIfChanged() {
+        if (!isShowing) return
+        val now = try { host.windows().map { it.taskId } } catch (_: Exception) { return }
+        if (now == shownIds) return
+        val again = lastShow ?: return
+        hide(); again()
     }
 
     fun hide() {

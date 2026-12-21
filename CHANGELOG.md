@@ -8,6 +8,7 @@
   - Dark or light mode and a language change redraw every panel; turning or resizing the screen closes open panels instead of leaving them half off screen.
   - The control panel's volume and brightness sliders follow the hardware keys and other apps. The notification centre date, month and events move on at midnight.
   - The Windows 10 Start weather tile shows the temperature now (not the next hour) and refreshes itself, the clock tile follows the 24-hour setting, and the calendar widget updates daily and uses the device's first day of the week and language. The Windows taskbar date follows the device's date style.
+  - Spotlight's Settings results are translatable, skip pages this device does not have, and show the state of Wi-Fi, Bluetooth, Airplane mode and Battery (for example "Wi-Fi, On"). Task View follows windows opening and closing while it is open. The Windows tray Wi-Fi icon is dimmed when Wi-Fi is on but not connected, and its description gives the signal strength.
   - Before anything is pinned, the Start menus suggest the apps that do everyday jobs (phone, browser, camera, messages, mail, photos, maps, music, calendar) instead of the first apps alphabetically.
 
 ## 0.3.2 (2026-12-21)
