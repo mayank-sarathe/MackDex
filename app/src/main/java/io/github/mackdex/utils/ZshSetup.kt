@@ -103,6 +103,17 @@ object ZshSetup {
             sudo() { case ${'$'}1 in -k) _mdx_call forget;; -i|-s) _mdx_call shell;; -h|--help|'') _mdx_help sudo; return 2;; --) shift; _mdx_call run "${'$'}@";; *) _mdx_call run "${'$'}@";; esac }
             mdx() { case ${'$'}1 in log) shift; _mdx_call log "${'$'}@";; -k|forget) _mdx_call forget;; -i|shell) _mdx_call shell;; passwd) _mdx_passwd;; -h|--help|help|'') _mdx_help mdx; return 2;; run) shift; _mdx_call run "${'$'}@";; *) _mdx_call run "${'$'}@";; esac }
             [ -f ${'$'}HOME/.zshrc.local ] && . ${'$'}HOME/.zshrc.local
+            # Oh My Zsh, once installed from the Terminal menu. Set ZSH_THEME or plugins=(...) in ~/.zshrc.local.
+            if [[ -r ${'$'}HOME/.oh-my-zsh/oh-my-zsh.sh ]]; then
+              export ZSH=${'$'}HOME/.oh-my-zsh
+              export ZSH_CACHE_DIR=${context.cacheDir.absolutePath}/ohmyzsh
+              ZSH_THEME=${'$'}{ZSH_THEME-robbyrussell}
+              DISABLE_AUTO_UPDATE=true; DISABLE_UPDATE_PROMPT=true; ZSH_DISABLE_COMPFIX=true
+              (( ${'$'}{+plugins} )) || plugins=()
+              source ${'$'}ZSH/oh-my-zsh.sh
+              # This phone has no git; stop the theme from trying it on every prompt.
+              (( ${'$'}+commands[git] )) || __git_prompt_git() { return 1 }
+            fi
             """.trimIndent() + "\n"
         )
         return home

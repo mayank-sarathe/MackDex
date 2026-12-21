@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Oh My Zsh, on request: Terminal menu, Oh My Zsh, Download and install. It fetches the project's archive from github.com over HTTPS (the phone has no git), unpacks it itself (no entry can land outside its folder), and new windows load it with the default robbyrussell theme. Set ZSH_THEME or plugins=(...) in ~/.zshrc.local; the same menu entry removes it. Nothing is downloaded unless you tap Download.
+
 - The password is now typed in the terminal itself, hidden, exactly like Linux: `[sudo] password for ...:` for `sudo`, `[mackshell] password for ...:` when MackShell opens, and the same prompt inside MackShell for risky lines. Three tries, "Sorry, try again.", then a lockout. No dialog any more. First use asks you to create the password in the terminal; `mdx passwd` changes it.
 
 - Shell-level commands now ask for a password, the way `sudo` does on Linux, instead of a Yes button. You create the MackShell password the first time (6+ characters, stored only as a salted PBKDF2 hash, not your screen lock). Wrong answers are slowed down and locked out (30 s after three misses, then longer). Opening MackShell and every `sudo` use it; harmless commands then run without asking for five minutes, dangerous ones ask every time.

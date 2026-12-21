@@ -277,6 +277,32 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
             }.setNegativeButton(android.R.string.cancel, null).show()
     }
 
+    /** Install or remove Oh My Zsh; the download happens only when the person taps Download. */
+    private fun ohMyZsh() {
+        val omz = io.github.mackdex.utils.OhMyZsh
+        if (omz.isInstalled(this)) {
+            AlertDialog.Builder(this).setTitle(R.string.omz_installed_title).setMessage(R.string.omz_installed_text)
+                .setPositiveButton(android.R.string.ok, null)
+                .setNegativeButton(R.string.omz_remove) { _, _ -> omz.remove(this) }.show()
+            return
+        }
+        AlertDialog.Builder(this).setTitle(R.string.omz_install_title).setMessage(R.string.omz_install_text)
+            .setPositiveButton(R.string.omz_install) { _, _ ->
+                val wait = AlertDialog.Builder(this).setTitle(R.string.omz_menu).setMessage(R.string.omz_working).setCancelable(false).show()
+                Thread({
+                    val err = omz.install(applicationContext) { t -> runOnUiThread { wait.setMessage(t) } }
+                    runOnUiThread {
+                        wait.dismiss()
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        AlertDialog.Builder(this).setTitle(R.string.omz_menu)
+                            .setMessage(if (err == null) getString(R.string.omz_done) else getString(R.string.omz_failed, err))
+                            .setPositiveButton(android.R.string.ok, null).show()
+                    }
+                }, "MackDex-omz").start()
+            }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     private fun menu(anchor: View) {
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(0xFF1F272C.toInt(), 12); setPadding(dp(14), dp(14), dp(14), dp(10)) }
         val popup = PopupWindow(card, dp(240), -2, true).apply { elevation = dp(8).toFloat(); setBackgroundDrawable(round(0xFF1F272C.toInt(), 12)) }
@@ -295,6 +321,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         rule()
         val ro = CheckBox(this).apply { text = getString(R.string.terminal_read_only); isChecked = readOnly; setTextColor(0xFFD7E3E8.toInt()); setOnCheckedChangeListener { _, on -> readOnly = on } }
         card.addView(ro); rule()
+        if (!privileged && io.github.mackdex.utils.ZshSetup.binary(this) != null) item(getString(R.string.omz_menu)) { ohMyZsh() }
         item(getString(R.string.terminal_advanced) + "  ▸") { advanced() }
         rule()
         item(getString(R.string.mackshell_log)) {
