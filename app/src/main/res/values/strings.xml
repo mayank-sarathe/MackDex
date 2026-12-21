@@ -14,7 +14,7 @@
 
     <!-- Permissions dialog -->
     <string name="permission_intro_title">Before you start</string>
-    <string name="permission_intro_message">MackDex turns this tablet into a desktop. To do that it needs a few permissions, and it uses them only for that:\n\n• Accessibility service: to see which windows are open, so the dock, title bars and Alt+Tab can work. MackDex does not read what you type or what is on your screen.\n• Display over other apps: to draw the dock, top bar and menus above your apps.\n• Recent apps (usage access): to list the apps you have open.\n• Notification access: to show your notifications in the notification panel.\n\nIf you installed MackDex from a file, Android may grey these switches out. Fix it first: tap "Open app settings", switch on "Allow restricted settings" (on stock Android it is in the ⋮ menu at the top right; on Xiaomi it is at the bottom, under Advanced settings). Then come back and tap Continue. Android will then ask to allow notifications: please allow them, MackDex uses a notification to receive the Wireless debugging pairing code.</string>
+    <string name="permission_intro_message">MackDex turns this device into a desktop. To do that it needs a few permissions, and it uses them only for that:\n\n• Accessibility service: to see which windows are open, so the dock, title bars and Alt+Tab can work. MackDex does not read what you type or what is on your screen.\n• Display over other apps: to draw the dock, top bar and menus above your apps.\n• Recent apps (usage access): to list the apps you have open.\n• Notification access: to show your notifications in the notification panel.\n\nIf you installed MackDex from a file, Android may grey these switches out. Fix it first: tap "Open app settings", switch on "Allow restricted settings" (on stock Android it is in the ⋮ menu at the top right; on Xiaomi it is at the bottom, under Advanced settings). Then come back and tap Continue. Android will then ask to allow notifications: please allow them, MackDex uses a notification to receive the Wireless debugging pairing code.</string>
     <string name="permission_intro_open_app_settings">Open app settings</string>
     <string name="permission_intro_continue">Continue</string>
     <string name="manage_permissions">Manage permissions</string>
@@ -415,6 +415,7 @@
     <string name="desktop_mode">MackDex desktop</string>
     <string name="desktop_mode_on">Desktop</string>
     <string name="desktop_mode_off">Tablet</string>
+    <string name="desktop_mode_off_phone">Phone</string>
     <string name="desktop_mode_needs_shizuku">Pair MackDex with Wireless debugging (MackDex settings > permissions) to switch modes</string>
     <string name="desktop_mode_allow_shizuku">Pair MackDex first, then tap the tile again</string>
     <string name="ui_scale_title">Interface size</string>
@@ -557,7 +558,7 @@
     <string name="about_creator">Created and developed by</string>
     <string name="about_creator_name">Mayank Sarathe</string>
     <string name="about_creator_alias">also known as Dynamic_Mack</string>
-    <string name="about_blurb">MackDex is an independent, open-source desktop for Android, designed and built by one developer. If it makes your tablet better, say hello.</string>
+    <string name="about_blurb">MackDex is an independent, open-source desktop for Android, designed and built by one developer. If it makes your device better, say hello.</string>
     <string name="about_find_me">Find me online</string>
     <string name="about_support">Support the project</string>
     <string name="about_star">Star MackDex on GitHub</string>

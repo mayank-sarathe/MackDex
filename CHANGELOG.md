@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Tested on a Samsung Galaxy S24 (One UI, Android 17), phone screen:
+  - The notification shade and quick settings no longer close the moment they open (One UI reports them as a window of its own launcher, which MackDex took for the stock home screen coming back).
+  - Desktop mode now remembers the exact navigation-bar overlay in use and puts that one back, so other makers' gesture styles are restored as they were.
+  - Window pictures in Task View: the helper now also looks for them where Android 17 keeps them; where a system gives none, the check says so instead of failing.
+  - The first-run Phone preset keeps the clock, Wi-Fi and volume in the tray (the bar still drops what does not fit), the Quick Settings tile says Phone instead of Tablet on a phone, and the wording says device instead of tablet.
+
 ## 0.3.3 (2026-12-21)
 
 - **More of MackDex follows the device live.**

@@ -357,21 +357,52 @@ object EngineMain {
 
     private fun snapshot(input: DataInputStream, output: DataOutputStream) {
         val taskId = input.readInt()
-        val bytes = try { takeSnapshot(taskId) } catch (e: Throwable) { System.err.println("snapshot: $e"); null }
+        val bytes = try { takeSnapshot(taskId) } catch (e: Throwable) { System.err.println("snapshot: $e"); if (!snapshotTraceShown) { snapshotTraceShown = true; e.printStackTrace() }; null }
         if (bytes == null) output.writeInt(0) else { output.writeInt(bytes.size); output.write(bytes) }
+    }
+
+    private var snapshotTraceShown = false
+
+    /**
+     * The task's saved picture. Android up to 16 has IActivityTaskManager.getTaskSnapshot; newer versions moved it to a
+     * separate manager (getTaskSnapshotManager), so that is tried when the old method is not there.
+     */
+    private fun fetchSnapshot(manager: Any, taskId: Int): Any? {
+        val old = sequenceOf(Class.forName("android.app.IActivityTaskManager"), manager.javaClass)
+            .flatMap { it.methods.asSequence() }.filter { it.name == "getTaskSnapshot" }.maxByOrNull { it.parameterCount }
+        if (old != null) {
+            val args = when (old.parameterTypes.size) {
+                2 -> arrayOf<Any>(taskId, false)
+                3 -> arrayOf<Any>(taskId, false, true)
+                else -> arrayOf<Any>(taskId)
+            }
+            return old.invoke(manager, *args)
+        }
+        val split = Class.forName("android.app.IActivityTaskManager").methods.firstOrNull { it.name == "getTaskSnapshotManager" && it.parameterCount == 0 }
+        val snapshots = split?.invoke(manager)
+        val carousel = snapshots?.let { Class.forName("android.window.ITaskSnapshotManager").methods.firstOrNull { m -> m.name == "getTaskSnapshotForCarousel" && m.parameterCount == 1 } }
+        if (snapshots == null || carousel == null) {
+            System.err.println("snapshot: this system has no way to read a task picture that MackDex knows (sdk ${android.os.Build.VERSION.SDK_INT})")
+            return null
+        }
+        val iface = Class.forName("android.window.ITaskSnapshotManager")
+        val viaCarousel = carousel.invoke(snapshots, taskId)
+        if (viaCarousel != null) return viaCarousel
+        // The picture the system keeps for a task that is not on screen may need to be asked for in another way.
+        val get = iface.methods.firstOrNull { it.name == "getTaskSnapshot" && it.parameterCount == 3 }
+        for (resolution in 1..3) {
+            val viaGet = try { get?.invoke(snapshots, taskId, 0L, resolution) } catch (e: Throwable) { System.err.println("snapshot: getTaskSnapshot($resolution) failed: ${e.cause ?: e}"); null }
+            if (viaGet != null) return viaGet
+        }
+        val take = iface.methods.firstOrNull { it.name == "takeTaskSnapshot" && it.parameterCount == 4 }
+        return try { take?.invoke(snapshots, taskId, false, false, false) } catch (e: Throwable) { System.err.println("snapshot: takeTaskSnapshot failed for $taskId: ${e.cause ?: e}"); null }
     }
 
     private fun takeSnapshot(taskId: Int): ByteArray? {
         val raw = service("activity_task") ?: return null
         val manager = Class.forName("android.app.IActivityTaskManager\$Stub")
             .getMethod("asInterface", IBinder::class.java).invoke(null, raw)!!
-        val method = manager.javaClass.methods.filter { it.name == "getTaskSnapshot" }.maxByOrNull { it.parameterCount }!!
-        val args = when (method.parameterTypes.size) {
-            2 -> arrayOf<Any>(taskId, false)
-            3 -> arrayOf<Any>(taskId, false, true)
-            else -> arrayOf<Any>(taskId)
-        }
-        val snapshot = method.invoke(manager, *args) ?: return null
+        val snapshot = fetchSnapshot(manager, taskId) ?: return null
         val buffer = snapshot.javaClass.getMethod("getHardwareBuffer").invoke(snapshot) as? HardwareBuffer ?: return null
         // A screen-sized picture is tens of megabytes; released here, not whenever this process next collects garbage.
         var hw: Bitmap? = null

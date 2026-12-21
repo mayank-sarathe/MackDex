@@ -828,6 +828,10 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private val desktopWatchdog = Runnable {
         val stockHome = launcherPackages.contains(frontWindowPackage) && frontWindowPackage != packageName
         if (!stockHome || serviceStopped || !DesktopMode.isOn(this)) return@Runnable
+        // Some systems (Samsung One UI) report the notification shade and quick settings as a window of the stock
+        // launcher. While the shade covers the screen that is not the stock home screen coming back, and starting
+        // the desktop now would slam the shade shut. It is looked at again once the shade closes.
+        if (isShadeOpen()) { Log.d("MackDex/Desktop", "Shade is open; not restoring the desktop for $frontWindowPackage"); return@Runnable }
         val now = SystemClock.uptimeMillis()
         // Do not fight the system: at most a few restores in quick succession.
         if (now - lastDesktopRestoreAt < 1500) return@Runnable
@@ -913,24 +917,28 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
      * The system's own control centre or notification shade covers the whole screen. MackDex's panels are drawn above
      * it, so one left open would sit on top of the shade and swallow its taps; they close when the shade opens.
      */
-    private fun checkShade() {
-        if (serviceStopped) return
+    private fun isShadeOpen(): Boolean {
         val screenHeight = resources.displayMetrics.heightPixels
         val rect = android.graphics.Rect()
-        val open = try {
+        return try {
             windows.any { w ->
                 if (w.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM) return@any false
                 w.getBoundsInScreen(rect)
                 rect.height() >= screenHeight * 0.9 && w.root?.packageName == "com.android.systemui"
             }
         } catch (_: Exception) { false }
+    }
+
+    private fun checkShade() {
+        if (serviceStopped) return
+        val open = isShadeOpen()
         if (open == shadeOpen) return
         shadeOpen = open
         Log.d("MackDex/SystemUi", "System shade ${if (open) "opened: closing MackDex panels" else "closed"}")
         if (open) {
             hideFlyouts(); controlPanel?.hide(); notificationCenter?.hide(); spotlight.hide(); taskView.hide()
             if (appMenuVisible) hideAppMenu()
-        }
+        } else frontAppHandler.postDelayed({ checkDesktopNow() }, 600)
     }
 
     private fun showToast(app: String, text: String) {

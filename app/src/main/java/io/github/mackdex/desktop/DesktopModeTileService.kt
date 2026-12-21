@@ -57,7 +57,11 @@ class DesktopModeTileService : TileService() {
         val on = DesktopMode.isOn(this)
         tile.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-            tile.subtitle = getString(if (on) R.string.desktop_mode_on else R.string.desktop_mode_off)
+            tile.subtitle = getString(when {
+                on -> R.string.desktop_mode_on
+                resources.configuration.smallestScreenWidthDp < 600 -> R.string.desktop_mode_off_phone
+                else -> R.string.desktop_mode_off
+            })
         tile.updateTile()
     }
 

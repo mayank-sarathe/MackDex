@@ -25,6 +25,7 @@ object DesktopMode {
     private const val KEY_PREVIOUS_GESTURES = "desktop_mode_previous_gestures"
     private const val KEY_PREVIOUS_NAV_MODE = "desktop_mode_previous_nav_mode"
     private const val KEY_NAV_SAVED = "desktop_mode_nav_saved"
+    private const val KEY_PREVIOUS_NAV_OVERLAY = "desktop_mode_previous_nav_overlay"
 
     // Xiaomi turns full-screen gestures off when a third-party launcher becomes the default
     // and does not turn them back on afterwards, so the value is saved and put back.
@@ -73,9 +74,14 @@ object DesktopMode {
         if (previous != null) prefs.edit { putString(KEY_PREVIOUS_HOME, previous.flattenToString()) }
         val gestures = prefs.getInt(KEY_PREVIOUS_GESTURES, -1).takeIf { it >= 0 }
         val navMode = prefs.getInt(KEY_PREVIOUS_NAV_MODE, -1).takeIf { it >= 0 }
+        // The exact navigation overlay in use (Samsung has its own gesture overlays, different from Android's), so
+        // it can be put back as it was. Only read while the user's own navigation is still active.
+        if (navMode != null && gestures == null && readNavMode(context) == navMode)
+            activeNavOverlay()?.let { prefs.edit { putString(KEY_PREVIOUS_NAV_OVERLAY, it) } }
+        val navOverlay = prefs.getString(KEY_PREVIOUS_NAV_OVERLAY, null)
         // Also written where the helper can read it: if MackDex is uninstalled while navigation is on buttons,
         // the helper puts it back (nothing in the app can run after it is removed).
-        writeRestoreFile(context, gestures, navMode)
+        writeRestoreFile(context, gestures, navMode, navOverlay)
 
         val mine = ComponentName(context, LauncherActivity::class.java)
         setHome(context, mine)?.let { return it }
@@ -106,8 +112,8 @@ object DesktopMode {
         // Xiaomi changes navigation a moment after the home screen changes, so a single write can be overwritten:
         // write, wait, check, and write again.
         keepGestures(context, prefs.getInt(KEY_PREVIOUS_GESTURES, -1).takeIf { it >= 0 })
-        restoreStockNavigation(prefs.getInt(KEY_PREVIOUS_NAV_MODE, -1).takeIf { it >= 0 })
-        prefs.edit { remove(KEY_NAV_SAVED); remove(KEY_PREVIOUS_GESTURES); remove(KEY_PREVIOUS_NAV_MODE) }
+        restoreStockNavigation(prefs.getInt(KEY_PREVIOUS_NAV_MODE, -1).takeIf { it >= 0 }, prefs.getString(KEY_PREVIOUS_NAV_OVERLAY, null))
+        prefs.edit { remove(KEY_NAV_SAVED); remove(KEY_PREVIOUS_GESTURES); remove(KEY_PREVIOUS_NAV_MODE); remove(KEY_PREVIOUS_NAV_OVERLAY) }
         ShizukuManager.exec("rm -f ${restoreFile(context)}")
         try {
             DeviceUtils.disableService(context)
@@ -150,14 +156,14 @@ object DesktopMode {
     private fun restoreFile(context: Context) = "/data/local/tmp/mackdex_restore_${context.packageName}"
 
     /** What the helper needs to put navigation back after an uninstall: one `name=value` per line. */
-    private suspend fun writeRestoreFile(context: Context, gestures: Int?, navMode: Int?) {
+    private suspend fun writeRestoreFile(context: Context, gestures: Int?, navMode: Int?, navOverlay: String? = null) {
         val lines = buildList {
             if (gestures != null) add("fsg=$gestures")
-            if (navMode != null) add("overlay=" + when (navMode) {
+            if (navMode != null) add("overlay=" + (navOverlay ?: when (navMode) {
                 NAV_GESTURE -> OVERLAY_GESTURE
                 NAV_TWO_BUTTON -> OVERLAY_TWO_BUTTON
                 else -> OVERLAY_THREE_BUTTON
-            })
+            }))
         }
         if (lines.isEmpty()) return
         ShizukuManager.exec("printf '%s\\n' ${lines.joinToString(" ") { "'$it'" }} > ${restoreFile(context)}")
@@ -186,8 +192,17 @@ object DesktopMode {
             Log.w(TAG, "This system did not switch to button navigation; the dock will overlap the bottom edge")
     }
 
-    private suspend fun restoreStockNavigation(previous: Int?) {
-        val overlay = when (previous) {
+    /** The navigation-bar overlay that is switched on now (for example Samsung's sec_gestural), or null if unknown. */
+    private suspend fun activeNavOverlay(): String? {
+        val result = ShizukuManager.exec("cmd overlay list")
+        if (!result.ok) return null
+        return result.stdout.lineSequence().map { it.trim() }
+            .firstOrNull { it.startsWith("[x]") && it.contains(".navbar.") }
+            ?.removePrefix("[x]")?.trim()?.takeIf { it.matches(Regex("[A-Za-z0-9._]+")) }
+    }
+
+    private suspend fun restoreStockNavigation(previous: Int?, exactOverlay: String? = null) {
+        val overlay = exactOverlay ?: when (previous) {
             NAV_GESTURE -> OVERLAY_GESTURE
             NAV_TWO_BUTTON -> OVERLAY_TWO_BUTTON
             NAV_THREE_BUTTON -> OVERLAY_THREE_BUTTON

@@ -15,9 +15,10 @@ class DockLayoutDialog(context: Context, asOverlay: Boolean = false, onDismiss: 
             editor.putBoolean("enable_nav_back", which != 0)
             editor.putBoolean("enable_nav_home", which != 0)
             editor.putBoolean("enable_nav_recents", which != 0)
-            editor.putBoolean("enable_qs_wifi", which != 0)
-            editor.putBoolean("enable_qs_vol", which != 0)
-            editor.putBoolean("enable_qs_date", which != 0)
+            // The tray clock and Wi-Fi stay on for every preset: the bar fit hides what does not fit, so a phone shows them when there is room.
+            editor.putBoolean("enable_qs_wifi", true)
+            editor.putBoolean("enable_qs_vol", true)
+            editor.putBoolean("enable_qs_date", true)
             //editor.putBoolean("enable_qs_notif", which != 0)
             editor.putBoolean("app_menu_fullscreen", which != 2)
             editor.putString("launch_mode", if (which != 2) "fullscreen" else "standard")

@@ -34,8 +34,11 @@ object SelfCheck {
         }
         check("Window pictures") {
             val w = ActivityManagerWrapper()
-            val shot = w.getRunningTasks(20).firstNotNullOfOrNull { w.getTaskSnapshot(it.taskId) } ?: error("none of the windows has a picture")
-            "${shot.width}x${shot.height}"
+            val shot = w.getRunningTasks(20).firstNotNullOfOrNull { w.getTaskSnapshot(it.taskId) }
+            // Some systems keep no saved pictures for apps in the background (the Android 17 release of One UI does not
+            // give them out): Task View then draws what is on screen and shows icons for the rest. Not a failure.
+            if (shot == null) "no saved window pictures on this system; Task View uses live pictures and icons"
+            else "${shot.width}x${shot.height}"
         }
         check("Window resize") {
             val tasks = ActivityManagerWrapper().getRunningTasks(20).filter { it.baseActivity?.packageName != context.packageName }
