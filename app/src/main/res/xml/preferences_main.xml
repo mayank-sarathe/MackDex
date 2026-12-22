@@ -22,6 +22,10 @@
         android:fragment="io.github.mackdex.fragments.DefaultAppsPreferences"
         android:title="@string/default_apps" />
     <io.github.mackdex.preferences.PreferenceHeader
+        android:icon="@drawable/ic_widgets"
+        android:fragment="io.github.mackdex.fragments.WorkModePreferences"
+        android:title="@string/wm_title" />
+    <io.github.mackdex.preferences.PreferenceHeader
         android:icon="@drawable/ic_keyboard"
         android:fragment="io.github.mackdex.fragments.KeyboardPreferences"
         android:title="@string/keyboard" />

@@ -108,14 +108,14 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
         actions.add(Action(R.drawable.ic_widgets, getString(R.string.widget_add)))
         if (widgets.hasWidgets()) actions.add(Action(R.drawable.ic_widgets, getString(R.string.widget_remove_all)))
         actions.add(Action(R.drawable.ic_adb, getString(R.string.terminal)))
-        actions.add(Action(R.drawable.ic_widgets, getString(R.string.meet_title)))
+        actions.add(Action(R.drawable.ic_widgets, getString(R.string.wm_title)))
         actions.add(Action(R.drawable.ic_fullscreen, getString(R.string.mackdex_settings_entry)))
         actionsLv.adapter = AppActionsAdapter(this, actions)
         actionsLv.setOnItemClickListener { adapterView, _, position, _ ->
             val action = adapterView.getItemAtPosition(position) as Action
             if (action.text == getString(R.string.widget_add)) widgets.showPicker()
             else if (action.text == getString(R.string.widget_remove_all)) widgets.removeAll()
-            else if (action.text == getString(R.string.meet_title)) startActivity(Intent(this, MeetingActivity::class.java))
+            else if (action.text == getString(R.string.wm_title)) startActivity(Intent(this, MeetingActivity::class.java))
             else if (action.text == getString(R.string.terminal)) startActivity(Intent(this, TerminalActivity::class.java))
             else if (action.text == getString(R.string.mackdex_settings_entry)) startActivity(
                 Intent(this, MainActivity::class.java)

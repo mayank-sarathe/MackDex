@@ -76,3 +76,7 @@ One tabbed browser on Android's own WebView, and the home of Work Mode Meetings 
 - **Extensions:** Chrome `.crx` extensions cannot run: System WebView has no `chrome.*` extension engine. Kiwi Browser, which had one, was archived in January 2025. GeckoView would bring Firefox extensions but adds tens of MB. So there is a small blocker (`shouldInterceptRequest`, off by default) and userscripts instead.
 - **Not included:** file upload pickers, full-screen video, passkeys, tab restore after MackDex is killed.
 - **Screen sharing:** see above; sharing into Jitsi works (the page sees a normal screen track and Stop removes it). About 8 fps at 1280x800.
+
+## Standalone MackDex Browser
+
+Work Mode is moving to a separate app, MackDex Browser (`io.github.mackdex.browser`, its own repository). MackDex only routes to it: when it is installed and signed with MackDex's certificate, Work Mode and meeting links open there; otherwise a card explains how to get it, and the built-in Work Mode Browser above remains as the fallback until the standalone app is verified. Screen sharing for the standalone browser goes through a signature-gated service; see [BROWSER_IPC.md](BROWSER_IPC.md).

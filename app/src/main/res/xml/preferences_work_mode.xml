@@ -1,0 +1,10 @@
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <Preference
+        android:key="work_mode_browser"
+        android:title="@string/wm_pref_browser" />
+    <SwitchPreferenceCompat
+        android:key="work_mode_allow_frames"
+        android:title="@string/wm_pref_frames"
+        android:summary="@string/wm_pref_frames_sum"
+        android:defaultValue="false" />
+</PreferenceScreen>

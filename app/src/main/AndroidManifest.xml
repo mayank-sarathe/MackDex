@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
+    <!-- Only apps signed with MackDex's own certificate (the MackDex Browser) can hold this, so only they can bind FrameService. -->
+    <permission android:name="io.github.mackdex.permission.SCREEN_FRAMES" android:protectionLevel="signature" />
     <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -233,6 +235,7 @@
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
+        <service android:name=".workmode.FrameService" android:exported="true" android:permission="io.github.mackdex.permission.SCREEN_FRAMES" />
         <service
             android:name=".services.DockService"
             android:exported="false"

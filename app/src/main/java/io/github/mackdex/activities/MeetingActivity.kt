@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import io.github.mackdex.R
+import io.github.mackdex.workmode.WorkMode
 
 /**
  * Work Mode Meetings is part of Work Mode Browser now. This entry stays so that meeting links from other apps (Meet,
@@ -17,22 +18,25 @@ class MeetingActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handle(intent)
-        finish()
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent); finish() }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
 
+    /**
+     * Work Mode goes to the standalone MackDex Browser when it is installed and verified; when it is not, a card
+     * explains how to get it and offers the built-in browser for now. The activity closes when that is settled.
+     */
     private fun handle(i: Intent?) {
-        val target = Intent(this, WorkBrowserActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        var link: Uri? = null
         if (i?.action == Intent.ACTION_VIEW) {
             val uri = i.data
             if (uri == null || !isMeetingLink(uri)) {
                 Toast.makeText(this, if (uri == null) R.string.meet_bad_link else R.string.meet_blocked_link, Toast.LENGTH_LONG).show()
-                return
+                finish(); return
             }
-            target.data = uri
-        } else target.putExtra("home", true)
-        try { startActivity(target) } catch (_: Exception) {}
+            link = uri
+        }
+        WorkMode.open(this, link) { if (!isFinishing) finish() }
     }
 
     private fun isMeetingLink(uri: Uri): Boolean {
