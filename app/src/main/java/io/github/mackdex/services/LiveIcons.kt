@@ -135,12 +135,13 @@ class LiveIcons(
 
     private fun paintBluetooth() {
         val icon = bluetooth() ?: return
+        // The tray only shows this icon while Bluetooth is on, so it is always drawn at full strength. (It used to be
+        // dimmed when no device was connected, which read as "greyed out" although Bluetooth was on.)
+        icon.imageAlpha = 255
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
         val adapter = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter ?: return
         val connected = adapter.isEnabled && listOf(BluetoothProfile.A2DP, BluetoothProfile.HEADSET, BluetoothProfile.GATT)
             .any { adapter.getProfileConnectionState(it) == BluetoothProfile.STATE_CONNECTED }
-        // On and connected: full strength. On with nothing connected: dimmer.
-        icon.imageAlpha = if (connected) 255 else 130
         icon.contentDescription = context.getString(if (connected) R.string.live_bt_connected else R.string.live_bt_on)
     }
 }

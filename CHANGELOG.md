@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fixed: the tray's Bluetooth icon looked greyed out whenever Bluetooth was on but no headset or device was connected. It is now drawn at full strength whenever Bluetooth is on (it is hidden when off).
 - Removed: the embedded Work Mode Browser (a tabbed WebView browser with a blocker, userscripts and screen-share shim, never released). Work Mode now lives in the separate **MackDex Browser** app; MackDex keeps only the routing, the "get it" card and the screen-frame service.
 - Fixed: the screen-frame service could not be bound by the MackDex Browser (the caller check ran where Android reports the system server). The signature permission still keeps other apps out, and every message is checked by the sender's package and certificate.
 - Added: **Work Mode now prefers the standalone MackDex Browser** (`io.github.mackdex.browser`, a separate app and repository). From the Work Mode entry, Settings > Work Mode and the desktop right-click menu: if it is installed and signed with MackDex's own certificate, Work Mode and meeting links go straight to it through an explicit intent. If it is missing, a card (drawn for the current layout) explains how to get it; its download button is wired to one constant, `WorkMode.BROWSER_DOWNLOAD_URL`, which is empty for now (no address is invented). An impostor package with the same name but another key is refused. 
