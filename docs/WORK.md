@@ -42,7 +42,7 @@ does not work around it. What does work:
 - Present from the service's own Android app for that call, while the browser tab carries on (split screen if you like).
 - Put the file or link in the meeting chat instead.
 - Cast or mirror the tablet to a TV or monitor in the room, if you are presenting to people in the room.
-- **Work Mode Browser** (built into MackDex, on Android's System WebView) can share the screen when you agree: the MackDex helper streams the screen into the page. It asks every time and shows a red banner with Stop while it runs. No sound is shared. Tested on a local page and Jitsi; not yet on Google Meet.
+- **Work Mode Browser** (built into MackDex, on Android's System WebView; it is also where meeting links open now) can share the screen when you agree: the MackDex helper streams the screen into the page. It asks every time and shows a red banner with Stop while it runs. No sound is shared. Tested on a local page and Jitsi; not yet on Google Meet.
 - Not tested here: a Linux desktop browser inside a Termux X11 session, which may or may not be able to capture the screen.
 
 ## Troubleshooting
@@ -67,3 +67,12 @@ IT instead of working around it. A short message you can adapt:
 > encryption and a work profile.
 
 Many companies will approve a device that is enrolled and meets their security requirements.
+
+
+## Work Mode Browser
+
+One tabbed browser on Android's own WebView, and the home of Work Mode Meetings (the Meetings home is its New Tab page). Meeting links from other apps open in it directly. Under the three dots: new tab, Meetings home, bookmark, find, zoom, Desktop site, ad and tracker blocker, sidebar, clear browsing data and "Open in external browser" (for sign-ins or DRM video it cannot handle).
+
+- **Extensions:** Chrome `.crx` extensions cannot run: System WebView has no `chrome.*` extension engine. Kiwi Browser, which had one, was archived in January 2025. GeckoView would bring Firefox extensions but adds tens of MB. So there is a small blocker (`shouldInterceptRequest`, off by default) and userscripts instead.
+- **Not included:** file upload pickers, full-screen video, passkeys, tab restore after MackDex is killed.
+- **Screen sharing:** see above; sharing into Jitsi works (the page sees a normal screen track and Stop removes it). About 8 fps at 1280x800.

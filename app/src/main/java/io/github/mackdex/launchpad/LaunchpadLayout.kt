@@ -141,9 +141,10 @@ class LaunchpadLayout(context: Context) {
     }
 
     companion object {
-        /** Work Mode Meetings is a second launcher entry of MackDex's package; it needs a key of its own. */
+        /** Work Mode Browser (and the older Meetings entry) is a second launcher entry of MackDex's package; it needs a key of its own. */
         fun keyOf(app: App): String =
-            if (app.componentName?.className?.endsWith("MeetingActivity") == true) app.packageName + "/meeting" else app.packageName
+            if (app.componentName?.className?.endsWith("MeetingActivity") == true) app.packageName + "/meeting"
+            else if (app.componentName?.className?.endsWith("WorkBrowserActivity") == true) app.packageName + "/browser" else app.packageName
 
         const val KEY_PREFIX = "folder:"
     }
