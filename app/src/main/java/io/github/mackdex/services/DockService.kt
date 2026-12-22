@@ -1176,17 +1176,33 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun frontKey(): String? {
         val pkg = frontAppPackage() ?: return null
         if (pkg != packageName) return pkg
-        val base = frontTask()?.baseActivity ?: return pkg
+        // Of MackDex's own windows the front one is the first that is showing and not parked (minimised).
+        val shown = try {
+            if (activityManagerWrapper == null) initWrappers()
+            activityManagerWrapper?.getRunningTasks(12).orEmpty().firstOrNull {
+                !isDesktopTask(it) && it.baseActivity?.packageName == packageName && Tasks.isShowing(it) && !windowActions.isMinimized(it.taskId)
+            }
+        } catch (e: Exception) { null }
+        val base = (shown ?: frontTask())?.baseActivity ?: return pkg
         return AppUtils.taskKey(base.packageName, base.className)
     }
 
     /** Tells the dock which entry is in front (bar under its icon); every other running app gets a dot. */
     private fun markFrontApp() {
         val key = frontKey().orEmpty()
+        AppUtils.frontKnown = true
         val before = AppUtils.currentApp
         AppUtils.currentApp = key
         AppUtils.currentIsTerminal = key == TERMINAL_KEY
-        if (before != key) dockHandler.post { updateRunningTasks(true) }
+        if (before != key) {
+            dockHandler.post { updateRunningTasks(true) }
+            // In a narrow strip the list scrolls; keep the icon of the app in front in view.
+            for (delay in longArrayOf(700, 2000, 4000)) dockHandler.postDelayed({
+                val position = (tasksGv.adapter as? DockAppAdapter)?.positionOf(key) ?: -1
+                Log.d("MackDex/Fit", "front $key at $position of ${tasksGv.adapter?.itemCount}")
+                if (position >= 0) { tasksGv.scrollToPosition(position); tasksGv.post { tasksGv.smoothScrollToPosition(position) } }
+            }, delay)
+        }
     }
 
     /**

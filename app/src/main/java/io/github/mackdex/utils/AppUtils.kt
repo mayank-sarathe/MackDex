@@ -80,6 +80,8 @@ object AppUtils {
     const val PINNED_LIST = "pinned.lst"
     const val DOCK_PINNED_LIST = "dock_pinned.lst"
     const val DESKTOP_LIST = "desktop.lst"
+    /** True once the dock has worked out the front app from the windows on screen; the task list guess is then not used. */
+    @Volatile var frontKnown = false
     var currentApp = ""
     /** True while the window in front is one of MackDex's terminal windows. */
     var currentIsTerminal = false
@@ -262,8 +264,10 @@ object AppUtils {
         // A task can be listed without a base activity for a moment (while it starts or ends).
         tasksInfo.firstOrNull { it.baseActivity != null }?.let {
             // Only a first guess: the dock overwrites it with what is really in front (DockService.markFrontApp).
-            currentApp = taskKey(it.baseActivity!!.packageName, it.baseActivity!!.className)
-            currentIsTerminal = currentApp == "io.github.mackdex.terminal"
+            if (!frontKnown) {
+                currentApp = taskKey(it.baseActivity!!.packageName, it.baseActivity!!.className)
+                currentIsTerminal = currentApp == "io.github.mackdex.terminal"
+            }
         }
         val getWindowingModeMethod =
             ActivityManager.RunningTaskInfo::class.java.getMethod("getWindowingMode")

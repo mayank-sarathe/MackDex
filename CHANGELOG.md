@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: the dock now shows a bar under the app in front and a dot for the others, for MackDex's own windows too (Settings, Support, Work Mode, Terminal); clicking the icon toggles minimise and restore the same way every time. Before, the first task in the list decided which app was "current", so the wrong icon (or none) got the bar.
+- Fixed: on the Windows 11 and ChromeOS layouts the list of running apps scrolls when it is longer than the strip, and the app you just opened could sit off the edge. The list now scrolls to the app in front.
+- Fixed: Work Mode's button row stacks vertically in a narrow window instead of squeezing "Cancel" into single letters; the Termux page keeps its title; the "Open this meeting?" link survives a resize or a toggle to floating.
+- Changed: Brave, Chrome and Edge were all tested with Google Meet in Desktop site mode on the tablet; each blocks Present. WORK.md has the table and the options that do work.
+
 - Changed: the Work Mode page and WORK.md now say plainly that Android browsers cannot share the screen (tested live with Google Meet in Brave), instead of promising it.
 
 - Added: Work Mode Meetings also takes Zoho Meeting, Webex, Jitsi Meet, GoTo Meeting, Whereby, BlueJeans and Slack huddle links (nothing else on those sites), and appears in the Launchpad and app lists (it was hidden because it shares MackDex's package).

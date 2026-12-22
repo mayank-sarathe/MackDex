@@ -187,6 +187,8 @@ class DockAppAdapter(
 
     fun appAt(position: Int): DockApp? = apps.getOrNull(position)
 
+    fun positionOf(key: String): Int = apps.indexOfFirst { it.packageName == key }
+
     fun updateApps(newApps: ArrayList<DockApp>) {
         apps = newApps
         notifyDataSetChanged()
