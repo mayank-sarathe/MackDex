@@ -57,5 +57,6 @@ class App : Application() {
         io.github.mackdex.privileged.AdbShell.init(this)
         io.github.mackdex.utils.DesktopGuard.onProcessStart(this)
         io.github.mackdex.utils.ProfileDefaults.seedOnFirstInstall(this)
+        io.github.mackdex.termux.BridgeServer.startIfEnabled(this)
     }
 }

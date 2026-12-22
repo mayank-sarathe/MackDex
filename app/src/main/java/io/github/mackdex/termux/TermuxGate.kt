@@ -43,6 +43,8 @@ object TermuxGate {
     )
 
     fun level(raw: String): Level {
+        // Opening the way from Termux back to MackDex's shell is as serious as it gets: asked about every time.
+        if (Regex("""^\s*--bridge\s+on\b""").containsMatchIn(raw)) return Level.DANGEROUS
         val c = raw.replace(Regex("""['"\\]"""), "")
         if (dangerous.any { it.containsMatchIn(c) }) return Level.DANGEROUS
         if (sensitive.any { it.containsMatchIn(c) }) return Level.SENSITIVE

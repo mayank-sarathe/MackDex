@@ -280,6 +280,22 @@ class MdxServer(private val context: Context, private val host: Host) {
         return false
     }
 
+    /** `tx --bridge on|off|status`: the way from Termux back to MackDex's shell level (see BridgeServer). */
+    private fun bridgeCommand(sub: String, out: java.io.OutputStream, done: (Int) -> Unit) {
+        fun say(t: String) { try { out.write(t.toByteArray()); out.flush() } catch (_: Exception) {} }
+        val b = io.github.mackdex.termux.BridgeServer
+        when (sub) {
+            "on" -> {
+                val err = b.enable(context)
+                if (err == null) { say("Termux bridge is on. In Termux, `mdx <command>` now asks MackDex (a window on this device, with your password) before it runs anything at shell level. `tx --bridge off` removes it.\n"); done(0) }
+                else { say("tx: bridge not turned on: $err\n"); done(1) }
+            }
+            "off" -> { b.disable(context); say("Termux bridge is off; the mdx program and its secret are removed from Termux.\n"); done(0) }
+            "status" -> { say(if (b.isEnabled(context)) "Termux bridge: on (loopback port ${b.port(context)}). Every command asks for your password.\n" else "Termux bridge: off.\n"); done(0) }
+            else -> { say("usage: tx --bridge on|off|status\n"); done(2) }
+        }
+    }
+
     private fun tx(cmd: String, input: java.io.InputStream, out: java.io.OutputStream, done: (Int) -> Unit, forwardInput: Boolean = false) {
         if (cmd.startsWith("--put ") || cmd.startsWith("--get ") || cmd == "--ls") { exchange(words(cmd), out, done); return }
         if (cmd.isBlank()) { try { out.write("usage: tx <command>   run it in Termux, output live\n       tx --setup     check or finish the Termux setup\n".toByteArray()); out.flush() } catch (_: Exception) {}; done(2); return }
@@ -292,6 +308,7 @@ class MdxServer(private val context: Context, private val host: Host) {
                 done(1); return
             }
         }
+        if (cmd.startsWith("--bridge")) { bridgeCommand(words(cmd).getOrNull(1) ?: "status", out, done); return }
         // Tab completion lists folders this way many times a minute; those are not worth a line each in the log.
         val quiet = level == TermuxGate.Level.NORMAL && cmd.startsWith("ls -1Ap -- ")
         if (!quiet) ShellGate.audit(context, "tx", if (level == TermuxGate.Level.DANGEROUS) "RUN!" else "RUN", cmd)

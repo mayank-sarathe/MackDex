@@ -182,7 +182,7 @@ class TermuxSetupActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this).setTitle(R.string.termux_remove).setMessage(R.string.termux_remove_msg)
             .setPositiveButton(R.string.termux_remove) { _, _ ->
                 scope.launch {
-                    val off = withContext(Dispatchers.IO) { TermuxBridge.disableExternalApps() }
+                    val off = withContext(Dispatchers.IO) { io.github.mackdex.termux.BridgeServer.disable(applicationContext); TermuxBridge.disableExternalApps() }
                     extResult = getString(if (off) R.string.termux_ext_removed else R.string.termux_ext_remove_manual)
                     testResult = null
                     io.github.mackdex.privileged.ShellGate.audit(applicationContext, "tx", "REMOVE", "access removed")
