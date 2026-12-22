@@ -238,6 +238,7 @@ class WorkBrowserActivity : AppCompatActivity() {
         setContentView(root)
         updateDesktopLabel()
         // Responsive: in a narrow window the less-used buttons move into the menu and the sidebar gets out of the way.
+        compact = false
         root.addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ -> adaptToWidth(((r - l) / resources.displayMetrics.density).toInt()) }
     }
 

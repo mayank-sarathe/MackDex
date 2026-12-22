@@ -47,7 +47,9 @@ class FrameService : Service() {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var active: Session? = null
 
-    private class Session(val handle: AdbShell.StreamHandle, val sink: ParcelFileDescriptor, val client: Messenger?)
+    private class Session(val handle: AdbShell.StreamHandle, val sink: ParcelFileDescriptor, val client: Messenger?) {
+        var death: IBinder.DeathRecipient? = null
+    }
 
     private val messenger = Messenger(object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(m: Message) {
@@ -95,6 +97,10 @@ class FrameService : Service() {
         val handle = AdbShell.StreamHandle()
         val session = Session(handle, pipe[1], to)
         active = session
+        // If the browser dies without sending MSG_CLOSE, stop screenrecord and free the pipe at once.
+        val recipient = IBinder.DeathRecipient { main.post { if (active === session) { Log.i(TAG, "client died"); endSession(END_CLOSED, notify = false) } } }
+        try { to?.binder?.linkToDeath(recipient, 0); session.death = recipient }
+        catch (_: Exception) { active = null; try { pipe[0].close(); pipe[1].close() } catch (_: Exception) {}; return deny(to, DENY_CALLER) }
         Log.i(TAG, "stream started for $uid (${w}x$h, $bit bit/s)")
         val reply = Message.obtain(null, MSG_OPENED).apply { data = Bundle().apply { putParcelable("pfd", pipe[0]); putInt("width", w); putInt("height", h) } }
         try { to?.send(reply) } catch (_: Exception) { endSession(END_CLOSED, false); return } finally { try { pipe[0].close() } catch (_: Exception) {} }
@@ -115,6 +121,7 @@ class FrameService : Service() {
     private fun endSession(why: Int, notify: Boolean) {
         val s = active ?: return
         active = null
+        s.death?.let { try { s.client?.binder?.unlinkToDeath(it, 0) } catch (_: Exception) {} }
         s.handle.cancel()
         try { s.sink.close() } catch (_: Exception) {}
         if (notify) try { s.client?.send(Message.obtain(null, MSG_ENDED, why, 0)) } catch (_: Exception) {}

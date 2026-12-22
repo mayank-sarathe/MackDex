@@ -52,7 +52,7 @@ bindService(intent, conn, Context.BIND_AUTO_CREATE)   // false / SecurityExcepti
 Raw **H.264, Annex-B** byte stream (start codes), as produced by `screenrecord --output-format=h264`. Read it from the pfd and
 feed a `MediaCodec` decoder (or remux) in the browser. `screenrecord` has a time limit, so the helper restarts it (about every
 170 s); expect a new SPS/PPS and IDR then. One stream at a time. The browser must close the pfd and send `MSG_CLOSE` when
-sharing stops; a dead browser process also ends the stream.
+sharing stops; a dead browser process also ends the stream at once (MackDex links to the death of the browser's reply Messenger and stops `screenrecord` immediately).
 
 ## Paste-ready summary for the browser project
 
