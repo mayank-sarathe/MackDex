@@ -1,0 +1,4 @@
+Desktop menu opens from every mouse right-click path, left press-and-hold and the Menu key; click the desktop to close it.
+The rectangular Network and SIM widget is retired; the round network gauge stays.
+Interface size has a Custom slider (50-200%) that scales bar, dock, menus, widgets and text.
+Support and welcome pages now come before the layout question on first run.

@@ -18,6 +18,7 @@ has been rebuilt around four desktops since.
 | **0.3.2** | 21 Dec | **Keyboard shortcuts that work on HyperOS** (Ctrl+Alt plus the letter) and a settings page to **edit every shortcut and make your own**. |
 | **0.3.3 - 0.3.6** | 21 Dec | MackDex follows the device live (app installs, dark mode, language, midnight). Tested on a Samsung Galaxy S24: desktop mode holds landscape, keeps gesture navigation on phones, taskbars make room for apps. Crash fixes from stress tests. |
 | **0.3.7** | 22 Dec | The big **terminal** release: zsh with `jq` and `less`, `sudo` / `mdx` for shell-level commands behind a **password**, **MackShell** (a shell-level window), **Oh My Zsh** on request, and the **Termux link** (`tx`, `tx -i`, `tx --put/--get`). The terminal guide, [TERMINAL.md](TERMINAL.md). |
+| **0.3.9** | 22 Dec | The desktop menu opens from every mouse right-click path, left press-and-hold and the Menu key. The Network and SIM card widget is retired (the round gauge stays). A **Custom interface size** slider (50-200%). Support and welcome pages come first. |
 | **0.3.8** | 22 Dec | **Dock marks**: a dot for an app open in the background and a bar for the one in front. Passwords show one `*` per key. `tx` forwards your typing and tab-completes Termux files. The optional **Termux bridge** (`mdx` in Termux, approved with the password in a MackDex terminal). zsh, `jq` and `less` also built for 32-bit ARM and x86_64. A security and stability pass over the whole code. |
 
 ## Where it is going
