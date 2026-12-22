@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Removed: the macOS dock's hover magnification and launch bounce (and their setting). The dock now behaves like the Windows 11, Windows 10 and ChromeOS taskbars: fixed icons, a name label under the pointer, nothing that moves.
+
 - Fixed: on the macOS layout, minimizing, restoring or opening an app could leave the dock icons piled on top of each other for a moment. The dock slid away and back and was measured at the wrong width in between. The macOS dock now stays in place. (Checked on the tablet by screen recording a minimize and restore from the dock icon: no overlap in any frame.)
 
 - Changed: the macOS dock's icon magnification and launch bounce are now off by default (stability first; they can be switched on in Settings, Appearance, Dock effects). The dock no longer lifts to make room for them.

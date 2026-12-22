@@ -50,13 +50,6 @@
         android:summary="%s"
         android:title="@string/sim_lte_label_title" />
 
-    <PreferenceCategory android:title="@string/dock_effects_category">
-        <SwitchPreferenceCompat
-            android:defaultValue="false"
-            android:key="dock_magnification"
-            android:summary="@string/dock_magnification_summary"
-            android:title="@string/dock_magnification_title" />
-    </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/banners_category">
         <SwitchPreferenceCompat

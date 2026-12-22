@@ -429,7 +429,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         label.text = name
         params.x = centreX - screenBounds().width() / 2
         // Clear of the swollen icons when magnification is on.
-        val lift = if (barDockLayout && sharedPreferences.getBoolean("dock_magnification", false)) 36 else 0
+        val lift = 0
         params.y = dockHeight + Utils.dpToPx(context, 8 + lift)
         windowManager.updateViewLayout(label, params)
     }
@@ -753,7 +753,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (minimizeIfInFront(app.packageName)) return
         if (app.tasks.isEmpty()) {
             magnifier.clear(immediate = true)
-            if (sharedPreferences.getBoolean("dock_magnification", false)) anchor.findViewById<ImageView>(R.id.icon_iv)?.let { magnifier.bounce(it) }
+            
         }
         windowActions.restoreMinimized(app.packageName)
         val tasks = app.tasks
@@ -2626,8 +2626,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     magnifier.clear()
                 } else {
                     updateDockLabel(event.rawX.toInt())
-                    if (sharedPreferences.getBoolean("dock_magnification", false))
-                        magnifier.hover(event.rawX.toInt(), dockIcons())
                 }
             }
             false
