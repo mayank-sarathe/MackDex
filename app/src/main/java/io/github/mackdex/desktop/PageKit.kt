@@ -128,7 +128,19 @@ class PageKit(private val activity: Activity) {
     }
 
     /** Buttons side by side; wraps to the width of the card. */
-    fun buttons(vararg b: View): LinearLayout = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL; b.forEach { addView(it) } }
+    fun buttons(vararg b: View): LinearLayout = object : LinearLayout(activity) {
+        // In a narrow window the buttons stack instead of squeezing the labels into single letters.
+        override fun onMeasure(w: Int, h: Int) {
+            orientation = HORIZONTAL
+            super.onMeasure(w, h)
+            val need = (0 until childCount).sumOf { val c = getChildAt(it); c.measuredWidth + ((c.layoutParams as? MarginLayoutParams)?.let { m -> m.marginStart + m.marginEnd } ?: 0) }
+            val widest = (0 until childCount).maxOfOrNull { getChildAt(it).measuredWidth } ?: 0
+            if (MeasureSpec.getSize(w) in 1 until need + 1 && childCount > 1 || (0 until childCount).any { (getChildAt(it) as? TextView)?.lineCount ?: 1 > 1 }) {
+                orientation = VERTICAL
+                super.onMeasure(w, h)
+            }
+        }
+    }.apply { b.forEach { addView(it) } }
 
     fun input(hint: String): android.widget.EditText = android.widget.EditText(activity).apply {
         this.hint = hint; setSingleLine(); setTextColor(Color.WHITE); setHintTextColor(0xFF6E6E73.toInt())

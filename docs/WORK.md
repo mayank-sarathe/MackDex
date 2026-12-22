@@ -11,20 +11,38 @@ documents, chat, tickets, dashboards and video meetings. This page is a setup gu
 
 ## Join a meeting
 
-1. Right-click the desktop (or press and hold) and choose **Meetings**.
-2. Paste the meeting link and tap **Open the link in the browser**, or open Google Meet, Teams, Zoom or Discord on the web.
-3. Tap **Allow camera and microphone for the browser** once. It needs the MackDex helper (Settings, Advanced); without it, allow
-   Camera and Microphone in the browser's App info instead.
-4. In the browser's three-dot menu tick **Desktop site** for the full web version with the grid and the chat panel.
+1. Open **Work Mode Meetings**: from the Launchpad or app list, or right-click the desktop (or press and hold) and choose it.
+   Links sent from other apps (Gmail, WhatsApp, ...) to Work Mode show a sheet, "Open in Work Mode (Browser)".
+2. Paste a link under **Join with a link**, or start Google Meet, Teams, Zoom or Discord on the web. Meeting links for Zoho Meeting,
+   Webex, Jitsi, GoTo, Whereby, BlueJeans and Slack huddles are offered to Work Mode too. Everything opens in your **default
+   browser**, never in an installed meeting app. Plain web links are never taken.
+3. Under **Get ready**, tap **Allow** once for camera and microphone (it needs the MackDex helper, Settings, Advanced; without it,
+   allow Camera and Microphone in the browser's App info instead).
+4. Tap **Check Desktop site**. MackDex asks the browser how it presents itself and tells you the answer. Android does not let another
+   app switch the browser's Desktop site setting, so if it says off, tick it yourself once in the browser menu.
 
+In testing, Brave, Chrome and Edge opened a Meet link from Work Mode straight in the browser, with no "Open in app" prompt.
 The meeting site sees your real browser as it is. MackDex does not change or hide what device you are on.
 
 ## Share your screen
 
-Tested on the Redmi Pad Pro 5G with Brave: **Android browsers cannot share the screen.** Google Meet's Present button answers
-"Your browser can't share your screen. Download the Meet app to share your screen if you're using a phone or tablet." This is a
-limit of Android's browsers, not of MackDex, and it is not worked around. To present, open the same meeting in the service's own
-Android app, or share the file or a link in the meeting chat. Joining, camera, microphone and the laptop version of the page work in the browser.
+Tested live on the Redmi Pad Pro 5G with Google Meet in Desktop site mode:
+
+| Browser | Desktop request | Camera / microphone | Present button |
+|---|---|---|---|
+| Brave | Yes | Allowed; muted when looked at | Blocked |
+| Chrome | Yes | Live and unmuted | Blocked |
+| Edge | Yes (its very first page, during first-run setup, was a phone request) | Allowed; microphone muted by choice | Blocked |
+
+In all three, Meet answers: "Your browser can't share your screen. Download the Meet app to share your screen if you're using a
+phone or tablet." Android's browsers do not offer the screen-capture function the web page needs (a web search found no sign that
+Chrome for Android supports it and no flag that turns it on; the result is old, so this was confirmed on the tablet only). MackDex
+does not work around it. What does work:
+
+- Present from the service's own Android app for that call, while the browser tab carries on (split screen if you like).
+- Put the file or link in the meeting chat instead.
+- Cast or mirror the tablet to a TV or monitor in the room, if you are presenting to people in the room.
+- Not tested here: a Linux desktop browser inside a Termux X11 session, which may or may not be able to capture the screen.
 
 ## Troubleshooting
 
@@ -33,7 +51,7 @@ Android app, or share the file or a link in the meeting chat. Joining, camera, m
 | Nobody sees my video or hears me | Lock icon in the address bar, Permissions, allow Camera and Microphone. Then the browser's App info, Permissions. |
 | Echo | Use headphones, or lower the speaker volume. |
 | The screen turns off | Settings, Display, Screen timeout. |
-| The page shows a phone layout | Tick **Desktop site** in the browser menu. |
+| The page shows a phone layout | Run **Check Desktop site** in Work Mode; if it says off, tick **Desktop site** in the browser menu. |
 | Video is choppy | Close other windows, move closer to the router, turn your own video off. |
 
 ## If your employer restricts which devices can join
