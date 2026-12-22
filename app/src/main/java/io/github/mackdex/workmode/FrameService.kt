@@ -3,7 +3,6 @@ package io.github.mackdex.workmode
 import android.app.Service
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Binder
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -25,7 +24,7 @@ import io.github.mackdex.privileged.AdbShell
  *  1. the platform: the service demands a signature-level permission ([PERMISSION]), so only apps signed with
  *     MackDex's own certificate can even bind;
  *  2. the caller: its uid must belong to [WorkMode.BROWSER_PACKAGE] and that package's certificate must equal
- *     MackDex's (checked again here, per message, not only at bind time);
+ *     MackDex's (checked here on every message; onBind cannot know the caller);
  *  3. the user: Settings > Work Mode > "Let MackDex Browser share the screen" must be on (off by default).
  * One stream at a time. The stream ends when the browser sends [MSG_CLOSE], closes the pipe, or dies.
  */
@@ -62,9 +61,9 @@ class FrameService : Service() {
         }
     })
 
-    override fun onBind(intent: Intent?): IBinder? =
-        // Belt and braces: even if the manifest permission were ever dropped, a binder is only handed to a trusted caller.
-        if (callerOk(Binder.getCallingUid())) messenger.binder else null
+    // The caller cannot be identified here (Binder.getCallingUid() inside onBind is the system server). The signature
+    // permission on the service keeps every other app out; each message is checked again by sendingUid in handleMessage.
+    override fun onBind(intent: Intent?): IBinder? { Log.i(TAG, "bound"); return messenger.binder }
 
     override fun onDestroy() { endSession(END_CLOSED, notify = false); super.onDestroy() }
 
@@ -86,6 +85,7 @@ class FrameService : Service() {
 
     private fun open(m: Message, uid: Int) {
         val to = m.replyTo
+        Log.i(TAG, "open requested by uid $uid")
         if (!callerOk(uid)) { Log.w(TAG, "refused uid $uid"); return deny(to, DENY_CALLER) }
         if (!PreferenceManager.getDefaultSharedPreferences(this).getBoolean(PREF_ALLOW, false)) return deny(to, DENY_SWITCH_OFF)
         if (active != null) return deny(to, DENY_BUSY)

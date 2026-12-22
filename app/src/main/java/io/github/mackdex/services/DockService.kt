@@ -758,13 +758,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         dismissTaskPopup()
         if (app.packageName == TERMINAL_KEY) { onTerminalClicked(); return }
         // MackDex's own windows are told apart by activity, so each toggles on its own.
-        if ((app.packageName == AppUtils.MEETING_KEY || app.packageName == AppUtils.ACCOUNT_KEY || app.packageName == AppUtils.BROWSER_KEY || app.packageName == packageName) && app.tasks.size <= 1 && app.tasks.firstOrNull()?.id != -1) {
+        if ((app.packageName == AppUtils.MEETING_KEY || app.packageName == AppUtils.ACCOUNT_KEY || app.packageName == packageName) && app.tasks.size <= 1 && app.tasks.firstOrNull()?.id != -1) {
             val key = app.packageName
-            if (app.tasks.isNotEmpty() || key == AppUtils.MEETING_KEY || key == AppUtils.ACCOUNT_KEY || key == AppUtils.BROWSER_KEY) {
+            if (app.tasks.isNotEmpty() || key == AppUtils.MEETING_KEY || key == AppUtils.ACCOUNT_KEY) {
                 onOwnAppClicked({ it == key }) {
                     if (key == AppUtils.MEETING_KEY) launchApp(null, null, Intent(context, io.github.mackdex.activities.MeetingActivity::class.java))
                     else if (key == AppUtils.ACCOUNT_KEY) openAccount(0)
-                    else if (key == AppUtils.BROWSER_KEY) launchApp(null, null, Intent(context, io.github.mackdex.activities.WorkBrowserActivity::class.java))
                     else launchApp(getDefaultLaunchMode(key), key)
                 }
                 return
@@ -1751,7 +1750,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 )
             else {
                 // A second launcher entry of MackDex (Work Mode Meetings) starts its own screen, not the package's first one.
-                val own = app?.componentName?.takeIf { it.packageName == this.packageName && (it.className.endsWith("MeetingActivity") || it.className.endsWith("WorkBrowserActivity")) }
+                val own = app?.componentName?.takeIf { it.packageName == this.packageName && (it.className.endsWith("MeetingActivity")) }
                 val launchIntent: Intent = (if (intent == null && own != null)
                     Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(own).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 else if (intent == null && packageName != null)

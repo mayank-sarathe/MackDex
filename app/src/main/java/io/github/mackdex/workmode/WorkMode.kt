@@ -11,7 +11,6 @@ import android.view.View
 import android.widget.LinearLayout
 import android.widget.Toast
 import io.github.mackdex.R
-import io.github.mackdex.activities.WorkBrowserActivity
 import io.github.mackdex.desktop.PageKit
 
 /**
@@ -74,14 +73,7 @@ object WorkMode {
             })
             else card.addView(kit.text(activity.getString(R.string.wm_no_url), 13f, 0xFFE0A030.toInt()).apply { setPadding(0, 0, 0, kit.dp(10)) })
         }
-        // The embedded browser stays for now, so Work Mode keeps working until the standalone one is installed.
-        buttons.add(kit.button(activity.getString(R.string.wm_use_builtin), !canDownload) {
-            val t = Intent(activity, WorkBrowserActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (link != null) t.data = link else t.putExtra("home", true)
-            try { activity.startActivity(t) } catch (_: Exception) {}
-            dialog.dismiss()
-        })
-        buttons.add(kit.button(activity.getString(R.string.wm_not_now)) { dialog.dismiss() })
+        buttons.add(kit.button(activity.getString(R.string.wm_not_now), !canDownload) { dialog.dismiss() })
         card.addView(kit.buttons(*buttons.toTypedArray()))
         val wrap = LinearLayout(activity).apply { gravity = Gravity.CENTER; setPadding(kit.dp(8), kit.dp(8), kit.dp(8), kit.dp(8)); addView(card, LinearLayout.LayoutParams(kit.dp(480), -2)) }
         dialog.setContentView(wrap)

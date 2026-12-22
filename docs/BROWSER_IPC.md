@@ -11,7 +11,7 @@ Nobody but the MackDex Browser. Three gates, all required:
 1. **Platform:** `FrameService` is `exported="true"` but demands the permission
    `io.github.mackdex.permission.SCREEN_FRAMES`, declared with `protectionLevel="signature"`. Only an app signed with
    MackDex's certificate can hold it, so any other app fails to bind with a `SecurityException`.
-2. **Caller:** on `onBind` and on every message, the service checks that the sending uid belongs to the package
+2. **Caller:** on every message (`MSG_OPEN`, `MSG_CLOSE`), using the message's `sendingUid`, the service checks that the sending uid belongs to the package
    `io.github.mackdex.browser` and that the package's signing certificate equals MackDex's
    (`PackageManager.checkSignatures(...) == SIGNATURE_MATCH`). A look-alike package with another key is refused.
 3. **User:** Settings > Work Mode > "Let MackDex Browser share the screen" must be on (off by default). The browser must
@@ -68,8 +68,11 @@ sharing stops; a dead browser process also ends the stream at once (MackDex link
 ## Verification status
 
 Tested on the Redmi Pad Pro 5G: a shell caller is refused ("Requires permission"), and the signature permission cannot be
-granted to a package signed with another key. Not yet tested end to end (gates 2 and 3, the stream itself): that needs the
-real MackDex Browser, signed with the MackDex key.
+granted to a package signed with another key. The real MackDex Browser binds, and with the switch off receives `MSG_DENIED` arg1=2 (log: `bound`, `open requested by uid`, `denied: 2`). Not yet tested: the stream itself and client-death cleanup.
+
+## Note on onBind
+
+`onBind` cannot identify the caller (inside it `Binder.getCallingUid()` is the system server), so it always returns the binder; the signature permission is what keeps other apps from binding.
 
 ## Not covered
 
