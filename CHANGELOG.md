@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed: the Meetings, Termux link and MackDex Helper pages are redrawn in the design of the layout in use (macOS, Windows 11, Windows 10 or ChromeOS), like Settings and Account: large title, rounded cards, tiles with status marks, layout-style buttons. Meetings has a join card, a list of services and a get-ready section with a live camera and microphone check.
+- Fixed: after an app opened or closed, the swollen dock icons could be left drawn at their old places, overlapping the new icons. The magnifier now starts again from the real icons whenever the dock changes.
+
 - New: Meetings window (desktop menu, Meetings). Opens a pasted meeting link or Google Meet, Teams, Zoom or Discord on the web in the browser, allows camera and microphone for the default browser through the helper, and lists tips for Desktop site and screen sharing. Guide: docs/WORK.md.
 - Fixed: the Wi-Fi icon in the bar looked greyed out while connected, because Android hides the network id from apps without location access. It now asks the connection itself.
 

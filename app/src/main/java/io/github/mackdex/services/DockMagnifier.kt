@@ -96,7 +96,9 @@ class DockMagnifier(
         if (now.isEmpty()) return clear()
         closing = false
         val layer = ensureOverlay()
-        if (now != shown || copies.isEmpty()) {
+        // The dock can change under a swollen row (an app opens or closes, the bar resizes): start again from the real icons.
+        val moved = shown.isNotEmpty() && now == shown && now.indices.any { screenRect(now[it]) != rects[it] }
+        if (now != shown || copies.isEmpty() || moved) {
             hidden.forEach { it.alpha = 1f }
             hidden.clear()
             layer.removeAllViews()
@@ -121,6 +123,20 @@ class DockMagnifier(
             1f + 0.62f * exp(-(d * d) / (2 * sigma * sigma))
         }
         schedule()
+        watch()
+    }
+
+    /** While the row is swollen, drop it if the dock underneath changes or the pointer has left without a clear. */
+    private val watcher = object : Runnable {
+        override fun run() {
+            val layer = overlay ?: return
+            val changed = shown.isEmpty() || shown.indices.any { !shown[it].isShown || screenRect(shown[it]) != rects[it] }
+            if (changed) finish() else layer.postDelayed(this, 400)
+        }
+    }
+
+    private fun watch() {
+        overlay?.let { it.removeCallbacks(watcher); it.postDelayed(watcher, 400) }
     }
 
     /** Lays the copies out for the scales they have reached so far. */

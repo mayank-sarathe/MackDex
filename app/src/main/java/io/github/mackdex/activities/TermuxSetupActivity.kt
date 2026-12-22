@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 class TermuxSetupActivity : AppCompatActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var column: LinearLayout
+    private lateinit var kit: io.github.mackdex.desktop.PageKit
     private var testResult: String? = null
     private var extResult: String? = null
     private var poll: kotlinx.coroutines.Job? = null
@@ -47,15 +48,11 @@ class TermuxSetupActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         delegate.localNightMode = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
         title = getString(R.string.termux_title)
-        column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            val bar = android.util.TypedValue().also { theme.resolveAttribute(androidx.appcompat.R.attr.actionBarSize, it, true) }
-            setPadding(dp(20), android.util.TypedValue.complexToDimensionPixelSize(bar.data, resources.displayMetrics) + dp(28), dp(20), dp(28))
-        }
-        val holder = LinearLayout(this).apply { gravity = Gravity.CENTER_HORIZONTAL }
-        holder.addView(column, LinearLayout.LayoutParams(minOf(dp(640), resources.displayMetrics.widthPixels), LinearLayout.LayoutParams.WRAP_CONTENT))
-        setContentView(ScrollView(this).apply { addView(holder) })
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        supportActionBar?.hide()
+        kit = io.github.mackdex.desktop.PageKit(this)
+        val (view, col) = kit.page(getString(R.string.termux_title))
+        column = col
+        setContentView(view)
         render()
     }
 
@@ -83,40 +80,19 @@ class TermuxSetupActivity : AppCompatActivity() {
     override fun onPause() { poll?.cancel(); super.onPause() }
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 
-    private fun card() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(20), dp(16), dp(20), dp(16))
-        background = GradientDrawable().apply {
-            cornerRadius = dp(22).toFloat()
-            setColor(MaterialColors.getColor(this@TermuxSetupActivity, com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.rgb(40, 40, 44)))
-        }
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
-    }
+    private fun text(t: CharSequence, size: Float, bold: Boolean = false, alpha: Float = 1f) =
+        kit.text(t, size, if (alpha < 1f) 0xFFB4B4B9.toInt() else Color.WHITE, bold).apply { setPadding(0, dp(3), 0, dp(3)) }
 
-    private fun text(t: CharSequence, size: Float, bold: Boolean = false, alpha: Float = 1f) = TextView(this).apply {
-        text = t; textSize = size; this.alpha = alpha
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-        setPadding(0, dp(3), 0, dp(3))
-    }
+    private fun button(t: Int, primary: Boolean = false, onClick: () -> Unit) = kit.button(getString(t), primary, onClick)
 
-    private fun button(t: Int, onClick: () -> Unit) = MaterialButton(this).apply {
-        setText(t); setOnClickListener { onClick() }
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
-    }
-
-    private fun step(title: Int, ok: Boolean?, detail: String): LinearLayout = card().apply {
-        val head = LinearLayout(this@TermuxSetupActivity).apply { gravity = Gravity.CENTER_VERTICAL }
-        head.addView(TextView(this@TermuxSetupActivity).apply { text = when (ok) { true -> "✓"; false -> "!"; null -> "?" }; textSize = 22f; setPadding(0, 0, dp(14), 0) })
-        head.addView(text(getString(title), 17f, bold = true))
-        addView(head)
-        addView(text(detail, 14f, alpha = 0.8f))
-    }
+    private fun step(title: Int, ok: Boolean?, detail: String): LinearLayout =
+        kit.step(when (ok) { true -> "✓"; false -> "!"; null -> "•" }, when (ok) { true -> kit.ok; false -> kit.warn; null -> kit.accent }, getString(title), detail)
 
     /** Rebuilds the page from the current state; every change calls this again. */
     private fun render() {
         if (!::column.isInitialized) return
         column.removeAllViews()
-        column.addView(text(getString(R.string.termux_intro), 14f, alpha = 0.85f))
+        column.addView(text(getString(R.string.termux_intro), 14f, alpha = 0.85f).apply { setPadding(dp(4), dp(2), dp(4), dp(4)) })
         val installed = TermuxBridge.isInstalled(this)
         val perm = TermuxBridge.hasPermission(this)
         val helperUp = AdbShell.isAvailable()
@@ -125,26 +101,26 @@ class TermuxSetupActivity : AppCompatActivity() {
         column.addView(step(R.string.termux_step_install, installed,
             if (installed) getString(R.string.termux_ok_installed, TermuxBridge.version(this) ?: "?") else getString(R.string.termux_no_installed)).apply {
             if (installed) addView(button(R.string.termux_open) { packageManager.getLaunchIntentForPackage(TermuxBridge.PKG)?.let { startActivity(it) } })
-            else addView(button(R.string.termux_get) { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/termux/termux-app/releases"))) })
+            else addView(button(R.string.termux_get, true) { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/termux/termux-app/releases"))) })
         })
 
         if (installed) {
             val allOn = perm && testResult?.startsWith("✓") == true
-            column.addView(card().apply {
+            column.addView(kit.card().apply {
                 addView(text(getString(R.string.termux_quick_title), 17f, bold = true))
                 addView(text(getString(R.string.termux_quick_info), 14f, alpha = 0.8f))
                 val row = LinearLayout(this@TermuxSetupActivity).apply { orientation = LinearLayout.HORIZONTAL }
-                row.addView(button(R.string.termux_quick_setup) { setUpAll() })
+                row.addView(button(R.string.termux_quick_setup, true) { setUpAll() })
                 if (perm) {
-                    row.addView(button(R.string.termux_session_open) { startActivity(Intent(this@TermuxSetupActivity, TermuxTerminalActivity::class.java)) }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8) })
-                    row.addView(button(R.string.termux_remove) { removeAccess() }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8) })
+                    row.addView(button(R.string.termux_session_open) { startActivity(Intent(this@TermuxSetupActivity, TermuxTerminalActivity::class.java)) })
+                    row.addView(button(R.string.termux_remove) { removeAccess() })
                 }
                 addView(row)
             })
             val helper = helperUp
             column.addView(step(R.string.termux_step_perm, perm,
                 if (perm) getString(R.string.termux_perm_ok) else getString(if (helper) R.string.termux_perm_no else R.string.termux_perm_no_helper)).apply {
-                if (!perm && helper) addView(button(R.string.termux_allow) {
+                if (!perm && helper) addView(button(R.string.termux_allow, true) {
                     scope.launch { withContext(Dispatchers.IO) { TermuxBridge.grantPermission(applicationContext) }; render() }
                 })
                 if (!perm && !helper) addView(button(R.string.termux_open_helper) { startActivity(Intent(this@TermuxSetupActivity, HelperActivity::class.java)) })
@@ -159,7 +135,7 @@ class TermuxSetupActivity : AppCompatActivity() {
                 addView(button(R.string.termux_test) { runTest() })
             })
         }
-        column.addView(text(getString(R.string.termux_howto), 13f, alpha = 0.7f).apply { setPadding(dp(4), dp(16), dp(4), 0) })
+        column.addView(text(getString(R.string.termux_howto), 12.5f, alpha = 0.7f).apply { setPadding(dp(4), dp(16), dp(4), 0) })
     }
 
     /** One button: allow, switch on, test. Each step is skipped when it is already done or cannot be done from here. */

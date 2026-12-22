@@ -42,6 +42,7 @@ class HelperActivity : AppCompatActivity() {
     private lateinit var statusTitle: TextView
     private lateinit var statusDetail: TextView
     private lateinit var statusIcon: TextView
+    private lateinit var kit: io.github.mackdex.desktop.PageKit
     private var starting = false
 
     private fun versionName(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
@@ -52,20 +53,13 @@ class HelperActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         delegate.localNightMode = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
         title = getString(R.string.helper_title)
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            // The action bar can sit over the content in the desktop themes: leave room for it.
-            val bar = android.util.TypedValue().also { theme.resolveAttribute(androidx.appcompat.R.attr.actionBarSize, it, true) }
-            setPadding(dp(20), android.util.TypedValue.complexToDimensionPixelSize(bar.data, resources.displayMetrics) + dp(12), dp(20), dp(28))
-        }
+        supportActionBar?.hide()
+        kit = io.github.mackdex.desktop.PageKit(this)
+        val (view, column) = kit.page(getString(R.string.helper_title))
         column.addView(statusCard())
         column.addView(wirelessCard())
         column.addView(computerCard())
-        // Centred column so it reads well on a wide tablet screen as well as on a phone.
-        val holder = LinearLayout(this).apply { gravity = Gravity.CENTER_HORIZONTAL }
-        holder.addView(column, LinearLayout.LayoutParams(minOf(dp(640), resources.displayMetrics.widthPixels), LinearLayout.LayoutParams.WRAP_CONTENT))
-        setContentView(ScrollView(this).apply { addView(holder) })
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        setContentView(view)
     }
 
     override fun onSupportNavigateUp(): Boolean { finish(); return true }
@@ -85,35 +79,20 @@ class HelperActivity : AppCompatActivity() {
     override fun onPause() { poll?.cancel(); super.onPause() }
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 
-    private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(20), dp(18), dp(20), dp(18))
-        background = GradientDrawable().apply {
-            cornerRadius = dp(22).toFloat()
-            setColor(MaterialColors.getColor(this@HelperActivity, com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.rgb(40, 40, 44)))
-        }
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
-    }
+    private fun card(): LinearLayout = kit.card()
 
-    private fun label(text: Int, size: Float, bold: Boolean = false, alpha: Float = 1f) = TextView(this).apply {
-        setText(text); textSize = size; this.alpha = alpha
-        if (bold) typeface = Typeface.DEFAULT_BOLD
-        setPadding(0, dp(4), 0, dp(4))
-    }
+    private fun label(text: Int, size: Float, bold: Boolean = false, alpha: Float = 1f) =
+        kit.text(getString(text), size, if (alpha < 1f) 0xFFB4B4B9.toInt() else Color.WHITE, bold).apply { setPadding(0, dp(3), 0, dp(3)) }
 
-    private fun button(text: Int, onClick: () -> Unit) = MaterialButton(this).apply {
-        setText(text)
-        setOnClickListener { onClick() }
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
-    }
+    private fun button(text: Int, primary: Boolean = false, onClick: () -> Unit) = kit.button(getString(text), primary, onClick)
 
     private fun statusCard(): View {
         val card = card()
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        statusIcon = TextView(this).apply { textSize = 28f; setPadding(0, 0, dp(16), 0) }
+        statusIcon = kit.tile("!", kit.warn, 44) as TextView
         val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        statusTitle = TextView(this).apply { textSize = 18f; typeface = Typeface.DEFAULT_BOLD }
-        statusDetail = TextView(this).apply { textSize = 14f; alpha = 0.75f }
+        statusTitle = kit.text("", 17f, bold = true)
+        statusDetail = kit.text("", 13.5f, 0xFFB4B4B9.toInt())
         texts.addView(statusTitle); texts.addView(statusDetail)
         row.addView(statusIcon); row.addView(texts)
         card.addView(row)
@@ -125,11 +104,13 @@ class HelperActivity : AppCompatActivity() {
         val card = card()
         card.addView(label(R.string.helper_wireless_title, 18f, bold = true))
         card.addView(label(R.string.helper_wireless_text, 14f, alpha = 0.8f))
-        card.addView(button(R.string.helper_guide) {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mayank-sarathe/MackDex/blob/main/docs/INSTALL.md#5-advanced-access-recommended")))
-        })
-        card.addView(button(R.string.helper_pairing) { startPairing() })
-        card.addView(button(R.string.helper_start) { startHelper() })
+        card.addView(kit.buttons(
+            button(R.string.helper_pairing, true) { startPairing() },
+            button(R.string.helper_start) { startHelper() },
+            button(R.string.helper_guide) {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/mayank-sarathe/MackDex/blob/main/docs/INSTALL.md#5-advanced-access-recommended")))
+            }
+        ))
         return card
     }
 
@@ -159,11 +140,11 @@ class HelperActivity : AppCompatActivity() {
 
     private fun showStatus(running: Boolean, shell: Boolean) {
         if (running) {
-            statusIcon.text = "✓"
+            kit.paintTile(statusIcon, "✓", kit.ok)
             statusTitle.setText(R.string.helper_running)
             statusDetail.text = getString(R.string.helper_running_detail, versionName(), if (AdbShell.viaWirelessDebugging) getString(R.string.helper_wireless) else getString(R.string.helper_tcp))
         } else {
-            statusIcon.text = "!"
+            kit.paintTile(statusIcon, "!", kit.warn)
             statusTitle.setText(R.string.helper_not_running)
             statusDetail.setText(if (shell) R.string.helper_paired_not_started else R.string.helper_not_paired)
         }

@@ -3,20 +3,15 @@ package io.github.mackdex.activities
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
-import android.util.TypedValue
 import android.view.Gravity
-import android.widget.EditText
+import android.view.View
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.button.MaterialButton
 import io.github.mackdex.R
+import io.github.mackdex.desktop.PageKit
 import io.github.mackdex.privileged.AdbShell
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,90 +21,121 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Meetings in the browser. Opens Google Meet, Teams, Zoom or Discord on the web (or a pasted meeting link) in the
- * default browser, and gets the browser ready: camera and microphone allowed at the Android level, and the short
- * steps for Desktop site and screen sharing. The browser reports itself as it is; nothing is hidden or changed.
+ * Meetings in the browser, drawn like the rest of the shell. Join a pasted link or start Google Meet, Teams, Zoom or
+ * Discord on the web, and get the browser ready (camera and microphone). The browser reports itself as it is;
+ * nothing is hidden or changed.
  */
 class MeetingActivity : AppCompatActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private lateinit var status: TextView
-    private lateinit var link: EditText
-
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private lateinit var kit: PageKit
+    private lateinit var column: LinearLayout
+    private var note: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         delegate.localNightMode = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
         title = getString(R.string.meet_title)
-        val bar = TypedValue().also { theme.resolveAttribute(androidx.appcompat.R.attr.actionBarSize, it, true) }
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), TypedValue.complexToDimensionPixelSize(bar.data, resources.displayMetrics) + dp(24), dp(20), dp(28))
-        }
-        fun text(s: String, sp: Float, color: Int = Color.WHITE, bold: Boolean = false) = TextView(this).apply {
-            text = s; textSize = sp; setTextColor(color); if (bold) setTypeface(typeface, Typeface.BOLD)
-        }
-        column.addView(text(getString(R.string.meet_title), 26f, bold = true))
-        column.addView(text(getString(R.string.meet_intro), 14f, 0xFFC4C4C8.toInt()).apply { setPadding(0, dp(6), 0, dp(14)) })
-
-        link = EditText(this).apply {
-            hint = getString(R.string.meet_link_hint); setSingleLine(); setTextColor(Color.WHITE); setHintTextColor(0xFF8A8A90.toInt())
-            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = GradientDrawable().apply { setColor(0xFF2A2A2E.toInt()); cornerRadius = dp(10).toFloat() }
-        }
-        column.addView(link, LinearLayout.LayoutParams(-1, -2))
-        column.addView(button(getString(R.string.meet_open_link), true) {
-            val raw = link.text.toString().trim()
-            if (raw.isEmpty()) Toast.makeText(this, R.string.meet_link_hint, Toast.LENGTH_SHORT).show()
-            else open(if (raw.startsWith("http")) raw else "https://$raw")
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-
-        column.addView(text(getString(R.string.meet_start_new), 12f, 0xFF9A9AA0.toInt(), true).apply { setPadding(dp(4), dp(20), 0, dp(6)) })
-        val row = LinearLayout(this)
-        listOf(
-            "Google Meet" to "https://meet.google.com/landing", "Teams" to "https://teams.microsoft.com",
-            "Zoom" to "https://app.zoom.us/wc", "Discord" to "https://discord.com/app",
-        ).forEach { (n, u) -> row.addView(button(n, false) { open(u) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) }) }
-        column.addView(row)
-
-        column.addView(text(getString(R.string.meet_prepare), 12f, 0xFF9A9AA0.toInt(), true).apply { setPadding(dp(4), dp(22), 0, dp(6)) })
-        column.addView(button(getString(R.string.meet_allow_av), false) { allowCameraAndMic() }, LinearLayout.LayoutParams(-1, -2))
-        status = text("", 13f, 0xFF9CCC65.toInt()).apply { setPadding(dp(4), dp(8), dp(4), 0) }
-        column.addView(status)
-        column.addView(text(getString(R.string.meet_tips), 13.5f, 0xFFC4C4C8.toInt()).apply { setPadding(dp(4), dp(18), dp(4), 0) })
-
-        val holder = LinearLayout(this).apply { gravity = Gravity.CENTER_HORIZONTAL }
-        holder.addView(column, LinearLayout.LayoutParams(minOf(dp(640), resources.displayMetrics.widthPixels), -2))
-        setContentView(ScrollView(this).apply { addView(holder) })
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        supportActionBar?.hide()
+        kit = PageKit(this)
+        val (view, col) = kit.page(getString(R.string.meet_title), getString(R.string.meet_subtitle))
+        column = col
+        setContentView(view)
+        render()
     }
 
-    override fun onSupportNavigateUp(): Boolean { finish(); return true }
+    override fun onResume() { super.onResume(); render() }
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
-
-    private fun button(label: String, filled: Boolean, onClick: () -> Unit) = MaterialButton(this).apply {
-        text = label; isAllCaps = false; setOnClickListener { onClick() }
-        if (!filled) { setBackgroundColor(0xFF2A2A2E.toInt()); setTextColor(Color.WHITE) }
-    }
-
-    private fun open(url: String) {
-        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        catch (_: Exception) { Toast.makeText(this, R.string.meet_no_browser, Toast.LENGTH_LONG).show() }
-    }
 
     private fun defaultBrowser(): String? {
         val r = packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), PackageManager.MATCH_DEFAULT_ONLY)
         return r?.activityInfo?.packageName?.takeIf { it != "android" }
     }
 
-    /** Grants the default browser camera and microphone access at the Android level (what `adb shell pm grant` does). */
-    private fun allowCameraAndMic() {
-        val pkg = defaultBrowser()
-        if (pkg == null) { status.setTextColor(0xFFFF8A80.toInt()); status.text = getString(R.string.meet_no_browser); return }
-        if (!AdbShell.isAvailable()) {
-            status.setTextColor(0xFFFF8A80.toInt()); status.text = getString(R.string.meet_need_helper); return
+    private fun browserLabel(pkg: String?) = try {
+        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg!!, 0)).toString()
+    } catch (_: Exception) { getString(R.string.meet_the_browser) }
+
+    private fun hasAv(pkg: String) =
+        packageManager.checkPermission(android.Manifest.permission.CAMERA, pkg) == PackageManager.PERMISSION_GRANTED &&
+            packageManager.checkPermission(android.Manifest.permission.RECORD_AUDIO, pkg) == PackageManager.PERMISSION_GRANTED
+
+    private fun open(url: String) {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        catch (_: Exception) { Toast.makeText(this, R.string.meet_no_browser, Toast.LENGTH_LONG).show() }
+    }
+
+    /** One line of a list: a coloured tile, a name, the address in grey. Tapping opens it. */
+    private fun service(letter: String, color: Int, name: String, host: String, url: String): View {
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(14), kit.dp(12), kit.dp(14), kit.dp(12))
+            isClickable = true; setOnClickListener { open(url) }
+            foreground = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x22FFFFFF), null, android.graphics.drawable.ColorDrawable(Color.WHITE))
         }
+        row.addView(kit.tile(letter, color, 38))
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        words.addView(kit.text(name, 15.5f, bold = true))
+        words.addView(kit.text(host, 12.5f, 0xFF9A9AA0.toInt()))
+        row.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(kit.text("›", 22f, 0xFF77777C.toInt()))
+        return row
+    }
+
+    private fun render() {
+        if (!::kit.isInitialized) return
+        // Keep the title (and subtitle) the page was started with; rebuild the rest.
+        while (column.childCount > 2) column.removeViewAt(2)
+        val pkg = defaultBrowser()
+        val name = browserLabel(pkg)
+
+        column.addView(kit.card().apply {
+            addView(kit.text(getString(R.string.meet_join_title), 16f, bold = true))
+            addView(kit.text(getString(R.string.meet_join_sub, name), 13.5f, 0xFFB4B4B9.toInt()).apply { setPadding(0, kit.dp(2), 0, kit.dp(10)) })
+            val field = kit.input(getString(R.string.meet_link_hint))
+            addView(field, LinearLayout.LayoutParams(-1, -2))
+            addView(kit.buttons(
+                kit.button(getString(R.string.meet_join), true) {
+                    val raw = field.text.toString().trim()
+                    if (raw.isEmpty()) Toast.makeText(this@MeetingActivity, R.string.meet_link_hint, Toast.LENGTH_SHORT).show()
+                    else open(if (raw.startsWith("http")) raw else "https://$raw")
+                },
+                kit.button(getString(R.string.meet_paste)) {
+                    val cm = getSystemService(android.content.ClipboardManager::class.java)
+                    cm.primaryClip?.getItemAt(0)?.text?.let { field.setText(it); field.setSelection(field.text.length) }
+                }
+            ))
+        })
+
+        column.addView(kit.heading(getString(R.string.meet_services)))
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = kit.shape(kit.look.surface, kit.look.radius, kit.look.stroke); clipToOutline = true
+        }
+        fun divider() = View(this).apply { setBackgroundColor(0x1FFFFFFF); layoutParams = LinearLayout.LayoutParams(-1, 1).apply { marginStart = kit.dp(66) } }
+        list.addView(service("M", 0xFF1A9E5C.toInt(), getString(R.string.meet_new_meet), "meet.google.com/new", "https://meet.google.com/new"))
+        list.addView(divider())
+        list.addView(service("T", 0xFF6264A7.toInt(), "Microsoft Teams", "teams.microsoft.com", "https://teams.microsoft.com"))
+        list.addView(divider())
+        list.addView(service("Z", 0xFF2D8CFF.toInt(), "Zoom", "app.zoom.us/wc", "https://app.zoom.us/wc"))
+        list.addView(divider())
+        list.addView(service("D", 0xFF5865F2.toInt(), "Discord", "discord.com/app", "https://discord.com/app"))
+        column.addView(list, LinearLayout.LayoutParams(-1, -2))
+
+        column.addView(kit.heading(getString(R.string.meet_ready)))
+        val av = pkg != null && hasAv(pkg)
+        column.addView(kit.step(if (av) "✓" else "!", if (av) kit.ok else kit.warn, getString(R.string.meet_av_title),
+            note ?: if (av) getString(R.string.meet_av_ok, name) else getString(R.string.meet_av_no, name)).apply {
+            if (!av) addView(kit.button(getString(R.string.meet_allow), true) { allowCameraAndMic(pkg) })
+        })
+        column.addView(kit.step("🖥", kit.accent, getString(R.string.meet_desktop_title), getString(R.string.meet_desktop_text)))
+        column.addView(kit.step("⎘", kit.accent, getString(R.string.meet_share_title), getString(R.string.meet_share_text)))
+        column.addView(kit.step("?", kit.accent, getString(R.string.meet_trouble_title), getString(R.string.meet_trouble_text)))
+        column.addView(kit.text(getString(R.string.meet_honest), 12.5f, 0xFF77777C.toInt()).apply { setPadding(kit.dp(6), kit.dp(16), kit.dp(6), 0) })
+    }
+
+    /** Allows the default browser camera and microphone at the Android level (what `adb shell pm grant` does). */
+    private fun allowCameraAndMic(pkg: String?) {
+        if (pkg == null) { note = getString(R.string.meet_no_browser); render(); return }
+        if (!AdbShell.isAvailable()) { note = getString(R.string.meet_need_helper); render(); return }
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 try {
@@ -117,8 +143,8 @@ class MeetingActivity : AppCompatActivity() {
                         AdbShell.run("pm grant $pkg android.permission.RECORD_AUDIO", 8_000).exitOk
                 } catch (_: Exception) { false }
             }
-            status.setTextColor(if (ok) 0xFF9CCC65.toInt() else 0xFFFF8A80.toInt())
-            status.text = if (ok) getString(R.string.meet_av_done, pkg) else getString(R.string.meet_av_failed, pkg)
+            note = if (ok) null else getString(R.string.meet_av_failed, browserLabel(pkg))
+            render()
         }
     }
 }
