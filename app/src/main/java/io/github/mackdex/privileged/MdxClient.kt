@@ -13,7 +13,25 @@ object MdxClient {
         _nl='
 '
         _mdx_raw() { _l=§(printf %s "§2" | wc -c); _l=§{_l##* }; printf '%s %s - %s\n%s' "§MDX_TOKEN" "§1" "§_l" "§2" | nc 127.0.0.1 "§MDX_PORT" 2>/dev/null; }
-        _mdx_read() { printf '%s' "§1" >/dev/tty; stty -echo </dev/tty 2>/dev/null; read -r _mdx_in </dev/tty; _rc=§?; stty echo </dev/tty 2>/dev/null; printf '\n' >/dev/tty; return §_rc; }
+        # One line typed without echo; a star is shown for each key, so you can see it is being taken. Backspace works.
+        _mdx_read() {
+          printf '%s' "§1" >/dev/tty; _s=§(stty -g </dev/tty 2>/dev/null); stty -echo -icanon -isig min 1 time 0 </dev/tty 2>/dev/null
+          _mdx_in=; _rc=0; _cr=§(printf '\r'); _bs=§(printf '\177'); _bs2=§(printf '\010'); _c3=§(printf '\003'); _c4=§(printf '\004'); _es=§(printf '\033')
+          while :; do
+            _ch=§(dd bs=1 count=1 </dev/tty 2>/dev/null; echo x); _ch=§{_ch%x}
+            case "§_ch" in
+              "") _rc=1; break;;
+              "§_nl"|"§_cr") break;;
+              "§_c3"|"§_c4") _rc=1; break;;
+              "§_bs"|"§_bs2") if [ -n "§_mdx_in" ]; then _mdx_in=§{_mdx_in%?}; printf '\b \b' >/dev/tty; fi;;
+              "§_es") _k=§(dd bs=1 count=1 </dev/tty 2>/dev/null; echo x); _k=§{_k%x}
+                      case "§_k" in "["|"O") while :; do _k=§(dd bs=1 count=1 </dev/tty 2>/dev/null; echo x); _k=§{_k%x}
+                        case "§_k" in [@-~]|"") break;; esac; done;; esac;;
+              *) if [ §{#_mdx_in} -lt 256 ]; then _mdx_in="§_mdx_in§_ch"; printf '*' >/dev/tty; fi;;
+            esac
+          done
+          stty "§_s" </dev/tty 2>/dev/null || stty echo icanon isig </dev/tty 2>/dev/null; printf '\n' >/dev/tty; return §_rc
+        }
         _mdx_auth() {
           _c=§1; _nv=need; _av=authpw
           [ "§2" = tx ] && { _nv=txneed; _av=txauth; }
@@ -94,9 +112,19 @@ object MdxClient {
           printf '%s %s - %s\n%s' §MDX_TOKEN §1 §len "§2" | nc 127.0.0.1 §MDX_PORT 2>/dev/null
         }
         _mdx_read() {
-          _mdx_in=
+          _mdx_in=; local ch k
           print -rn -- "§1" > /dev/tty 2>/dev/null || print -rnu2 -- "§1"
-          read -rs _mdx_in < /dev/tty 2>/dev/null || return 1
+          while true; do
+            read -rsk1 ch < /dev/tty 2>/dev/null || { print > /dev/tty 2>/dev/null; return 1 }
+            case §ch in
+              §'\n'|§'\r') break;;
+              §'\003'|§'\004') print > /dev/tty 2>/dev/null; return 1;;
+              §'\177'|§'\b') if [[ -n §_mdx_in ]]; then _mdx_in=§{_mdx_in%?}; print -rn -- §'\b \b' > /dev/tty 2>/dev/null; fi;;
+              §'\033') read -rsk1 -t 0.05 k < /dev/tty 2>/dev/null
+                       if [[ §k == '[' || §k == O ]]; then while read -rsk1 -t 0.05 k < /dev/tty 2>/dev/null; do [[ §k == [@-~] ]] && break; done; fi;;
+              *) if (( §#_mdx_in < 256 )); then _mdx_in+=§ch; print -rn -- '*' > /dev/tty 2>/dev/null; fi;;
+            esac
+          done
           print > /dev/tty 2>/dev/null
           return 0
         }

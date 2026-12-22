@@ -1994,7 +1994,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 )
             for (j in 1..tasks.size) {
                 val task = tasks[tasks.size - j]
-                val index = AppUtils.containsTask(apps, task)
+                val index = if (task.isTerminalWindow) apps.indexOfFirst { it.packageName == TERMINAL_KEY } else AppUtils.containsTask(apps, task)
                 if (index != -1)
                     apps[index].addTask(task)
                 else

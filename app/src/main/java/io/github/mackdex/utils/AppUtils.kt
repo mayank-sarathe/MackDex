@@ -81,6 +81,8 @@ object AppUtils {
     const val DOCK_PINNED_LIST = "dock_pinned.lst"
     const val DESKTOP_LIST = "desktop.lst"
     var currentApp = ""
+    /** True while the window in front is one of MackDex's terminal windows. */
+    var currentIsTerminal = false
     fun getInstalledPackages(context: Context): List<App> {
         val apps = ArrayList<App>()
         val packages = context.packageManager.getInstalledPackages(0)
@@ -244,7 +246,10 @@ object AppUtils {
         val tasksInfo =
             iActivityManager?.getRunningTasks(max) ?: activityManager.getRunningTasks(max)
         // A task can be listed without a base activity for a moment (while it starts or ends).
-        tasksInfo.firstOrNull { it.baseActivity != null }?.let { currentApp = it.baseActivity!!.packageName }
+        tasksInfo.firstOrNull { it.baseActivity != null }?.let {
+            currentApp = it.baseActivity!!.packageName
+            currentIsTerminal = currentApp == "io.github.mackdex" && it.baseActivity!!.className.endsWith("TerminalActivity")
+        }
         val getWindowingModeMethod =
             ActivityManager.RunningTaskInfo::class.java.getMethod("getWindowingMode")
         val appTasks = ArrayList<AppTask>()
@@ -258,7 +263,7 @@ object AppUtils {
                 ) continue
 
                 //Hack to save Dock settings activity from being excluded
-                if (!(taskInfo.topActivity!!.className == "io.github.mackdex.activities.MainActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.DebugActivity") && taskInfo.topActivity!!.packageName == getCurrentLauncher(
+                if (!(taskInfo.topActivity!!.className == "io.github.mackdex.activities.MainActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.DebugActivity" || taskInfo.baseActivity!!.className.startsWith("io.github.mackdex.activities.") && taskInfo.baseActivity!!.className.endsWith("TerminalActivity")) && taskInfo.topActivity!!.packageName == getCurrentLauncher(
                         packageManager
                     )
                 ) continue
@@ -278,7 +283,8 @@ object AppUtils {
                             .loadLabel(packageManager).toString(),
                         taskInfo.topActivity!!.packageName,
                         packageManager.getActivityIcon(taskInfo.topActivity!!),
-                        getWindowingModeMethod.invoke(taskInfo) as Int
+                        getWindowingModeMethod.invoke(taskInfo) as Int,
+                        taskInfo.baseActivity!!.className
                     )
                 )
             } catch (_: PackageManager.NameNotFoundException) {

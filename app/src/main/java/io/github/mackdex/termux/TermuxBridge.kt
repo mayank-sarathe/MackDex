@@ -91,7 +91,7 @@ object TermuxBridge {
      * connection: when it ends the command is stopped. Returns the command's exit code, or 125-127 for a failure
      * before it started (an explanation is written to [out]).
      */
-    fun stream(c: Context, command: String, out: OutputStream, input: InputStream?, stdin: InputStream? = null): Int {
+    fun stream(c: Context, command: String, out: OutputStream, input: InputStream?, stdin: InputStream? = null, forwardInput: Boolean = false): Int {
         fun say(t: String) { try { out.write(t.toByteArray()); out.flush() } catch (_: Exception) {} }
         if (!isInstalled(c)) { say("tx: Termux is not installed. Run tx --setup.\n"); return 127 }
         if (!hasPermission(c)) { say("tx: MackDex may not run commands in Termux yet. Run tx --setup.\n"); return 126 }
@@ -104,17 +104,19 @@ object TermuxBridge {
             // With [stdin] (a file being sent) the command reads it from the same connection, which the sender ends
             // with a half-close; there is no "stop" line then, because the file bytes would be mistaken for it.
             val feed = stdin != null
+            // With [forwardInput] the person's typing reaches the command: a second connection ("in") is its stdin.
             val script = """
                 exec 3<>/dev/tcp/127.0.0.1/$port || exit 125
                 echo "$nonce out" >&3
+                ${if (forwardInput) "exec 4<>/dev/tcp/127.0.0.1/$port || exit 125\n                echo \"$nonce in\" >&4" else ""}
                 set -m
-                bash -c "${d}1" ${if (feed) "<&3" else "</dev/null"} >&3 2>&1 &
+                bash -c "${d}1" ${if (feed) "<&3" else if (forwardInput) "<&4" else "</dev/null"} >&3 2>&1 &
                 p=${d}!
                 ${if (feed) "w=${d}p" else "( read -r _ <&3; kill -TERM -- -${d}p 2>/dev/null; sleep 2; kill -KILL -- -${d}p 2>/dev/null ) &\n                w=${d}!"}
                 wait ${d}p; c=${d}?
                 kill ${d}w 2>/dev/null
-                exec 3>&-
-                exec 4<>/dev/tcp/127.0.0.1/$port && echo "$nonce exit ${d}c" >&4
+                exec 3>&- 4>&-
+                exec 6<>/dev/tcp/127.0.0.1/$port && echo "$nonce exit ${d}c" >&6
             """.trimIndent()
             val intent = Intent("com.termux.RUN_COMMAND")
                 .setComponent(ComponentName(PKG, "com.termux.app.RunCommandService"))
@@ -131,8 +133,23 @@ object TermuxBridge {
                 say("tx: Termux did not answer in ${START_TIMEOUT_MS / 1000} s. Open Termux once, make sure allow-external-apps is on, and let it run in the background. Run tx --setup to check each step.\n")
                 return 125
             }
+            val inSock: Socket? = if (forwardInput) acceptWith(server, nonce, "in", 4_000)?.first else null
             data.use { s ->
-                if (stdin != null) Thread({
+                if (forwardInput && input != null) Thread({
+                    // Lines from the client: "i <base64>" is typed input, "e" is end of input. The client going away
+                    // (Ctrl+C ends it) stops the command.
+                    try {
+                        val dec = java.util.Base64.getDecoder()
+                        val sink = inSock?.getOutputStream()
+                        while (true) {
+                            val line = readLineFrom(input, 24_000) ?: break
+                            if (line.startsWith("i ")) { try { sink?.write(dec.decode(line.substring(2))); sink?.flush() } catch (_: Exception) {} }
+                            else if (line == "e") { try { inSock?.shutdownOutput() } catch (_: Exception) {} }
+                        }
+                    } catch (_: Exception) {}
+                    try { s.getOutputStream().apply { write("stop\n".toByteArray()); flush() } } catch (_: Exception) {}
+                }, "MackDex-tx-input").apply { isDaemon = true }.start()
+                else if (stdin != null) Thread({
                     try { stdin.use { it.copyTo(s.getOutputStream(), 32 * 1024) }; s.shutdownOutput() } catch (_: Exception) { try { s.close() } catch (_: Exception) {} }
                 }, "MackDex-tx-send").apply { isDaemon = true }.start()
                 // Ctrl+C in the terminal ends the client connection: tell the script to stop the command.
@@ -154,10 +171,22 @@ object TermuxBridge {
                     return 130
                 }
             }
+            try { inSock?.close() } catch (_: Exception) {}
             val (exit, line) = acceptWith(server, nonce, "exit", 4_000) ?: return 1
             try { exit.close() } catch (_: Exception) {}
             return line.substringAfter("$nonce exit", "").trim().toIntOrNull() ?: 1
         } finally { try { server.close() } catch (_: Exception) {} }
+    }
+
+    private fun readLineFrom(input: InputStream, max: Int): String? {
+        val b = java.io.ByteArrayOutputStream()
+        while (b.size() <= max) {
+            val x = input.read()
+            if (x < 0) return null
+            if (x == '\n'.code) return b.toString("UTF-8")
+            b.write(x)
+        }
+        return null
     }
 
     /** Waits for a connection whose first line is "<nonce> <kind>[ ...]"; anything else (stray, wrong nonce) is dropped. */

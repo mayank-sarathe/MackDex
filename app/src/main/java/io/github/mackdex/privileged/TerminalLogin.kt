@@ -46,7 +46,7 @@ class TerminalLogin(private val context: Context, private val user: String, priv
     private fun read(say: (String) -> Unit, prompt: String): String? {
         say(prompt)
         val buf = ByteArrayOutputStream()
-        var line = ByteArray(0)
+        var stars = 0   // one "*" per character typed, so the person can see the keys are being taken
         fun bytes() = buf.toByteArray()
         while (true) {
             val b = typed.poll(120, TimeUnit.SECONDS) ?: run { say("\r\n"); return null }
@@ -59,6 +59,7 @@ class TerminalLogin(private val context: Context, private val user: String, priv
                         var n = cur.size - 1
                         while (n > 0 && (cur[n].toInt() and 0xC0) == 0x80) n--   // drop a whole UTF-8 character
                         buf.reset(); buf.write(cur, 0, n)
+                        if (stars > 0) { stars--; say("\b \b") }
                     }
                 }
                 27 -> {   // an arrow key or similar: swallow the rest of the sequence
@@ -68,7 +69,10 @@ class TerminalLogin(private val context: Context, private val user: String, priv
                         if (x in 0x40..0x7e) break
                     }
                 }
-                else -> if (b >= 32 && buf.size() < 256) buf.write(b)
+                else -> if (b >= 32 && buf.size() < 256) {
+                    buf.write(b)
+                    if ((b and 0xC0) != 0x80) { stars++; say("*") }   // a UTF-8 continuation byte is not a new character
+                }
             }
         }
     }

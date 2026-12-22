@@ -133,6 +133,8 @@ class MdxServer(private val context: Context, private val host: Host) {
                     // `tx <command>`: run it in Termux with live output. No password: it stays inside Termux's own
                     // sandbox and only works once the person has switched on Termux's allow-external-apps.
                     "tx" -> tx(cmd, input, out, ::done)
+                    // The same with the person's typing forwarded to the command's standard input.
+                    "txi" -> tx(cmd, input, out, ::done, forwardInput = true)
                     "txsetup" -> { host.openTermuxSetup(); done(0) }
                     "txshell" -> { host.openTermuxShell(); done(0) }
                 }
@@ -278,7 +280,7 @@ class MdxServer(private val context: Context, private val host: Host) {
         return false
     }
 
-    private fun tx(cmd: String, input: java.io.InputStream, out: java.io.OutputStream, done: (Int) -> Unit) {
+    private fun tx(cmd: String, input: java.io.InputStream, out: java.io.OutputStream, done: (Int) -> Unit, forwardInput: Boolean = false) {
         if (cmd.startsWith("--put ") || cmd.startsWith("--get ") || cmd == "--ls") { exchange(words(cmd), out, done); return }
         if (cmd.isBlank()) { try { out.write("usage: tx <command>   run it in Termux, output live\n       tx --setup     check or finish the Termux setup\n".toByteArray()); out.flush() } catch (_: Exception) {}; done(2); return }
         val level = TermuxGate.level(cmd)
@@ -290,9 +292,11 @@ class MdxServer(private val context: Context, private val host: Host) {
                 done(1); return
             }
         }
-        ShellGate.audit(context, "tx", if (level == TermuxGate.Level.DANGEROUS) "RUN!" else "RUN", cmd)
-        val code = try { io.github.mackdex.termux.TermuxBridge.stream(context, cmd, out, input) } catch (e: Exception) { 127 }
-        ShellGate.audit(context, "tx", "EXIT", "$code  $cmd")
+        // Tab completion lists folders this way many times a minute; those are not worth a line each in the log.
+        val quiet = level == TermuxGate.Level.NORMAL && cmd.startsWith("ls -1Ap -- ")
+        if (!quiet) ShellGate.audit(context, "tx", if (level == TermuxGate.Level.DANGEROUS) "RUN!" else "RUN", cmd)
+        val code = try { io.github.mackdex.termux.TermuxBridge.stream(context, cmd, out, input, null, forwardInput) } catch (e: Exception) { 127 }
+        if (!quiet) ShellGate.audit(context, "tx", "EXIT", "$code  $cmd")
         done(code)
     }
 

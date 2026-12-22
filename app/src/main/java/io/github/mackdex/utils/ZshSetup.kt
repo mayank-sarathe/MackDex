@@ -112,25 +112,70 @@ object ZshSetup {
               : > ${'$'}ef
               local len=${'$'}(printf %s "${'$'}cmd" | LC_ALL=C wc -c); len=${'$'}{len//[^0-9]/}
               [[ ${'$'}verb == run ]] && { _mdx_auth "${'$'}cmd" || return 1 }
-              [[ ${'$'}verb == tx ]] && { _mdx_auth "${'$'}cmd" tx || return 1 }
+              [[ ${'$'}verb == tx || ${'$'}verb == txi ]] && { _mdx_auth "${'$'}cmd" tx || return 1 }
+              # The feeder below runs detached from the terminal; give it its own copy of what was typed or piped in.
+              local sfd=-1
+              [[ ${'$'}verb == txi ]] && exec {sfd}<&0
               # The request goes out and the connection stays open until the command is done, so that Ctrl+C
               # (which ends nc) tells MackDex to stop the command. The feeder ends when the done marker appears.
               {
               nc 127.0.0.1 ${'$'}MDX_PORT < <(
                 printf '%s %s %s %s\n' ${'$'}MDX_TOKEN ${'$'}verb ${'$'}ef ${'$'}len; printf %s "${'$'}cmd"
-                while [[ ! -e ${'$'}ef.done ]] && kill -0 ${'$'}${'$'} 2>/dev/null; do sleep 1; done; rm -f ${'$'}ef.done
+                if [[ ${'$'}verb == txi ]]; then
+                  # What is typed (or piped in) goes to the command's input, line by line, until it ends.
+                  zmodload zsh/zselect 2>/dev/null
+                  local line eof=0
+                  while [[ ! -e ${'$'}ef.done ]] && kill -0 ${'$'}${'$'} 2>/dev/null; do
+                    if (( eof )); then sleep 0.2; continue; fi
+                    zselect -t 10 -r ${'$'}sfd 2>/dev/null || continue
+                    if IFS= read -r line <&${'$'}sfd; then printf 'i %s\n' "${'$'}(print -rn -- "${'$'}line"${'$'}'\n' | base64 -w0)"
+                    else [[ -n ${'$'}line ]] && printf 'i %s\n' "${'$'}(print -rn -- "${'$'}line" | base64 -w0)"; printf 'e\n'; eof=1; fi
+                  done
+                else
+                while [[ ! -e ${'$'}ef.done ]] && kill -0 ${'$'}${'$'} 2>/dev/null; do sleep 1; done
+                fi
+                rm -f ${'$'}ef.done
               )
               } always {
                 : > ${'$'}ef.done
                 (( TRY_BLOCK_INTERRUPT )) && rm -f ${'$'}ef
               }
+              (( sfd >= 0 )) && exec {sfd}<&-
               local rc=${'$'}(<${'$'}ef 2>/dev/null); rm -f ${'$'}ef
               return ${'$'}{rc:-1}
             }
             _mdx_help() { print -u2 "usage: ${'$'}1 <command>   run at shell level (asks for your password)\n       ${'$'}1 -k          forget the password (ask again)\n       ${'$'}1 passwd      set or change the password\n       ${'$'}1 -i          open MackShell (interactive shell level)\n       ${'$'}1 log [-a] [-n N] [word]   show what ran at shell level"; }
             sudo() { case ${'$'}1 in -k) _mdx_call forget;; -i|-s) _mdx_call shell;; -h|--help|'') _mdx_help sudo; return 2;; --) shift; _mdx_call run "${'$'}@";; *) _mdx_call run "${'$'}@";; esac }
             mdx() { case ${'$'}1 in log) shift; _mdx_call log "${'$'}@";; -k|forget) _mdx_call forget;; -i|shell) _mdx_call shell;; passwd) _mdx_passwd;; -h|--help|help|'') _mdx_help mdx; return 2;; run) shift; _mdx_call run "${'$'}@";; *) _mdx_call run "${'$'}@";; esac }
-            tx() { case ${'$'}1 in --put) shift; (( ${'$'}# )) || { print -u2 "usage: tx --put FILE [NAME]"; return 2 }; local f=${'$'}{1:A}; shift; _mdx_call tx --put "${'$'}f" "${'$'}@";; --get) shift; (( ${'$'}# )) || { print -u2 "usage: tx --get NAME [DEST]"; return 2 }; local n=${'$'}1 d=${'$'}{2:-${'$'}PWD/${'$'}1}; _mdx_call tx --get "${'$'}n" "${'$'}{d:A}";; --ls) _mdx_call tx --ls;; --setup|setup) _mdx_call txsetup;; -i|--shell|shell) _mdx_call txshell;; -h|--help|'') print -u2 "usage: tx <command>   run it in Termux, output live (Ctrl+C stops it)\n       tx -i          open a full Termux session in a new window\n       tx --put FILE [NAME] / tx --get NAME [DEST] / tx --ls   exchange folder shared with Termux\n       tx --setup     check or finish the Termux setup"; return 2;; --) shift; _mdx_call tx "${'$'}@";; *) _mdx_call tx "${'$'}@";; esac }
+            tx() { case ${'$'}1 in --put) shift; (( ${'$'}# )) || { print -u2 "usage: tx --put FILE [NAME]"; return 2 }; local f=${'$'}{1:A}; shift; _mdx_call tx --put "${'$'}f" "${'$'}@";; --get) shift; (( ${'$'}# )) || { print -u2 "usage: tx --get NAME [DEST]"; return 2 }; local n=${'$'}1 d=${'$'}{2:-${'$'}PWD/${'$'}1}; _mdx_call tx --get "${'$'}n" "${'$'}{d:A}";; --ls) _mdx_call tx --ls;; --setup|setup) _mdx_call txsetup;; -i|--shell|shell) _mdx_call txshell;; -h|--help|'') print -u2 "usage: tx <command>   run it in Termux, output live (Ctrl+C stops it)\n       tx -i          open a full Termux session in a new window\n       tx -n <command>   do not pass your typing to the command\n       tx --put FILE [NAME] / tx --get NAME [DEST] / tx --ls   exchange folder shared with Termux\n       tx --setup     check or finish the Termux setup"; return 2;; -n) shift; _mdx_call tx "${'$'}@";; --) shift; _mdx_call txi "${'$'}@";; *) _mdx_call txi "${'$'}@";; esac }
+# Tab completion for tx: its options, Termux's programs, and file names inside Termux (a quick listing through tx -n).
+            _tx_ls() { tx -n ls -1Ap -- "${'$'}1" 2>/dev/null }
+            _tx() {
+              local pre=${'$'}PREFIX dir base rd
+              local -a entries dirs files
+              if (( CURRENT == 2 )); then
+                compadd -- --put --get --ls --setup -i -n
+                if [[ ${'$'}PREFIX != -* ]]; then
+                  (( ${'$'}{+_tx_bin} )) || typeset -ga _tx_bin; (( ${'$'}{#_tx_bin} )) || _tx_bin=("${'$'}{(@f)${'$'}(_tx_ls /data/data/com.termux/files/usr/bin)}")
+                  compadd -- ${'$'}{_tx_bin:#}
+                fi
+                return
+              fi
+              if [[ ${'$'}{words[2]} == --put ]]; then _files; return; fi
+              if [[ ${'$'}{words[2]} == --get && CURRENT -ge 4 ]]; then _files; return; fi
+              if [[ ${'$'}{words[2]} == --get ]]; then rd=mackdex-exchange; dir=''; base=${'$'}pre
+              else
+                if [[ ${'$'}pre == */* ]]; then dir=${'$'}{pre%/*}/; base=${'$'}{pre##*/}; else dir=''; base=${'$'}pre; fi
+                rd=${'$'}{dir:-./}
+                [[ ${'$'}rd == '~/'* ]] && rd=./${'$'}{rd#'~/'}
+                [[ ${'$'}rd == '~' || ${'$'}rd == '~/' ]] && rd=./
+              fi
+              entries=("${'$'}{(@f)${'$'}(_tx_ls "${'$'}rd")}")
+              dirs=(${'$'}{(M)entries:#*/}); files=(${'$'}{entries:#*/})
+              (( ${'$'}{#dirs} )) && compadd -S '' -P "${'$'}dir" -- ${'$'}dirs
+              (( ${'$'}{#files} )) && compadd -P "${'$'}dir" -- ${'$'}files
+            }
+            compdef _tx tx
             [ -f ${'$'}HOME/.zshrc.local ] && . ${'$'}HOME/.zshrc.local
             # Oh My Zsh, once installed from the Terminal menu. Set ZSH_THEME or plugins=(...) in ~/.zshrc.local.
             if [[ -r ${'$'}HOME/.oh-my-zsh/oh-my-zsh.sh ]]; then

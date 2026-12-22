@@ -39,6 +39,7 @@ class DockAppAdapter(
         const val INDICATOR_BAR = 0
         const val INDICATOR_DOT = 1
         const val INDICATOR_LINE = 2
+        private val DOT_IDLE = 0xCCBEBEBE.toInt()
         private const val LINE_IDLE = 0xFF858585.toInt()
     }
 
@@ -99,13 +100,16 @@ class DockAppAdapter(
                 )
 
             viewHolder.runningIndicator.alpha = if (app.tasks[0].id != -1) 1f else 0f
-            val current = app.packageName == AppUtils.currentApp
+            val isTerminal = app.tasks.firstOrNull()?.isTerminalWindow == true
+            val current = if (isTerminal) AppUtils.currentIsTerminal else app.packageName == AppUtils.currentApp && !AppUtils.currentIsTerminal
             val mark = viewHolder.runningIndicator
             when (indicator) {
-                // macOS and ChromeOS: a small dot under every running app.
+                // macOS and ChromeOS: a small dot under an app that is open in the background, and a short bar
+                // (like Zorin's dock) under the one in front, so the active app can be told from the others.
                 INDICATOR_DOT -> {
-                    mark.layoutParams.width = Utils.dpToPx(context, 5)
-                    mark.layoutParams.height = Utils.dpToPx(context, 5)
+                    mark.layoutParams.width = Utils.dpToPx(context, if (current) 16 else 5)
+                    mark.layoutParams.height = Utils.dpToPx(context, if (current) 3 else 5)
+                    if (!tintIndicators) mark.background.mutate().setTint(if (current) android.graphics.Color.WHITE else DOT_IDLE)
                 }
                 // Windows: a short grey line, longer and in the accent colour for the app in front.
                 INDICATOR_LINE -> {
