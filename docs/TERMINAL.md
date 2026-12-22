@@ -78,6 +78,10 @@ Ctrl+C stops the command inside Termux too.
 
 Off by default. `tx --bridge on` (asks your password every time) puts a small `mdx` program into Termux. Typing `mdx pm list packages` in Termux then makes MackDex open a **MackDex terminal window** that shows the exact command and asks for the MackDex password **inside the terminal, like `sudo`** (one `*` per key), not in a pop-up. You can also type `mdx approve` in any MackDex terminal you already have open (`mdx deny` says no). Only after the right password does the command run at shell level, and its output and exit code come back to Termux.
 
+<p align="center">
+  <img src="screenshots/terminal-bridge.jpg" alt="mdx approve: the command Termux asked for and the password prompt" width="90%">
+</p>
+
 - **Every** command is approved on its own, with the password; nothing rides on an earlier yes. Commands over 600 characters are refused, so nothing can hide past the end of what the window shows. Dangerous ones (`rm -r`, `pm uninstall`, `reboot`, ...) get a red warning.
 - Ctrl+C at the password prompt, three wrong passwords, or two minutes of silence is a "no".
 - A random secret, stored only in Termux's `~/.mackdex/bridge` (mode 600) and in MackDex, is needed to even be answered; the port listens on the device's loopback only.

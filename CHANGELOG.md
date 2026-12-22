@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docs: every screenshot retaken on the tablet (desktops with widgets and the Network and SIM card, menus, quick settings, settings pages, Support and About, terminal, Termux setup, the new bridge prompt). New: docs/FAQ.md, docs/RELEASES.md (history from 0.1.0), README sections for widgets, dock marks, the terminal packages, Support and a short FAQ, and a terminal step in the install guide.
+
 ## 0.3.8 (2026-12-22)
 
 - Dock (macOS and ChromeOS): an app that is open in the background now has a small dot, and the app in front has a short bar, like the Zorin OS dock. Before, both looked the same. Terminal windows now count under the Terminal icon (dot or bar, and the number of windows), where before they were not marked at all.

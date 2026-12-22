@@ -1,7 +1,8 @@
 # Installing MackDex
 
-This guide follows a real first-time install of MackDex 0.2.5 from the GitHub release onto a Xiaomi
-tablet (HyperOS 3, Android 16), starting from nothing. Other brands word some screens differently;
+This guide follows a real first-time install of MackDex from the GitHub release onto a Xiaomi
+tablet (HyperOS 3, Android 16), starting from nothing. It was written for 0.2.5 and rechecked for 0.3.8; the
+screens have not changed. Other brands word some screens differently;
 where this guide says "Xiaomi", the step is likely different elsewhere.
 
 You need Android 11 or newer and a Wi-Fi connection for the last step. You do not need a computer.
@@ -71,6 +72,16 @@ MackDex becomes your home app through the **MackDex desktop** Quick Settings til
 open Quick Settings, tap **Edit**, scroll to **App toggles**, tap the **+** on **MackDex desktop**, tap the tick, and then tap the tile. On Android 13 and newer MackDex also offers to add the tile itself after setup: tap **Add**. Once MackDex has its helper running it also moves the tile to the first screen of Quick Settings by itself, so it is one tap away. If you started MackDex from a computer, add the tile by hand as above; it is moved to the front once the helper starts. (Tested on a clean install: the tile appears under App toggles, and one tap switches the desktop on.) The first time, MackDex shows
 **Choose your desktop** (macOS, Windows 11, Windows 10, ChromeOS). You can change it later under **Appearance**.
 Tap the tile again to go back to the normal launcher.
+
+## 7. Optional: the terminal and its packages
+
+The terminal works as soon as MackDex is installed: zsh, `jq` and `less` are inside the app. Everything below is optional.
+
+1. **Open it:** the Terminal icon in the dock, the Start menu or launcher, Spotlight, or the desktop menu, Terminal.
+2. **Shell level (`sudo`, `mdx`):** needs step 5 (Advanced access) done once. The first time you run one, MackDex asks you to create a password, typed in the terminal with one `*` per key.
+3. **Oh My Zsh and plugins (themes, autosuggestions, syntax colouring):** Terminal menu, **Oh My Zsh**, **Download and install**. One download from github.com over HTTPS; MackDex unpacks it itself.
+4. **Termux (for `tx` and a package manager):** install Termux from F-Droid or the Termux GitHub releases (not the Play Store build). Then in MackDex's terminal type `tx --setup` and tap **Set up**. If your Termux is a build MackDex cannot edit, the page shows one line to paste into Termux once.
+5. **More:** [TERMINAL.md](TERMINAL.md) explains each part, the optional Termux bridge, and how it compares with Termux + Shizuku + rish.
 
 ## If something goes wrong
 

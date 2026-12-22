@@ -18,7 +18,8 @@
   <a href="https://discord.gg/jEbw6UYEkN"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=DISCORD&message=JOIN&color=5865F2&logo=discord&logoColor=white" alt="Join the MackDex Discord"></a>
   <a href="https://www.instagram.com/dynamic_mack"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=INSTAGRAM&message=FOLLOW&color=E4405F&logo=instagram&logoColor=white" alt="Follow on Instagram"></a>
   <a href="https://www.linkedin.com/in/mayank-sarathe"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=LINKEDIN&message=FOLLOW&color=0A66C2&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yMC40NDcgMjAuNDUyaC0zLjU1NHYtNS41NjljMC0xLjMyOC0uMDI3LTMuMDM3LTEuODUyLTMuMDM3LTEuODUzIDAtMi4xMzYgMS40NDUtMi4xMzYgMi45Mzl2NS42NjdIOS4zNTFWOWgzLjQxNHYxLjU2MWguMDQ2Yy40NzctLjkgMS42MzctMS44NSAzLjM3LTEuODUgMy42MDEgMCA0LjI2NyAyLjM3IDQuMjY3IDUuNDU1djYuMjg2ek01LjMzNyA3LjQzM2MtMS4xNDQgMC0yLjA2My0uOTI2LTIuMDYzLTIuMDY1IDAtMS4xMzguOTItMi4wNjMgMi4wNjMtMi4wNjMgMS4xNCAwIDIuMDY0LjkyNSAyLjA2NCAyLjA2MyAwIDEuMTM5LS45MjUgMi4wNjUtMi4wNjQgMi4wNjV6bTEuNzgyIDEzLjAxOUgzLjU1NVY5aDMuNTY0djExLjQ1MnpNMjIuMjI1IDBIMS43NzFDLjc5MiAwIDAgLjc3NCAwIDEuNzI5djIwLjU0MkMwIDIzLjIyNy43OTIgMjQgMS43NzEgMjRoMjAuNDUxQzIzLjIgMjQgMjQgMjMuMjI3IDI0IDIyLjI3MVYxLjcyOUMyNCAuNzc0IDIzLjIgMCAyMi4yMjIgMGguMDAzeiIvPjwvc3ZnPg%3D%3D" alt="Follow on LinkedIn"></a>
-  <!-- Sponsor / donate badge goes here once the link exists -->
+  <a href="#support-mackdex"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=SUPPORT&message=MACKDEX&color=FF3B30&logo=githubsponsors&logoColor=white" alt="Support MackDex"></a>
+  <!-- Donation link: when it exists, add its badge here and set DONATE_URL in AccountActivity.kt -->
 </p>
 
 <p align="center">
@@ -26,6 +27,9 @@
   <a href="#install-in-five-minutes">Install guide</a> ·
   <a href="#the-four-desktops">Screenshots</a> ·
   <a href="https://discord.gg/jEbw6UYEkN">Discord</a> ·
+  <a href="#support-mackdex">Support</a> ·
+  <a href="docs/FAQ.md">FAQ</a> ·
+  <a href="docs/RELEASES.md">History</a> ·
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -50,7 +54,17 @@ Your apps are the ones you already have: Chrome, Docs, Sheets, Gmail, WhatsApp, 
 
 It also suits people who already own a tablet and want it to behave like a laptop, students sharing one device, and anyone who likes a desktop they can carry in a pocket.
 
-> **Honest note.** MackDex runs the Android apps on your device; it is not Windows or macOS and cannot run `.exe` or `.dmg` programs. Casting to a TV or monitor depends on your phone's own screen sharing, which MackDex does not control. So far the developer has tested MackDex on one device (Redmi Pad Pro 5G, Android 16, HyperOS 3). See [Tested on](#tested-on).
+> **Honest note.** MackDex runs the Android apps on your device; it is not Windows or macOS and cannot run `.exe` or `.dmg` programs. Casting to a TV or monitor depends on your phone's own screen sharing, which MackDex does not control. So far the developer has tested MackDex on a Redmi Pad Pro 5G (Android 16, HyperOS 3) and a Samsung Galaxy S24. See [Tested on](#tested-on).
+
+---
+
+## What is new in 0.3.8
+
+- **Dock marks.** A small dot under an app that is open in the background, a short bar under the one in front. Terminal windows count under the Terminal icon.
+- **Terminal upgrades.** Passwords show one `*` per key. `tx` passes your typing to the command and tab-completes Termux files. Optional **Termux bridge**: `mdx` in Termux asks, and you approve with your password in a MackDex terminal, like `sudo`.
+- **More CPUs.** zsh, `jq` and `less` are also built for 32-bit ARM and x86_64 phones.
+- **A full code review.** Dozens of crash, leak and security fixes, and sturdier command gates.
+- **Refreshed screenshots, guides and FAQ.** Every release from 0.1.0 is written up in [docs/RELEASES.md](docs/RELEASES.md).
 
 ---
 
@@ -134,6 +148,23 @@ The same switches (Wi-Fi, Bluetooth, Night Light, Dark Style, Airplane Mode, Do 
 
 <p align="center"><img src="docs/screenshots/control-panels.jpg" alt="Control panels of macOS, Windows 11, Windows 10 and ChromeOS side by side" width="100%"></p>
 
+### Desktop widgets
+
+Long-press or right-click the desktop and choose **Add widget**. Widgets sit on the wallpaper, take the accent colour of the desktop you picked, and scale to any size.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/macos-desktop.jpg" alt="macOS desktop with an analog clock, a network gauge, a calendar, a focus timer and the Network and SIM widget"><br><sub><b>Widgets on the macOS desktop.</b> Analog clock, the round <b>network gauge</b> (live speed, Wi-Fi and SIM bubbles), calendar, focus timer and the <b>Network and SIM</b> card with download, upload and a one-minute graph.</sub></td>
+<td width="50%"><img src="docs/screenshots/win11-desktop-menu.jpg" alt="Desktop menu with Add widget, Remove all widgets and Terminal"><br><sub><b>The desktop menu.</b> Personalise, display settings, <b>Add widget</b>, <b>Remove all widgets</b>, a <b>Terminal</b> window and MackDex Settings. Here on the Windows 11 layout.</sub></td>
+</tr>
+</table>
+
+Available widgets: clock, analog clock, world clock, calendar, up next, weather, battery, storage and memory, notes, reminders, now playing, focus timer, clipboard, calculator, network gauge and **Network and SIM**, plus any widget from your apps. The Network and SIM widget also shows how you are connected (Wi-Fi, mobile data or Ethernet) and the SIM signal and type (5G, 4G...); press and hold the speed readout beside the clock to pin or unpin it.
+
+### Dock marks
+
+The dock shows which apps are running. A **dot** under an icon means the app is open in the background; a short **bar** means it is the app in front (macOS and ChromeOS layouts; the Windows layouts use the familiar underline). Terminal windows count under the Terminal icon.
+
 ### Switching between windows
 
 Every layout has its own way to see all your open windows and jump between them, with live pictures of each one.
@@ -178,8 +209,9 @@ Every layout has its own way to see all your open windows and jump between them,
 - Move them by pressing and holding, resize them, and remove one with right-click (or a long press) and **Remove widget**. **Remove all widgets** is in the desktop menu.
 
 **Terminal**
-- A built-in terminal with zsh, `jq` and `less`, Oh My Zsh on request, and `sudo` for shell-level commands behind a password, with no Shizuku.
-- Termux link: `tx <command>` runs a command in Termux with live output, `tx -i` opens a full Termux session in a tab, and `tx --put/--get` move files between the two.
+- A built-in terminal with zsh, `jq` and `less`, Oh My Zsh on request, and `sudo` / `mdx` for shell-level commands behind a password, with no Shizuku.
+- Termux link: `tx <command>` runs a command in Termux with live output (your typing is passed along, Tab completes Termux files), `tx -i` opens a full Termux session in a tab, and `tx --put/--get` move files between the two.
+- Optional bridge back from Termux: `mdx` in Termux, approved with your password in a MackDex terminal.
 - Details, setup and a comparison with Termux + Shizuku + rish: [docs/TERMINAL.md](docs/TERMINAL.md).
 
 **Tools**
@@ -199,9 +231,59 @@ Every layout has its own way to see all your open windows and jump between them,
 </tr>
 </table>
 
+---
+
+## The terminal
+
 <p align="center">
-  <img src="docs/screenshots/terminal-tx.jpg" alt="MackDex terminal running zsh and jq, with a command run in Termux" width="100%">
+  <img src="docs/screenshots/terminal-tx.jpg" alt="MackDex terminal running zsh and jq, with commands run in Termux" width="100%">
 </p>
+
+Open it from the dock, Start menu, launcher, Spotlight, or the desktop menu. It is zsh with history, completion and colours, plus `jq` and `less`, with nothing to download.
+
+**What to install for the best result** (everything except the first is optional):
+
+| Package | What for | Where from |
+|---|---|---|
+| zsh, `jq`, `less` | The shell and two everyday tools | **Inside MackDex**, nothing to install (arm64, 32-bit ARM and x86_64) |
+| **Oh My Zsh** + plugins | Themes, autosuggestions, syntax colouring | Terminal menu, **Oh My Zsh**, **Download and install** (one download from github.com; MackDex unpacks it itself) |
+| **Termux** | `pkg install python git openssh ...`, `tx` | F-Droid or the Termux GitHub releases (not the Play Store build) |
+| **Wireless debugging pairing** | `sudo` / `mdx` at shell level | Once, in MackDex: Manage permissions, Advanced access |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/termux-setup.jpg" alt="Termux setup page, every step ticked"><br><sub><b>Termux link.</b> <code>tx --setup</code> checks each step: Termux installed, MackDex allowed, Termux accepting commands.</sub></td>
+<td width="50%"><img src="docs/screenshots/terminal-bridge.jpg" alt="mdx approve asking for the password in a terminal"><br><sub><b>Approve in the terminal.</b> A script in Termux asked to run a command at shell level; the password is typed here, like <code>sudo</code>, one <code>*</code> per key.</sub></td>
+</tr>
+</table>
+
+Read the full guide: [docs/TERMINAL.md](docs/TERMINAL.md). Questions: [docs/FAQ.md](docs/FAQ.md).
+
+---
+
+## Settings, Support and About
+
+MackDex's own screens restyle themselves for the desktop you choose.
+
+<table>
+<tr>
+<td width="33%"><img src="docs/screenshots/macos-settings.jpg" alt="Settings in the macOS look"><br><sub><b>macOS.</b> Coloured icon tiles, as in System Settings.</sub></td>
+<td width="33%"><img src="docs/screenshots/win11-settings.jpg" alt="Settings in the Windows 11 look"><br><sub><b>Windows 11.</b> Rounded rows with accent icons.</sub></td>
+<td width="33%"><img src="docs/screenshots/chromeos-settings.jpg" alt="Settings in the ChromeOS look"><br><sub><b>ChromeOS.</b> Pill rows with round icons.</sub></td>
+</tr>
+<tr>
+<td colspan="3"><img src="docs/screenshots/settings-appearance.jpg" alt="Appearance page with the four layouts to choose from"><br><sub><b>Appearance.</b> Pick macOS, Windows 11, Windows 10 or ChromeOS, set the interface size, window-button style, and pin the network speed and SIM readout in the bar.</sub></td>
+</tr>
+</table>
+
+### Support MackDex
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/support.jpg" alt="Support MackDex page with star, Discord, tell a friend and feedback"><br><sub><b>Support.</b> The red heart in the dock opens it: star on GitHub, join the Discord, tell a friend, send feedback, follow the developer.</sub></td>
+<td width="50%"><img src="docs/screenshots/about.jpg" alt="About page"><br><sub><b>About.</b> Who made MackDex, the version, and where to find the developer. The <b>Guide</b> tab lists the shortcuts and first steps.</sub></td>
+</tr>
+</table>
 
 ---
 
@@ -233,7 +315,7 @@ MackDex controls windows through Android's own debug link (the one `adb` uses), 
 You need **Android 11 or newer** and the APK from the [Releases page](https://github.com/mayank-sarathe/MackDex/releases).
 
 > **Full step-by-step guide with every screen you will see: [docs/INSTALL.md](docs/INSTALL.md).**
-> Short version below. If Google Play Protect blocks the install, the guide says what to do.
+> Short version below. If Google Play Protect blocks the install, the guide says what to do. Questions: [FAQ](docs/FAQ.md).
 
 **1. Install**
 - Download the APK from the Releases page and open it from your browser's download list. Chrome warns "File might be harmful": tap **Download anyway**. If Android asks, allow installs from your browser.
@@ -291,7 +373,8 @@ If your phone supports a separate desktop display, you can also use that. MackDe
 
 ## Tested on
 
-- Redmi Pad Pro 5G, Android 16, HyperOS 3, 2560 x 1600 screen.
+- Redmi Pad Pro 5G, Android 16, HyperOS 3, 2560 x 1600 screen (main test device).
+- Samsung Galaxy S24, One UI, phone screen (landscape desktop mode, taskbars, navigation).
 
 MackDex also has a standard-Android path for everything that was first built for the Xiaomi tablet (navigation style, window sizing, setup hints, file manager lookup), so Pixel, Motorola, Nothing, OnePlus, Samsung, Realme, Oppo and custom ROM devices on Android 11 or newer are meant to work. That path has not been tried on those devices yet. If you try one, please tell us on [Discord](https://discord.gg/jEbw6UYEkN) or in an [issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose).
 
@@ -300,7 +383,7 @@ Known limits:
 - Window title bars are drawn by MackDex; some manufacturers draw their own as well.
 - Full-screen video and games may draw over the bar.
 
-See [CHANGELOG.md](CHANGELOG.md) and [ROADMAP.md](ROADMAP.md) for what is done and what is planned.
+See [docs/RELEASES.md](docs/RELEASES.md) for the history from 0.1.0, [CHANGELOG.md](CHANGELOG.md) for every change and [ROADMAP.md](ROADMAP.md) for what is planned.
 
 ---
 
@@ -314,9 +397,31 @@ Needs JDK 17 and the Android SDK (platform 36).
 
 The APK is written to `app/build/outputs/apk/debug/`.
 
+## Support MackDex
+
+MackDex is free, open source and built by one person. If it makes your tablet or phone better, here is how to help it grow:
+
+- **Star the project** on [GitHub](https://github.com/mayank-sarathe/MackDex). It is the simplest way for others to find it.
+- **Join the Dynamic Mack Discord** and say hello: [discord.gg/jEbw6UYEkN](https://discord.gg/jEbw6UYEkN).
+- **Tell a friend**, or show your desktop in the Discord. Screenshots are very welcome.
+- **Test on your device** (any brand) and report what works and what does not.
+- **Follow** [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe).
+- **Donate.** A donation link is planned. It is not live yet; when it is, it will appear here, as a badge at the top of this page, and on the Support page inside MackDex (the red heart in the dock).
+
+## FAQ
+
+The short answers; the full list is in [docs/FAQ.md](docs/FAQ.md).
+
+<details><summary><b>Can it run .exe or .dmg programs?</b></summary>No. MackDex runs your Android apps in desktop windows; it is not an emulator.</details>
+<details><summary><b>Do I need root, Shizuku or a computer?</b></summary>No. MackDex pairs with Wireless debugging once (a six-digit code) and runs its own helper.</details>
+<details><summary><b>Play Protect blocks the install.</b></summary>Switch off <b>Scan apps with Play Protect</b> in the Play Store, install MackDex, then switch it on again. The <a href="docs/INSTALL.md">install guide</a> has the steps.</details>
+<details><summary><b>What do I need for the terminal to work well?</b></summary>Nothing for zsh, <code>jq</code> and <code>less</code>. Optional: Oh My Zsh (one tap in the Terminal menu) and Termux for <code>tx</code>. See <a href="#the-terminal">The terminal</a>.</details>
+<details><summary><b>Windows-key shortcuts open my phone maker's panels.</b></summary>Use Ctrl+Alt plus the same letter, or edit the shortcut in Settings, Keyboard.</details>
+<details><summary><b>Does MackDex collect data?</b></summary>No. No account, no analytics, no server. Everything stays on the device.</details>
+
 ## Community and contact
 
-- **Discord:** [join the community](https://discord.gg/jEbw6UYEkN) to chat with other users and the developer.
+- **Discord:** the Dynamic Mack community, [discord.gg/jEbw6UYEkN](https://discord.gg/jEbw6UYEkN): help, ideas, testing on other devices, and release news.
 - **Bugs and ideas:** [open an issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose), or use Contact inside MackDex, which opens the same form.
 - **Contributing:** read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 - **Developer:** <img src="docs/author.jpg" width="20" height="20" alt="" align="center"> Mayank Sarathe (Dynamic_Mack) on [GitHub](https://github.com/mayank-sarathe), [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe).
