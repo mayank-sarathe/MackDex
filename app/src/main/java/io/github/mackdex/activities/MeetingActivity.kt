@@ -59,9 +59,20 @@ class MeetingActivity : AppCompatActivity() {
         packageManager.checkPermission(android.Manifest.permission.CAMERA, pkg) == PackageManager.PERMISSION_GRANTED &&
             packageManager.checkPermission(android.Manifest.permission.RECORD_AUDIO, pkg) == PackageManager.PERMISSION_GRANTED
 
+    /**
+     * Opens [url] in the default browser only. A plain "view" intent lets Android hand a meeting link to the installed Meet,
+     * Teams, Zoom or Discord app (app links), so the intent is aimed at the browser's package.
+     */
     private fun open(url: String) {
-        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        catch (_: Exception) { Toast.makeText(this, R.string.meet_no_browser, Toast.LENGTH_LONG).show() }
+        val pkg = defaultBrowser()
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            if (pkg != null) intent.setPackage(pkg)
+            startActivity(intent)
+        } catch (_: Exception) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            catch (_: Exception) { Toast.makeText(this, R.string.meet_no_browser, Toast.LENGTH_LONG).show() }
+        }
     }
 
     /** One line of a list: a coloured tile, a name, the address in grey. Tapping opens it. */
