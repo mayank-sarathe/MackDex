@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.3.7 (2026-12-22)
+
+- Fixed: two quick `tx`, `sudo` or `mdx` calls in a row inside a pipeline or `$(...)` (for example `for i in 1 2 3; do tx ... | wc -c; done`) failed from the second call on, with no output and exit code 143. They shared one status file. Each call has its own now. Found by the stability test of this release; the same flaw was in 0.3.6's `sudo`/`mdx`.
+- The Termux page now checks the connection once when it opens, so a working set-up shows every step ticked instead of a question mark.
+- New: `docs/TERMINAL.md` explains the terminal, shell-level `sudo`/`mdx`, the Termux link, Oh My Zsh and a comparison with Termux + Shizuku + rish; the README and screenshots are updated.
+
 - New: a folder shared with Termux, for moving files without storage permissions. `tx --put FILE [NAME]` sends a file to ~/mackdex-exchange in Termux, `tx --get NAME [DEST]` brings one back, `tx --ls` lists it. The bytes travel over the same one-use loopback connection as `tx`. Only files inside MackDex's own folders can be sent or received, MackDex's secrets (debug key, audit log, shell history) are refused, an existing file or a shell start-up file is never overwritten, and names are restricted. Every transfer is in `mdx log tx`.
 
 - New: `jq` and `less` come with the terminal on arm64 phones (about 1 MB more in the app, built from the unmodified upstream source with the Android NDK; the recipe is in tools/terminal-tools). Long output opens in `less` (the PAGER), JSON can be read and filtered with `jq`. The zsh plugins (autosuggestions, syntax highlighting) were already one tap away in Terminal menu, Oh My Zsh, Add plugins; they are switched on automatically once installed.

@@ -60,8 +60,17 @@ class TermuxSetupActivity : AppCompatActivity() {
     }
 
     override fun onSupportNavigateUp(): Boolean { finish(); return true }
+    private var autoTested = false
     override fun onResume() {
         super.onResume(); render()
+        // Open the page on a working set-up and it should say so: one quiet check, once, if everything else is in place.
+        if (!autoTested) {
+            autoTested = true
+            scope.launch {
+                val r = withContext(Dispatchers.IO) { if (TermuxBridge.isInstalled(applicationContext) && TermuxBridge.hasPermission(applicationContext)) TermuxBridge.probe(applicationContext) else null }
+                if (r != null && r.ok && testResult == null) { testResult = "✓ " + r.message; render() }
+            }
+        }
         // The helper connects a moment after MackDex starts, and the permission can change outside this page.
         poll = scope.launch {
             while (kotlinx.coroutines.currentCoroutineContext().isActive) {
@@ -141,7 +150,7 @@ class TermuxSetupActivity : AppCompatActivity() {
                 if (!perm && !helper) addView(button(R.string.termux_open_helper) { startActivity(Intent(this@TermuxSetupActivity, HelperActivity::class.java)) })
             })
 
-            column.addView(step(R.string.termux_step_ext, null, getString(R.string.termux_ext_info) + (extResult?.let { "\n\n$it" } ?: "")).apply {
+            column.addView(step(R.string.termux_step_ext, if (testResult?.startsWith("✓") == true) true else null, getString(R.string.termux_ext_info) + (extResult?.let { "\n\n$it" } ?: "")).apply {
                 addView(button(R.string.termux_ext_turn_on) { turnOnExternal() })
             })
 

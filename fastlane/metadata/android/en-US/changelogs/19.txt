@@ -1,0 +1,1 @@
+New: a terminal with zsh, jq and less; sudo for shell-level commands with a password; tx runs commands in Termux with live output, tx -i opens a Termux session in a tab, tx --put/--get exchange files. Fixed: the desktop tile asking to pair Wireless debugging after MackDex restarted, and quick back-to-back tx/sudo calls failing. See docs/TERMINAL.md.

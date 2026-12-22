@@ -177,6 +177,11 @@ Every layout has its own way to see all your open windows and jump between them,
 - Analog clock, world clock, calendar, up next, weather, battery, storage and memory, notes, reminders, now playing, focus timer, clipboard, calculator and network and SIM (live speed, connection and SIM state), plus any widget from your apps.
 - Move them by pressing and holding, resize them, and remove one with right-click (or a long press) and **Remove widget**. **Remove all widgets** is in the desktop menu.
 
+**Terminal**
+- A built-in terminal with zsh, `jq` and `less`, Oh My Zsh on request, and `sudo` for shell-level commands behind a password, with no Shizuku.
+- Termux link: `tx <command>` runs a command in Termux with live output, `tx -i` opens a full Termux session in a tab, and `tx --put/--get` move files between the two.
+- Details, setup and a comparison with Termux + Shizuku + rish: [docs/TERMINAL.md](docs/TERMINAL.md).
+
 **Tools**
 - Clipboard history (Win + V), emoji picker (Win + .) and a screenshot snipping tool (Win + Shift + S), with Mac equivalents.
 - Gemini button in the bar, where Siri, Copilot or Cortana would sit.
@@ -193,6 +198,10 @@ Every layout has its own way to see all your open windows and jump between them,
 <td width="50%" valign="top"><br><b>Your name, everywhere.</b><br><sub>Set a photo and name once. They show up in the Windows 11 Start menu, the Windows 10 user rail, the ChromeOS launcher and the macOS M menu (Account...). Tap Contact to report a bug on GitHub without leaving the app.</sub></td>
 </tr>
 </table>
+
+<p align="center">
+  <img src="docs/screenshots/terminal-tx.jpg" alt="MackDex terminal running zsh and jq, with a command run in Termux" width="100%">
+</p>
 
 ---
 

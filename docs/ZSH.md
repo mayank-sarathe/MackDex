@@ -63,6 +63,6 @@ Run on a real device after every rebuild; a failure in any step blocks the relea
 | 11 | Pass (simulated): a build without `libzsh.so` opens `/system/bin/sh` with no crash. Not run on real 32-bit hardware. |
 | 12 | Pass: installing over an existing install keeps `~/.zshrc.local` (alias worked after the update). |
 
-Known limits: Android's `ls` is toybox, so only file names complete for `ls`; no `git`, `curl` or `python`, so Oh My Zsh will not run; `/` cannot be listed by apps.
+Known limits: Android's `ls` is toybox, so only file names complete for `ls`; `/` cannot be listed by apps. Oh My Zsh and its two plugins are downloaded as archives on request (no `git` needed), and `jq` and `less` are bundled; see [TERMINAL.md](TERMINAL.md) for the whole terminal, including the Termux link.
 
 The prompt is two lines (folder, then a green arrow) on every layout, and the title shows the device name from Settings. Put your own settings in `~/.zshrc.local`.
