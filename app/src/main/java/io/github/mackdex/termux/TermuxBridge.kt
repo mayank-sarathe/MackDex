@@ -91,7 +91,7 @@ object TermuxBridge {
      * connection: when it ends the command is stopped. Returns the command's exit code, or 125-127 for a failure
      * before it started (an explanation is written to [out]).
      */
-    fun stream(c: Context, command: String, out: OutputStream, input: InputStream?): Int {
+    fun stream(c: Context, command: String, out: OutputStream, input: InputStream?, stdin: InputStream? = null): Int {
         fun say(t: String) { try { out.write(t.toByteArray()); out.flush() } catch (_: Exception) {} }
         if (!isInstalled(c)) { say("tx: Termux is not installed. Run tx --setup.\n"); return 127 }
         if (!hasPermission(c)) { say("tx: MackDex may not run commands in Termux yet. Run tx --setup.\n"); return 126 }
@@ -101,14 +101,16 @@ object TermuxBridge {
             val port = server.localPort
             val d = '$'
             // $1 is the user's command. It runs in its own process group so that "stop" can end all of it.
+            // With [stdin] (a file being sent) the command reads it from the same connection, which the sender ends
+            // with a half-close; there is no "stop" line then, because the file bytes would be mistaken for it.
+            val feed = stdin != null
             val script = """
                 exec 3<>/dev/tcp/127.0.0.1/$port || exit 125
                 echo "$nonce out" >&3
                 set -m
-                bash -c "${d}1" </dev/null >&3 2>&1 &
+                bash -c "${d}1" ${if (feed) "<&3" else "</dev/null"} >&3 2>&1 &
                 p=${d}!
-                ( read -r _ <&3; kill -TERM -- -${d}p 2>/dev/null; sleep 2; kill -KILL -- -${d}p 2>/dev/null ) &
-                w=${d}!
+                ${if (feed) "w=${d}p" else "( read -r _ <&3; kill -TERM -- -${d}p 2>/dev/null; sleep 2; kill -KILL -- -${d}p 2>/dev/null ) &\n                w=${d}!"}
                 wait ${d}p; c=${d}?
                 kill ${d}w 2>/dev/null
                 exec 3>&-
@@ -130,8 +132,11 @@ object TermuxBridge {
                 return 125
             }
             data.use { s ->
+                if (stdin != null) Thread({
+                    try { stdin.use { it.copyTo(s.getOutputStream(), 32 * 1024) }; s.shutdownOutput() } catch (_: Exception) { try { s.close() } catch (_: Exception) {} }
+                }, "MackDex-tx-send").apply { isDaemon = true }.start()
                 // Ctrl+C in the terminal ends the client connection: tell the script to stop the command.
-                if (input != null) Thread({
+                else if (input != null) Thread({
                     try { while (input.read() >= 0) { /* nothing is expected */ } } catch (_: Exception) {}
                     try { s.getOutputStream().apply { write("stop\n".toByteArray()); flush() } } catch (_: Exception) {}
                 }, "MackDex-tx-watch").apply { isDaemon = true }.start()

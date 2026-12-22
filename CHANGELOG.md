@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New: a folder shared with Termux, for moving files without storage permissions. `tx --put FILE [NAME]` sends a file to ~/mackdex-exchange in Termux, `tx --get NAME [DEST]` brings one back, `tx --ls` lists it. The bytes travel over the same one-use loopback connection as `tx`. Only files inside MackDex's own folders can be sent or received, MackDex's secrets (debug key, audit log, shell history) are refused, an existing file or a shell start-up file is never overwritten, and names are restricted. Every transfer is in `mdx log tx`.
+
 - New: `jq` and `less` come with the terminal on arm64 phones (about 1 MB more in the app, built from the unmodified upstream source with the Android NDK; the recipe is in tools/terminal-tools). Long output opens in `less` (the PAGER), JSON can be read and filtered with `jq`. The zsh plugins (autosuggestions, syntax highlighting) were already one tap away in Terminal menu, Oh My Zsh, Add plugins; they are switched on automatically once installed.
 
 - Fixed: turning the desktop tile (Control Center) off and on again could say "Pair MackDex with Wireless debugging" although the helper was running. It happened whenever MackDex had been restarted by Android in between: the tile asked the helper's state on the main thread, where a fresh process only has an empty "no" to give. The tile (and the system toggles, and the dock's keep-landscape and keep-clear checks) now ask for a real answer off the main thread, and look for Wireless debugging if needed. The same bug is in 0.3.6.

@@ -206,7 +206,80 @@ class MdxServer(private val context: Context, private val host: Host) {
         return ShellGate.query(context, count, all, pattern)
     }
 
+    private fun words(line: String): List<String> {
+        // The client sends its arguments shell-quoted (backslashes before special characters); undo that.
+        val r = ArrayList<String>(); val b = StringBuilder(); var started = false; var i = 0; var q = ' '
+        while (i < line.length) {
+            val ch = line[i]
+            when {
+                q == '\'' -> if (ch == '\'') q = ' ' else b.append(ch)
+                q == '"' -> if (ch == '"') q = ' ' else if (ch == '\\' && i + 1 < line.length) b.append(line[++i]) else b.append(ch)
+                ch == '\\' && i + 1 < line.length -> { b.append(line[++i]); started = true }
+                ch == '\'' || ch == '"' -> { q = ch; started = true }
+                ch.isWhitespace() -> if (started || b.isNotEmpty()) { r.add(b.toString()); b.setLength(0); started = false }
+                else -> { b.append(ch); started = true }
+            }
+            i++
+        }
+        if (started || b.isNotEmpty()) r.add(b.toString())
+        return r
+    }
+
+    /** The folder that `tx --put/--get/--ls` use inside Termux. */
+    private val EXCHANGE = "mackdex-exchange"
+    private val protectedNames = setOf("adb_key", "audit", ".zsh_history", ".sh_history", "selfcheck")
+    private val startupNames = setOf(".zshrc", ".zshrc.local", ".zshenv", ".zprofile", ".zlogin", ".mkshrc", ".profile", ".bashrc")
+
+    /** A path the terminal may send or receive: inside MackDex's files or cache folder, and not one of its secrets. */
+    private fun allowedLocal(f: File): Boolean {
+        val c = try { f.canonicalFile } catch (_: Exception) { return false }
+        val roots = listOf(context.filesDir.canonicalFile, context.cacheDir.canonicalFile)
+        val root = roots.firstOrNull { c.path == it.path || c.path.startsWith(it.path + "/") } ?: return false
+        val rel = c.path.removePrefix(root.path).trimStart('/')
+        return rel.isNotEmpty() && rel.split('/').none { it in protectedNames }
+    }
+
+    private fun goodName(n: String) = n.isNotEmpty() && n.length <= 100 && !n.startsWith(".") && Regex("""[A-Za-z0-9._ +@=,-]+""").matches(n)
+
+    /** `--put FILE [NAME]`, `--get NAME DEST`, `--ls`: a folder shared with Termux, moved over the same one-use connection. */
+    private fun exchange(args: List<String>, out: java.io.OutputStream, done: (Int) -> Unit): Boolean {
+        fun say(t: String) { try { out.write(t.toByteArray()); out.flush() } catch (_: Exception) {} }
+        val bridge = io.github.mackdex.termux.TermuxBridge
+        when (args.firstOrNull()) {
+            "--ls" -> {
+                ShellGate.audit(context, "tx", "LS", EXCHANGE)
+                done(bridge.stream(context, "mkdir -p ~/$EXCHANGE; ls -la ~/$EXCHANGE", out, null)); return true
+            }
+            "--put" -> {
+                val f = File(args.getOrNull(1) ?: ""); val name = args.getOrNull(2) ?: f.name
+                if (args.size < 2 || args.size > 3) { say("usage: tx --put FILE [NAME]\n"); done(2); return true }
+                if (!f.isFile || !f.canRead() || !allowedLocal(f)) { say("tx: cannot send that file (it must be a readable file in MackDex's own folders, and not one of its secrets).\n"); done(1); return true }
+                if (!goodName(name)) { say("tx: the name may use letters, digits and . _ - + @ = , space, and must not start with a dot.\n"); done(2); return true }
+                if (f.length() > 64L * 1024 * 1024) { say("tx: files over 64 MB are not sent this way.\n"); done(1); return true }
+                ShellGate.audit(context, "tx", "PUT", "${f.name} -> $name")
+                val code = bridge.stream(context, "mkdir -p ~/$EXCHANGE && cat > ~/$EXCHANGE/'$name' && echo \"sent ${f.length()} bytes to ~/$EXCHANGE/$name\"", out, null, f.inputStream())
+                done(code); return true
+            }
+            "--get" -> {
+                val name = args.getOrNull(1) ?: ""; val dest = File(args.getOrNull(2) ?: "")
+                if (args.size != 3) { say("usage: tx --get NAME [DEST]\n"); done(2); return true }
+                if (!goodName(name)) { say("tx: that is not a valid name in the exchange folder.\n"); done(2); return true }
+                if (dest.exists() || dest.name in startupNames || !allowedLocal(File(dest.parentFile, dest.name.ifEmpty { "x" }))) {
+                    say("tx: will not write ${dest.name}: it exists, is a shell start-up file, or is outside MackDex's own folders.\n"); done(1); return true
+                }
+                val tmp = File(context.cacheDir, ".tx-get-${System.nanoTime()}")
+                ShellGate.audit(context, "tx", "GET", "$name -> ${dest.name}")
+                val code = try { tmp.outputStream().use { o -> bridge.stream(context, "cat -- ~/$EXCHANGE/'$name'", o, null) } } catch (e: Exception) { 127 }
+                if (code == 0) { dest.parentFile?.mkdirs(); if (tmp.renameTo(dest) || (tmp.copyTo(dest, false).exists())) say("received ${dest.length()} bytes into ${dest.path}\n") else say("tx: could not save the file.\n") }
+                else say(try { tmp.readText().take(400) } catch (_: Exception) { "tx: failed ($code)\n" })
+                tmp.delete(); done(code); return true
+            }
+        }
+        return false
+    }
+
     private fun tx(cmd: String, input: java.io.InputStream, out: java.io.OutputStream, done: (Int) -> Unit) {
+        if (cmd.startsWith("--put ") || cmd.startsWith("--get ") || cmd == "--ls") { exchange(words(cmd), out, done); return }
         if (cmd.isBlank()) { try { out.write("usage: tx <command>   run it in Termux, output live\n       tx --setup     check or finish the Termux setup\n".toByteArray()); out.flush() } catch (_: Exception) {}; done(2); return }
         val level = TermuxGate.level(cmd)
         if (level != TermuxGate.Level.NORMAL) {
