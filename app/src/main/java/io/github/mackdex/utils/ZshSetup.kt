@@ -107,7 +107,8 @@ object ZshSetup {
               [[ -n ${'$'}MDX_PORT ]] || { print -u2 "mdx: not available in this window"; return 127 }
               local verb=${'$'}1; shift
               local cmd="${'$'}{(j: :)${'$'}{(@q)@}}"
-              local ef=${'$'}{TMPDIR:-/data/local/tmp}/.mdx-exit.${'$'}${'$'}.${'$'}RANDOM
+              # RANDOM and $$ repeat in the subshells of a pipeline or $(...), so add the pid of a fresh process: two quick calls must never share a file.
+              local ef=${'$'}{TMPDIR:-/data/local/tmp}/.mdx-exit.${'$'}${'$'}.${'$'}RANDOM.${'$'}(cut -d' ' -f1 /proc/self/stat)
               : > ${'$'}ef
               local len=${'$'}(printf %s "${'$'}cmd" | LC_ALL=C wc -c); len=${'$'}{len//[^0-9]/}
               [[ ${'$'}verb == run ]] && { _mdx_auth "${'$'}cmd" || return 1 }

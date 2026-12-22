@@ -64,7 +64,7 @@ object MdxClient {
           _c=§(_mdx_q "§@"); _c=§{_c# }
           if [ "§_v" = run ]; then _mdx_auth "§_c" || { set -m; return 1; }; fi
           if [ "§_v" = tx ]; then _mdx_auth "§_c" tx || { set -m; return 1; }; fi
-          _ef=§{TMPDIR:-/data/local/tmp}/.mdx-exit.§§.§RANDOM
+          _ef=§{TMPDIR:-/data/local/tmp}/.mdx-exit.§§.§RANDOM.§(cut -d" " -f1 /proc/self/stat)
           _ff=§_ef.in
           : > §_ef; rm -f §_ff; mkfifo §_ff
           _l=§(printf %s "§_c" | wc -c); _l=§{_l##* }
