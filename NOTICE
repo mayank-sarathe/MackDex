@@ -30,3 +30,10 @@ Copyright (c) RikkaApps, licensed under the Apache License, Version 2.0
 (https://www.apache.org/licenses/LICENSE-2.0). It links BoringSSL, Conscrypt and Bouncy Castle.
 
 Terminal: the terminal-emulator and terminal-view libraries come from Termux (https://github.com/termux/termux-app), which are based on Android Terminal Emulator by Jack Palevich; both are licensed under the Apache License 2.0.
+
+Terminal tools (rebuild with tools/terminal-tools/build.sh): `jq` 1.7.1 (https://github.com/jqlang/jq, MIT License, with the Oniguruma regular expression
+library, BSD 2-Clause) and `less` 668 (https://greenwoodsoftware.com/less, GNU General Public License v3 or the
+less license) are carried in the app as arm64 programs compiled from the unmodified published source with the
+Android NDK. `less` is linked with a small termcap replacement written for MackDex (xterm-256color only).
+
+zsh 5.9 (https://www.zsh.org, MIT-like license) is carried in the app as an arm64 program with its function files.

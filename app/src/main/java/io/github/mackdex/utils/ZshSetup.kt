@@ -19,6 +19,30 @@ object ZshSetup {
     fun binary(context: Context): File? =
         File(context.applicationInfo.nativeLibraryDir, "libzsh.so").takeIf { it.canExecute() }
 
+    /**
+     * `less` and `jq`, small programs built from source for arm64 and carried in the app. Android only runs programs from
+     * the app's native library folder, where they have lib...so names, so a folder of links gives them their real names.
+     * Returns that folder, or null where the device has none of them (other processors).
+     */
+    fun toolsDir(context: Context): File? {
+        val dir = File(context.filesDir, "bin")
+        var any = false
+        for (name in listOf("jq", "less")) {
+            val lib = File(context.applicationInfo.nativeLibraryDir, "lib$name.so")
+            if (!lib.canExecute()) continue
+            any = true
+            val link = File(dir, name)
+            try {
+                dir.mkdirs()
+                if (!link.exists() || android.system.Os.readlink(link.path) != lib.path) { link.delete(); android.system.Os.symlink(lib.path, link.path) }
+            } catch (_: Exception) { any = any && link.exists() }
+        }
+        return if (any) dir else null
+    }
+
+    /** What to add after the system folders in PATH ("" when there are no extra tools). */
+    fun toolsPath(context: Context): String = toolsDir(context)?.let { ":${it.absolutePath}" } ?: ""
+
     /** Where zsh finds its files: the path is compiled into the binary, so it must not change. */
     private fun share(context: Context) = File(context.filesDir, "zsh/share/zsh/$VERSION")
 
@@ -70,6 +94,8 @@ object ZshSetup {
               [[ -n ${'$'}_mdx_first ]] && print
               _mdx_first=1
             }
+            # Long output scrolls instead of flying past (less is carried in the app on arm64).
+            (( ${'$'}+commands[less] )) && { export PAGER=less; export LESS=-FRX; }
             alias ll='ls -la'
             alias la='ls -A'
             alias ..='cd ..'

@@ -221,7 +221,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         val zdot = io.github.mackdex.utils.ZshSetup.writeConfig(this, termUser(), host)
         val env = arrayOf(
             "HOME=$home", "ZDOTDIR=${zdot.absolutePath}", "TERM=xterm-256color", "COLORTERM=truecolor",
-            "LANG=en_US.UTF-8", "PATH=/system/bin:/system/xbin:/vendor/bin", "TMPDIR=${cacheDir.absolutePath}",
+            "LANG=en_US.UTF-8", "PATH=/system/bin:/system/xbin:/vendor/bin" + io.github.mackdex.utils.ZshSetup.toolsPath(this), "TMPDIR=${cacheDir.absolutePath}",
             "SHELL=${zsh.absolutePath}"
         ) + startMdx()
         return TerminalSession(zsh.absolutePath, home, arrayOf("-zsh"), env, 2000, this)
@@ -239,7 +239,7 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
         val prompt = title + if (mac) "$who \${PWD##*/} % " else "\$PWD \$ "
         val env = arrayOf(
             "ENV=${rc.absolutePath}", "HOME=$home", "TERM=xterm-256color", "COLORTERM=truecolor", "LANG=en_US.UTF-8",
-            "PATH=/system/bin:/system/xbin:/vendor/bin", "PS1=$prompt", "TMPDIR=${cacheDir.absolutePath}"
+            "PATH=/system/bin:/system/xbin:/vendor/bin" + io.github.mackdex.utils.ZshSetup.toolsPath(this), "PS1=$prompt", "TMPDIR=${cacheDir.absolutePath}"
         ) + startMdx()
         return TerminalSession("/system/bin/sh", home, arrayOf("sh"), env, 2000, this)
     }
