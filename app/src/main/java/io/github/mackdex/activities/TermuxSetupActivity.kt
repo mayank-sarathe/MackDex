@@ -91,7 +91,8 @@ class TermuxSetupActivity : AppCompatActivity() {
     /** Rebuilds the page from the current state; every change calls this again. */
     private fun render() {
         if (!::column.isInitialized) return
-        column.removeAllViews()
+        // Keep the page title (the first child); only the cards below it are rebuilt.
+        while (column.childCount > 1) column.removeViewAt(1)
         column.addView(text(getString(R.string.termux_intro), 14f, alpha = 0.85f).apply { setPadding(dp(4), dp(2), dp(4), dp(4)) })
         val installed = TermuxBridge.isInstalled(this)
         val perm = TermuxBridge.hasPermission(this)

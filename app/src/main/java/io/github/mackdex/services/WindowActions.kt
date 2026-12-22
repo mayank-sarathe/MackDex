@@ -126,7 +126,8 @@ class WindowActions(
             minimized.keys.retainAll(alive)
             floated.keys.retainAll(alive)
             for (task in running) {
-                if (task.baseActivity?.packageName != target) continue
+                val base = task.baseActivity ?: continue
+                if (io.github.mackdex.utils.AppUtils.taskKey(base.packageName, base.className) != target) continue
                 val bounds = minimized.remove(task.taskId) ?: continue
                 host.resizeTask(task.taskId, bounds)
             }

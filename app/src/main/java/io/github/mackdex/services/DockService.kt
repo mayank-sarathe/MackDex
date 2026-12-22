@@ -750,6 +750,18 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     override fun onDockAppClicked(app: DockApp, anchor: View) {
         dismissTaskPopup()
         if (app.packageName == TERMINAL_KEY) { onTerminalClicked(); return }
+        // MackDex's own windows are told apart by activity, so each toggles on its own.
+        if ((app.packageName == AppUtils.MEETING_KEY || app.packageName == AppUtils.ACCOUNT_KEY || app.packageName == packageName) && app.tasks.size <= 1 && app.tasks.firstOrNull()?.id != -1) {
+            val key = app.packageName
+            if (app.tasks.isNotEmpty() || key == AppUtils.MEETING_KEY || key == AppUtils.ACCOUNT_KEY) {
+                onOwnAppClicked({ it == key }) {
+                    if (key == AppUtils.MEETING_KEY) launchApp(null, null, Intent(context, io.github.mackdex.activities.MeetingActivity::class.java))
+                    else if (key == AppUtils.ACCOUNT_KEY) openAccount(0)
+                    else launchApp(getDefaultLaunchMode(key), key)
+                }
+                return
+            }
+        }
         if (minimizeIfInFront(app.packageName)) return
         if (app.tasks.isEmpty()) {
             magnifier.clear(immediate = true)
@@ -1160,6 +1172,45 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }
     } catch (e: Exception) { null }
 
+    /** What is in front, as a dock entry: the package, or the Terminal / Work Mode Meetings key for MackDex's own windows. */
+    private fun frontKey(): String? {
+        val pkg = frontAppPackage() ?: return null
+        if (pkg != packageName) return pkg
+        val base = frontTask()?.baseActivity ?: return pkg
+        return AppUtils.taskKey(base.packageName, base.className)
+    }
+
+    /** Tells the dock which entry is in front (bar under its icon); every other running app gets a dot. */
+    private fun markFrontApp() {
+        val key = frontKey().orEmpty()
+        val before = AppUtils.currentApp
+        AppUtils.currentApp = key
+        AppUtils.currentIsTerminal = key == TERMINAL_KEY
+        if (before != key) dockHandler.post { updateRunningTasks(true) }
+    }
+
+    /**
+     * A click on the icon of one of MackDex's own windows (Settings, Account, Work Mode Meetings, ...): opens it,
+     * minimises it when it is the one in front, brings it back when it is not. [match] picks that entry's task.
+     */
+    private fun onOwnAppClicked(match: (String) -> Boolean, openNew: () -> Unit) {
+        val task = try {
+            if (activityManagerWrapper == null) initWrappers()
+            activityManagerWrapper?.getRunningTasks(20).orEmpty().firstOrNull {
+                !isDesktopTask(it) && match(AppUtils.taskKey(it.baseActivity?.packageName.orEmpty(), it.baseActivity?.className.orEmpty()))
+            }
+        } catch (e: Exception) { null }
+        if (task == null) { openNew(); return }
+        val topApp = try {
+            activityManagerWrapper?.getRunningTasks(12).orEmpty().firstOrNull { !isDesktopTask(it) && it.baseActivity?.packageName?.contains("systemui") != true }
+        } catch (e: Exception) { null }
+        val inFront = frontAppPackage() == packageName && topApp?.taskId == task.taskId && !windowActions.isMinimized(task.taskId)
+        if (inFront) { windowActions.minimize(task); return }
+        windowActions.restoreMinimized(AppUtils.taskKey(task.baseActivity?.packageName.orEmpty(), task.baseActivity?.className.orEmpty()))
+        try { activityManager.moveTaskToFront(task.taskId, 0) } catch (e: Exception) { openNew() }
+        scheduleFrontAppRefresh()
+    }
+
     /** Like any app icon: opens the terminal, minimises it when it is in front, brings it back when it is not. */
     private fun onTerminalClicked() {
         val task = terminalTask()
@@ -1171,7 +1222,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         val inFront = frontAppPackage() == packageName && topApp?.taskId == task.taskId &&
             !windowActions.isMinimized(task.taskId)
         if (inFront) { windowActions.minimize(task); return }
-        windowActions.restoreMinimized(packageName)
+        windowActions.restoreMinimized(TERMINAL_KEY)
         try { activityManager.moveTaskToFront(task.taskId, 0) } catch (e: Exception) { openTerminal() }
         scheduleFrontAppRefresh()
     }
@@ -2981,6 +3032,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             topBarBuilder.resetFit()
         }
         windowControls.forEach { it.isVisible = barButtons }
+        markFrontApp()
         if (!(barDockLayout && sharedPreferences.getBoolean("mac_window_buttons", true)))
             topBar?.findViewById<ImageView>(R.id.top_maximize_btn)?.apply {
                 val icon = if (floating) R.drawable.ic_win_maximize else R.drawable.ic_win_restore

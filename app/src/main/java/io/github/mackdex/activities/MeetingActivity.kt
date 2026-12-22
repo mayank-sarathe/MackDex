@@ -45,6 +45,7 @@ class MeetingActivity : AppCompatActivity() {
         column = col
         pageView = view
         setContentView(view)
+        incoming = savedInstanceState?.getString("incoming")?.let { Uri.parse(it) }
         takeIncoming(intent)
         render()
     }
@@ -59,8 +60,9 @@ class MeetingActivity : AppCompatActivity() {
 
     /** Only meeting links are accepted from other apps; anything else is refused politely, never opened. */
     private fun takeIncoming(i: Intent?) {
-        incoming = null
+        // Anything that is not a new link (the window being resized or relaunched) leaves a waiting link alone.
         if (i?.action != Intent.ACTION_VIEW) return
+        incoming = null
         val uri = i.data
         if (uri == null || !isMeetingLink(uri)) {
             Toast.makeText(this, if (uri == null) R.string.meet_bad_link else R.string.meet_blocked_link, Toast.LENGTH_LONG).show()
@@ -72,6 +74,11 @@ class MeetingActivity : AppCompatActivity() {
             open(uri.toString()); finish(); return
         }
         incoming = uri
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        incoming?.let { outState.putString("incoming", it.toString()) }
     }
 
     override fun onResume() { super.onResume(); render() }

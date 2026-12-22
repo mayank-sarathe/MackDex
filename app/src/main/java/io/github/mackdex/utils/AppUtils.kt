@@ -237,8 +237,19 @@ object AppUtils {
         return resolveInfo!!.activityInfo.packageName
     }
 
+    /** The dock entry a task belongs to: MackDex's Terminal and Work Mode Meetings have entries of their own. */
+    fun taskKey(pkg: String, cls: String): String = when {
+        pkg != "io.github.mackdex" -> pkg
+        cls.endsWith("MeetingActivity") -> MEETING_KEY
+        cls.endsWith("AccountActivity") -> ACCOUNT_KEY
+        cls.endsWith("TerminalActivity") -> "io.github.mackdex.terminal"
+        else -> pkg
+    }
+
     /** Stands in for the package of a Work Mode Meetings window, so it is grouped on its own. */
     const val MEETING_KEY = "io.github.mackdex.meeting"
+    /** The same for the Account / About / Support window. */
+    const val ACCOUNT_KEY = "io.github.mackdex.account"
 
     fun getRunningTasks(
         activityManager: ActivityManager,
@@ -250,10 +261,9 @@ object AppUtils {
             iActivityManager?.getRunningTasks(max) ?: activityManager.getRunningTasks(max)
         // A task can be listed without a base activity for a moment (while it starts or ends).
         tasksInfo.firstOrNull { it.baseActivity != null }?.let {
-            currentApp = it.baseActivity!!.packageName
-            // Work Mode Meetings is its own entry in the dock, apart from MackDex's settings window.
-            if (currentApp == "io.github.mackdex" && it.baseActivity!!.className.endsWith("MeetingActivity")) currentApp = MEETING_KEY
-            currentIsTerminal = currentApp == "io.github.mackdex" && it.baseActivity!!.className.endsWith("TerminalActivity")
+            // Only a first guess: the dock overwrites it with what is really in front (DockService.markFrontApp).
+            currentApp = taskKey(it.baseActivity!!.packageName, it.baseActivity!!.className)
+            currentIsTerminal = currentApp == "io.github.mackdex.terminal"
         }
         val getWindowingModeMethod =
             ActivityManager.RunningTaskInfo::class.java.getMethod("getWindowingMode")
@@ -268,7 +278,7 @@ object AppUtils {
                 ) continue
 
                 //Hack to save Dock settings activity from being excluded
-                if (!(taskInfo.topActivity!!.className == "io.github.mackdex.activities.MainActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.DebugActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.MeetingActivity" || taskInfo.baseActivity!!.className.startsWith("io.github.mackdex.activities.") && taskInfo.baseActivity!!.className.endsWith("TerminalActivity")) && taskInfo.topActivity!!.packageName == getCurrentLauncher(
+                if (!(taskInfo.topActivity!!.className == "io.github.mackdex.activities.MainActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.DebugActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.MeetingActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.AccountActivity" || taskInfo.baseActivity!!.className.startsWith("io.github.mackdex.activities.") && taskInfo.baseActivity!!.className.endsWith("TerminalActivity")) && taskInfo.topActivity!!.packageName == getCurrentLauncher(
                         packageManager
                     )
                 ) continue
@@ -286,7 +296,7 @@ object AppUtils {
                         taskInfo.id,
                         packageManager.getActivityInfo(taskInfo.topActivity!!, 0)
                             .loadLabel(packageManager).toString(),
-                        if (taskInfo.baseActivity!!.className.endsWith("MeetingActivity") && taskInfo.topActivity!!.packageName == "io.github.mackdex") MEETING_KEY else taskInfo.topActivity!!.packageName,
+                        taskInfo.baseActivity!!.className.let { c -> if (taskInfo.topActivity!!.packageName == "io.github.mackdex" && (c.endsWith("MeetingActivity") || c.endsWith("AccountActivity"))) taskKey("io.github.mackdex", c) else taskInfo.topActivity!!.packageName },
                         packageManager.getActivityIcon(taskInfo.topActivity!!),
                         getWindowingModeMethod.invoke(taskInfo) as Int,
                         taskInfo.baseActivity!!.className
