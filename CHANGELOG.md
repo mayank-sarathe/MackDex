@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Changed: the Work Mode page and WORK.md now say plainly that Android browsers cannot share the screen (tested live with Google Meet in Brave), instead of promising it.
+
 - Added: Work Mode Meetings also takes Zoho Meeting, Webex, Jitsi Meet, GoTo Meeting, Whereby, BlueJeans and Slack huddle links (nothing else on those sites), and appears in the Launchpad and app lists (it was hidden because it shares MackDex's package).
 - Added: "Check Desktop site" in Work Mode Meetings. It asks the browser, through a one-time page served on this device only, whether it presents the laptop version of sites, and reports the answer. It does not and cannot change the browser's setting (Android keeps that inside the browser).
 

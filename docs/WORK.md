@@ -21,8 +21,10 @@ The meeting site sees your real browser as it is. MackDex does not change or hid
 
 ## Share your screen
 
-Use the meeting's own **Present** or **Share** button and pick a window, a tab or the whole screen. If the option is missing,
-update the browser, or share a tab. Zoom's web client has the fewest options; Meet and Teams work best.
+Tested on the Redmi Pad Pro 5G with Brave: **Android browsers cannot share the screen.** Google Meet's Present button answers
+"Your browser can't share your screen. Download the Meet app to share your screen if you're using a phone or tablet." This is a
+limit of Android's browsers, not of MackDex, and it is not worked around. To present, open the same meeting in the service's own
+Android app, or share the file or a link in the meeting chat. Joining, camera, microphone and the laptop version of the page work in the browser.
 
 ## Troubleshooting
 
