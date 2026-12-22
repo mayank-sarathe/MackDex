@@ -181,7 +181,7 @@ class WidgetCards(private val context: Context, private val accent: Int) {
             if (seconds) hand(canvas, cx, cy, sec * 6.0, r * 0.82f, r * 0.02f, accent)
             paint.style = Paint.Style.FILL; paint.color = if (seconds) accent else Color.WHITE
             canvas.drawCircle(cx, cy, r * 0.045f, paint)
-            if (seconds) postDelayed(tick, 1000L - System.currentTimeMillis() % 1000)
+            if (seconds) { removeCallbacks(tick); postDelayed(tick, 1000L - System.currentTimeMillis() % 1000) }
         }
 
         private fun hand(canvas: Canvas, cx: Float, cy: Float, degrees: Double, length: Float, width: Float, color: Int) {

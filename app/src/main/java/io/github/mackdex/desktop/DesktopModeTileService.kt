@@ -16,7 +16,8 @@ import kotlinx.coroutines.launch
 /** Quick Settings tile: on = MackDex desktop, off = the device's own launcher. */
 class DesktopModeTileService : TileService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var switching = false
+    // The switch takes seconds and changes system state; it must finish even when Android ends this service
+    // as the shade closes, so it runs in a scope that belongs to the process, not to the service.
 
     override fun onStartListening() = refresh()
 
@@ -29,7 +30,7 @@ class DesktopModeTileService : TileService() {
     override fun onClick() {
         if (switching) return
         switching = true
-        scope.launch {
+        work.launch {
             val result = DesktopMode.toggle(applicationContext)
             switching = false
             Log.i("MackDex/DesktopMode", "Tile toggle result: $result")
@@ -71,6 +72,8 @@ class DesktopModeTileService : TileService() {
     companion object {
         private const val TILE_SPEC = "custom(io.github.mackdex/.desktop.DesktopModeTileService)"
         private const val PREF_ORDERED = "tile_ordered"
+        private val work = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        @Volatile private var switching = false
 
         /**
          * Puts the tile next to the first quick tiles so it is one tap away, without the user dragging it up.

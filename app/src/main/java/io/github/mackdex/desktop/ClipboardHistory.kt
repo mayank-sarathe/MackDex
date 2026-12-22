@@ -85,7 +85,7 @@ class ClipboardHistory(
 
     private fun recordText() {
         val text = try {
-            clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+            clipboard.primaryClip?.takeIf { it.itemCount > 0 && it.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") != true }?.getItemAt(0)?.coerceToText(context)?.toString()
         } catch (_: Exception) { null }
         if (!text.isNullOrBlank()) addText(text)
     }

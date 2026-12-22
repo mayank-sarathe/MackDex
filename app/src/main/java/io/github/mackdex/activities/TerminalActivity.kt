@@ -246,10 +246,10 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
 
     /** The device's own name (Settings, About), with dashes for spaces, else its model. */
     private fun hostName(): String = (android.provider.Settings.Global.getString(contentResolver, "device_name")
-        ?: Build.MODEL).trim().replace(Regex("\\s+"), "-")
+        ?: Build.MODEL).trim().replace(Regex("[^A-Za-z0-9._-]+"), "-").ifEmpty { "device" }
 
     private fun termUser() = PreferenceManager.getDefaultSharedPreferences(this).getString("user_name", "")
-        .orEmpty().trim().substringBefore(' ').lowercase().ifEmpty { "user" }
+        .orEmpty().trim().substringBefore(' ').lowercase().replace(Regex("[^a-z0-9._-]"), "").ifEmpty { "user" }
 
     private fun round(color: Int, r: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(r).toFloat() }
 

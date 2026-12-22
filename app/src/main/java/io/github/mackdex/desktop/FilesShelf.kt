@@ -122,6 +122,7 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
     private fun hasAccess() = Environment.isExternalStorageManager()
 
     private fun reload() {
+        if (host == null || worker.isShutdown) return   // closed while the permission was being granted
         if (!hasAccess()) {
             // Reading files takes the all-files permission. It is given once, through MackDex's own
             // helper, the first time a card that lists files is opened.

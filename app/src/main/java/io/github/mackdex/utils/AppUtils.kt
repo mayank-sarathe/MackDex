@@ -141,7 +141,7 @@ object AppUtils {
                 if (line.isBlank()) continue
                 val info = line.split(" ")
                 val packageName = info[0]
-                val userHandle = userManager.getUserForSerialNumber(info[1].toLong())
+                val userHandle = userManager.getUserForSerialNumber(info.getOrNull(1)?.toLongOrNull() ?: continue) ?: continue
                 val list = launcherApps.getActivityList(packageName, userHandle)
                 if (list.isNullOrEmpty()) {
                     // Only an app that is really gone is let go; a lookup that came back empty for a moment (the system
@@ -255,7 +255,7 @@ object AppUtils {
         val appTasks = ArrayList<AppTask>()
         for (taskInfo in tasksInfo) {
             try {
-                if (taskInfo.baseActivity == null) continue
+                if (taskInfo.baseActivity == null || taskInfo.topActivity == null) continue
                 //Exclude systemui, launcher and other system apps from the tasklist
                 if (taskInfo.baseActivity!!.packageName.contains("com.android.systemui") || taskInfo.baseActivity!!.packageName.contains(
                         "com.google.android.packageinstaller"

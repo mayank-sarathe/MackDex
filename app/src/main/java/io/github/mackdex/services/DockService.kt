@@ -1788,6 +1788,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     override fun onSharedPreferenceChanged(p1: SharedPreferences, preference: String?) {
         if (preference == null)
             return
+        // Before the dock is first built, or after it failed to rebuild, there are no views to update.
+        if (serviceStopped || dock == null || !::context.isInitialized) return
         if (preference == "shell_layout" || preference == io.github.mackdex.utils.ScreenScale.PREF)
             restartUI()
         else if (preference.startsWith("theme"))
@@ -1960,8 +1962,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         if (::context.isInitialized && taskViewStarted) taskView.refreshIfChanged()
         if (draggingDockIcon) return
         val now = System.currentTimeMillis()
-        if (now - lastUpdate < 500 && !recreateAdapter)
+        if (now - lastUpdate < 500 && !recreateAdapter) {
+            // Too soon: try again once the pause is over, so the last change is never lost.
+            dockHandler.removeCallbacks(runningTasksUpdate)
+            dockHandler.postDelayed(runningTasksUpdate, 500 - (now - lastUpdate) + 20)
             return
+        }
         lastUpdate = now
 
         val apps = ArrayList<DockApp>()
@@ -3284,7 +3290,6 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             val ignoredApps = mutableSetOf<String>()
             ignoredApps.addAll(savedApps)
             ignoredApps.add(notification.packageName)
-            Toast.makeText(this, ignoredApps.toString(), Toast.LENGTH_LONG).show()
             sharedPreferences.edit { putStringSet("ignored_notifications_panel", ignoredApps) }
             Toast.makeText(
                 this@DockService,

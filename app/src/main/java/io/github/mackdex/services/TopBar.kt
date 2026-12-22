@@ -125,14 +125,14 @@ class TopBar(
         })
         bar.setOnTouchListener { _, event -> swipe.onTouchEvent(event) }
 
+        fitting = false   // a post on a bar that was torn down never ran; start clean
         if (!titleOnly) {
             host.menus.build(bar)
             bar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                 if (!fitting) {
                     fitting = true
                     bar.post {
-                        fitBarMenus(bar)
-                        fitting = false
+                        try { fitBarMenus(bar) } finally { fitting = false }
                     }
                 }
             }

@@ -29,7 +29,8 @@ class ClipboardReadActivity : Activity() {
                 // The picture is only readable while this window has focus: read it now, on this
                 // thread, but hand the (scaled) copy over after.
                 readPicture(uri)?.let { ClipboardHistory.deliverImage(it) }
-            } else {
+            } else if (clip?.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") != true) {
+                // Copies marked sensitive (password managers) are never kept in the history.
                 val text = item?.coerceToText(this)?.toString()
                 if (!text.isNullOrBlank()) ClipboardHistory.deliver(text)
             }

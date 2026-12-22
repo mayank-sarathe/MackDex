@@ -84,6 +84,7 @@ class WindowActions(
 
     fun minimize(task: ActivityManager.RunningTaskInfo?) {
         if (task == null || !Tasks.isFloating(task)) { host.showDesktop(); return }
+        if (minimized.containsKey(task.taskId)) return
         scope.launch {
             val bounds = taskBounds(task.taskId)
             if (bounds == null) { host.showDesktop(); return@launch }

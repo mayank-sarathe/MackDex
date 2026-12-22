@@ -3,4 +3,6 @@
 <full-backup-content>
     <exclude domain="file" path="adb_key" />
     <exclude domain="sharedpref" path="engine.xml" />
+    <exclude domain="sharedpref" path="mdx_auth.xml" />
+    <exclude domain="sharedpref" path="termux_bridge.xml" />
 </full-backup-content>

@@ -134,7 +134,7 @@ exit ${'$'}code
                 val nonce = p[1]
                 if (!Regex("[0-9a-f]{16}").matches(nonce)) return
                 val len = p[2].trim().toIntOrNull() ?: return
-                if (len !in 1..8192) return
+                if (len !in 1..600) return   // the approval window shows the whole command, so nothing can hide past its end
                 val cmd = ByteArray(len).also { var o = 0; while (o < len) { val n = input.read(it, o, len - o); if (n < 0) return; o += n } }
                     .toString(Charsets.UTF_8)
                 s.soTimeout = 0

@@ -275,7 +275,7 @@ class RadioPages(
             addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED); addAction("android.bluetooth.device.action.ACL_CONNECTED")
             addAction("android.bluetooth.device.action.ACL_DISCONNECTED")
         }
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         closers += { try { context.unregisterReceiver(receiver); adapter?.cancelDiscovery() } catch (e: Exception) { } }
         scope.launch {
             // Connection state changes without a broadcast we listen for (for example a headset

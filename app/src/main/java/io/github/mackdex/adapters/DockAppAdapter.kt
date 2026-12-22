@@ -57,7 +57,7 @@ class DockAppAdapter(
         val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
         iconTheming = sharedPreferences.getString("icon_pack", "") != ""
         iconPadding =
-            Utils.dpToPx(context, sharedPreferences.getString("icon_padding", "5")!!.toInt())
+            Utils.dpToPx(context, (sharedPreferences.getString("icon_padding", "5")?.toIntOrNull() ?: 5).coerceIn(0, 40))
         tintIndicators = sharedPreferences.getBoolean("tint_indicators", false)
         when (sharedPreferences.getString("icon_shape", "circle")) {
             "circle" -> iconBackground = R.drawable.circle

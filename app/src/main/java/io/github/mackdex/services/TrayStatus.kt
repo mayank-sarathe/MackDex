@@ -158,7 +158,7 @@ class TrayStatus(private val service: AccessibilityService, private val host: Ho
         // Bluetooth only while it is on, in every layout, and checked on each pass so that an icon
         // can never linger after it was switched off. (The bar's own setting can still hide it.)
         val bluetoothWanted = bluetoothOn() &&
-                (host.barDockLayout || prefs.getBoolean("enable_qs_bluetooth$host.orientationSuffix", true))
+                (host.barDockLayout || prefs.getBoolean("enable_qs_bluetooth${host.orientationSuffix}", true))
         if (host.barDockLayout) show(R.id.bluetooth_btn, bluetoothWanted).setImageResource(R.drawable.ic_bluetooth)
         else icon(R.id.bluetooth_btn).apply { isVisible = bluetoothWanted; setImageResource(R.drawable.ic_bluetooth) }
         if (extrasOnly) {

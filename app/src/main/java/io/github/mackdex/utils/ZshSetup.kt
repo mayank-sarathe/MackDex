@@ -26,8 +26,8 @@ object ZshSetup {
         if (prefs.contains(key)) return if (prefs.getBoolean(key, false)) f else null
         val ok = try {
             val p = ProcessBuilder(f.path, "-f", "-c", "print -r -- mdx-ok").redirectErrorStream(true).start()
-            val out = p.inputStream.bufferedReader().readText()
-            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) && out.trim() == "mdx-ok"
+            if (!p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) { p.destroyForcibly(); false }
+            else p.inputStream.bufferedReader().readText().trim() == "mdx-ok"
         } catch (_: Exception) { false }
         prefs.edit().putBoolean(key, ok).apply()
         return if (ok) f else null

@@ -268,7 +268,7 @@ object DeviceUtils {
         return try {
             context.display
             val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
-            val display = dm.getDisplay(displayId)
+            val display = dm.getDisplay(displayId) ?: dm.getDisplay(android.view.Display.DEFAULT_DISPLAY)
             //FIXME: This always returns the metrics of the default display
             //val metrics = DisplayMetrics()
             //display.getRealMetrics(metrics)
