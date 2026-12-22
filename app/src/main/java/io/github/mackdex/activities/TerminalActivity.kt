@@ -328,19 +328,35 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
     }
 
     /** Install or remove Oh My Zsh; the download happens only when the person taps Download. */
+    private fun addPlugins() {
+        val wait = AlertDialog.Builder(this).setTitle(R.string.omz_menu).setMessage(R.string.omz_working).setCancelable(false).show()
+        Thread({
+            val err = io.github.mackdex.utils.OhMyZsh.installPlugins(applicationContext) { t -> runOnUiThread { wait.setMessage(t) } }
+            runOnUiThread {
+                wait.dismiss()
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                AlertDialog.Builder(this).setTitle(R.string.omz_menu)
+                    .setMessage(if (err == null) getString(R.string.omz_done) else getString(R.string.omz_failed, err))
+                    .setPositiveButton(android.R.string.ok, null).show()
+            }
+        }, "MackDex-omz-plugins").start()
+    }
+
     private fun ohMyZsh() {
         val omz = io.github.mackdex.utils.OhMyZsh
         if (omz.isInstalled(this)) {
             AlertDialog.Builder(this).setTitle(R.string.omz_installed_title).setMessage(R.string.omz_installed_text)
                 .setPositiveButton(android.R.string.ok, null)
-                .setNegativeButton(R.string.omz_remove) { _, _ -> omz.remove(this) }.show()
+                .setNegativeButton(R.string.omz_remove) { _, _ -> omz.remove(this) }
+                .apply { if (!omz.pluginsInstalled(this@TerminalActivity)) setNeutralButton(R.string.omz_add_plugins) { _, _ -> addPlugins() } }.show()
             return
         }
         AlertDialog.Builder(this).setTitle(R.string.omz_install_title).setMessage(R.string.omz_install_text)
             .setPositiveButton(R.string.omz_install) { _, _ ->
                 val wait = AlertDialog.Builder(this).setTitle(R.string.omz_menu).setMessage(R.string.omz_working).setCancelable(false).show()
                 Thread({
-                    val err = omz.install(applicationContext) { t -> runOnUiThread { wait.setMessage(t) } }
+                    val say = { t: String -> runOnUiThread { wait.setMessage(t) } }
+                    val err = omz.install(applicationContext, say) ?: omz.installPlugins(applicationContext, say)
                     runOnUiThread {
                         wait.dismiss()
                         if (isFinishing || isDestroyed) return@runOnUiThread

@@ -25,6 +25,41 @@ object OhMyZsh {
 
     fun remove(context: Context) { dir(context).deleteRecursively() }
 
+    /** The two plugins most people add: grey history suggestions, and colouring of the line being typed. */
+    val PLUGINS = listOf("zsh-autosuggestions", "zsh-syntax-highlighting")
+    private fun pluginDir(context: Context, name: String) = File(dir(context), "custom/plugins/$name")
+    fun pluginsInstalled(context: Context) = PLUGINS.all { File(pluginDir(context, it), "$it.plugin.zsh").isFile }
+
+    /** Downloads each plugin's source archive (github.com/zsh-users) into Oh My Zsh's custom/plugins. Null on success. */
+    fun installPlugins(context: Context, progress: (String) -> Unit): String? {
+        if (!isInstalled(context)) return "Oh My Zsh is not installed"
+        for (name in PLUGINS) {
+            if (File(pluginDir(context, name), "$name.plugin.zsh").isFile) continue
+            val tmp = File(context.cacheDir, "$name.tar.gz")
+            val stage = File(context.filesDir, ".$name.new")
+            try {
+                progress("Downloading $name...")
+                val c = URL("https://codeload.github.com/zsh-users/$name/tar.gz/refs/heads/master").openConnection() as HttpURLConnection
+                c.connectTimeout = 15_000; c.readTimeout = 30_000; c.instanceFollowRedirects = true
+                if (c.responseCode != 200) return "$name: download failed (HTTP ${c.responseCode})"
+                var got = 0L
+                c.inputStream.use { i -> tmp.outputStream().use { o ->
+                    val buf = ByteArray(32 * 1024)
+                    while (true) { val n = i.read(buf); if (n < 0) break; got += n; if (got > 5L * 1024 * 1024) return "$name: download is larger than expected; stopped"; o.write(buf, 0, n) }
+                } }
+                stage.deleteRecursively(); stage.mkdirs()
+                GZIPInputStream(tmp.inputStream().buffered()).use { untar(it, stage) }
+                if (!File(stage, "$name.plugin.zsh").isFile) { stage.deleteRecursively(); return "$name: the archive did not look right" }
+                val target = pluginDir(context, name)
+                target.deleteRecursively(); target.parentFile?.mkdirs()
+                if (!stage.renameTo(target)) return "$name: could not put it in place"
+            } catch (e: Exception) {
+                stage.deleteRecursively(); return "$name: ${e.message ?: e.javaClass.simpleName}"
+            } finally { tmp.delete() }
+        }
+        return null
+    }
+
     /** Downloads and unpacks. Returns null on success, else a short reason. Run on a background thread. */
     fun install(context: Context, progress: (String) -> Unit): String? {
         val tmpFile = File(context.cacheDir, "ohmyzsh.tar.gz")

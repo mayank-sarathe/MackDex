@@ -98,7 +98,7 @@ object DesktopMode {
      * landscape hold is wanted, put it back; at most once a second, and never against the user's own choice.
      */
     suspend fun keepLandscape(context: Context) {
-        if (rotationOverride || !isOn(context) || !ShizukuManager.hasPermission) return
+        if (rotationOverride || !isOn(context) || !ShizukuManager.ready(context, reconnect = false)) return
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         if (!prefs.getBoolean(KEY_FORCE_LANDSCAPE, true) || !prefs.getBoolean(KEY_ROTATION_SAVED, false)) return
         val now = android.os.SystemClock.uptimeMillis()
@@ -136,7 +136,7 @@ object DesktopMode {
 
     private suspend fun enableNow(context: Context): Result {
         rotationOverride = false
-        if (!ShizukuManager.hasPermission) return Result.NeedsShizuku
+        if (!ShizukuManager.ready(context)) return Result.NeedsShizuku
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         val previous = currentHome(context)?.takeIf { it.packageName != context.packageName }
         // The user's own navigation settings are saved once, the first time. If they were saved again on every
@@ -181,7 +181,7 @@ object DesktopMode {
     }
 
     private suspend fun disableNow(context: Context): Result {
-        if (!ShizukuManager.hasPermission) return Result.NeedsShizuku
+        if (!ShizukuManager.ready(context)) return Result.NeedsShizuku
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         val previous = prefs.getString(KEY_PREVIOUS_HOME, null)
             ?.let(ComponentName::unflattenFromString)
@@ -213,7 +213,7 @@ object DesktopMode {
      * Does nothing when desktop mode is off, so switching it off and restoring gestures is never undone.
      */
     suspend fun keepDockClear(context: Context) {
-        if (!isOn(context) || !ShizukuManager.hasPermission) return
+        if (!isOn(context) || !ShizukuManager.ready(context, reconnect = false)) return
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         if (!reservesDock(prefs)) return
         if (DeviceProfile.isXiaomi) {

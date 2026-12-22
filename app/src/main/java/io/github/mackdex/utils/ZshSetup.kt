@@ -111,7 +111,11 @@ object ZshSetup {
               export ZSH_CACHE_DIR=${context.cacheDir.absolutePath}/ohmyzsh
               ZSH_THEME=${'$'}{ZSH_THEME-robbyrussell}
               DISABLE_AUTO_UPDATE=true; DISABLE_UPDATE_PROMPT=true; ZSH_DISABLE_COMPFIX=true
-              (( ${'$'}{+plugins} )) || plugins=()
+              if (( ! ${'$'}{+plugins} )); then
+                plugins=()
+                [[ -r ${'$'}ZSH/custom/plugins/zsh-autosuggestions/zsh-autosuggestions.plugin.zsh ]] && plugins+=(zsh-autosuggestions)
+                [[ -r ${'$'}ZSH/custom/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.plugin.zsh ]] && plugins+=(zsh-syntax-highlighting)
+              fi
               source ${'$'}ZSH/oh-my-zsh.sh
               # This phone has no git; stop the theme from trying it on every prompt.
               (( ${'$'}+commands[git] )) || __git_prompt_git() { return 1 }

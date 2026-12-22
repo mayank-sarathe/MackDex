@@ -718,14 +718,15 @@
     <string name="support_mackdex">Support MackDex</string>
     <string name="omz_menu">Oh My Zsh</string>
     <string name="omz_install_title">Install Oh My Zsh?</string>
-    <string name="omz_install_text">This downloads Oh My Zsh (a few MB) from github.com/ohmyzsh/ohmyzsh, its default branch, over HTTPS, and unpacks it into MackDex. It needs internet and takes effect in new terminal windows. Themes and plugins are set in ~/.zshrc.local (ZSH_THEME, plugins). Nothing else is downloaded.</string>
+    <string name="omz_install_text">This downloads Oh My Zsh (a few MB) from github.com/ohmyzsh/ohmyzsh, its default branch, over HTTPS, and unpacks it into MackDex. It needs internet and takes effect in new terminal windows. It also downloads two small plugins from github.com/zsh-users (zsh-autosuggestions and zsh-syntax-highlighting, under 1 MB together) and turns them on. Themes and plugins are set in ~/.zshrc.local (ZSH_THEME, plugins). Nothing else is downloaded.</string>
     <string name="omz_install">Download and install</string>
     <string name="omz_working">Working...</string>
     <string name="omz_done">Oh My Zsh is installed. Open a new terminal window to use it.</string>
     <string name="omz_failed">Could not install Oh My Zsh: %1$s</string>
     <string name="omz_installed_title">Oh My Zsh is installed</string>
-    <string name="omz_installed_text">Change the theme or plugins in ~/.zshrc.local (for example ZSH_THEME=agnoster, plugins=(z)). Remove it to go back to the plain MackDex prompt.</string>
+    <string name="omz_installed_text">Change the theme or plugins in ~/.zshrc.local (for example ZSH_THEME=agnoster, plugins=(z)). Remove it to go back to the plain MackDex prompt. Add plugins downloads zsh-autosuggestions and zsh-syntax-highlighting from github.com/zsh-users.</string>
     <string name="omz_remove">Remove</string>
+    <string name="omz_add_plugins">Add plugins</string>
     <string name="mackshell_name">MackShell</string>
     <string name="mackshell_title">mackshell@%1$s · shell level</string>
     <string name="mackshell_new">New MackShell (shell level)</string>

@@ -50,6 +50,18 @@ object ShizukuManager {
     /** True when MackDex's own adb connection works, so no other app is needed. */
     val builtInAvailable: Boolean get() = try { AdbShell.isAvailable() } catch (_: Exception) { false }
 
+    /**
+     * A real answer to "is shell access on?". [hasPermission] called on the main thread answers from the last check, which
+     * in a process that has only just started is an empty "no" (the tile was then telling people to pair again while the
+     * helper was fine). This asks off the main thread, and with [reconnect] also looks for Wireless debugging.
+     */
+    suspend fun ready(context: Context, reconnect: Boolean = true): Boolean = withContext(Dispatchers.IO) {
+        try {
+            AdbShell.init(context)
+            AdbShell.isAvailable() || (reconnect && AdbShell.connectNow(context))
+        } catch (_: Exception) { false }
+    }
+
     val isRunning: Boolean get() = builtInAvailable
     val hasPermission: Boolean get() = builtInAvailable
 

@@ -82,7 +82,7 @@ object SystemToggles {
         if (toggle == SystemToggle.ROTATION_LOCK) io.github.mackdex.desktop.DesktopMode.userChoseRotation()
         if (toggle == SystemToggle.NIGHT_LIGHT && putNightLight(context, on))
             return awaitState(context, toggle, on)
-        if (!ShizukuManager.hasPermission) {
+        if (!ShizukuManager.ready(context)) {
             Log.i(TAG, "$toggle needs Shizuku, which is not available")
             return false
         }
