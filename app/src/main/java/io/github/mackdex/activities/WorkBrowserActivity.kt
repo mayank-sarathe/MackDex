@@ -91,6 +91,9 @@ class WorkBrowserActivity : AppCompatActivity() {
     private lateinit var reloadBtn: TextView
     private lateinit var desktopBtn: TextView
     private lateinit var menuBtn: TextView
+    private lateinit var homeBtn: TextView
+    private lateinit var sidebarBtn: TextView
+    private var compact = false
     private lateinit var progress: ProgressBar
     private lateinit var shareBanner: LinearLayout
     private lateinit var sidebar: LinearLayout
@@ -150,7 +153,8 @@ class WorkBrowserActivity : AppCompatActivity() {
         fwdBtn = glyphButton("›", getString(R.string.wb_forward)) { current?.web?.takeIf { it.canGoForward() }?.goForward() }
         reloadBtn = glyphButton("⟳", getString(R.string.wb_reload)) { current?.let { t -> if (t.loading) t.web?.stopLoading() else if (t.failed && t.url.isNotBlank()) loadIn(t, t.url) else t.web?.reload() } }
         bar.addView(backBtn); bar.addView(fwdBtn); bar.addView(reloadBtn)
-        bar.addView(glyphButton("⌂", getString(R.string.wbm_home)) { openHomeTab() })
+        homeBtn = glyphButton("⌂", getString(R.string.wbm_home)) { openHomeTab() }
+        bar.addView(homeBtn)
 
         val omni = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(kit.dp(10), 0, kit.dp(4), 0)
@@ -176,7 +180,8 @@ class WorkBrowserActivity : AppCompatActivity() {
         starBtn = glyphButton("☆", getString(R.string.wbm_bookmark)) { toggleBookmark() }.apply { minWidth = kit.dp(34); minHeight = kit.dp(34) }
         omni.addView(starBtn)
         bar.addView(omni, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = kit.dp(6); marginEnd = kit.dp(6) })
-        bar.addView(glyphButton("▤", getString(R.string.wbm_sidebar)) { toggleSidebar() })
+        sidebarBtn = glyphButton("▤", getString(R.string.wbm_sidebar)) { toggleSidebar() }
+        bar.addView(sidebarBtn)
         menuBtn = glyphButton("⋮", getString(R.string.wbm_menu)) { showMenu(menuBtn) }
         bar.addView(menuBtn)
         root.addView(bar, LinearLayout.LayoutParams(-1, -2))
@@ -232,6 +237,24 @@ class WorkBrowserActivity : AppCompatActivity() {
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         updateDesktopLabel()
+        // Responsive: in a narrow window the less-used buttons move into the menu and the sidebar gets out of the way.
+        root.addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ -> adaptToWidth(((r - l) / resources.displayMetrics.density).toInt()) }
+    }
+
+    private fun adaptToWidth(wDp: Int) {
+        if (wDp <= 0) return
+        val narrow = wDp < 640
+        if (narrow != compact) {
+            compact = narrow
+            val v = if (narrow) View.GONE else View.VISIBLE
+            fwdBtn.visibility = v; homeBtn.visibility = v; desktopBtn.visibility = v
+        }
+        val tiny = wDp < 480   // phone-width window: the address bar gets everything it can
+        val tv = if (tiny) View.GONE else View.VISIBLE
+        sidebarBtn.visibility = tv; starBtn.visibility = tv; lockView.visibility = tv
+        val showSide = store.sidebar && wDp >= 760
+        val want = if (showSide) View.VISIBLE else View.GONE
+        if (sidebar.visibility != want) { sidebar.visibility = want; if (showSide) showPanel(panel) }
     }
 
     // ------------------------------------------------------------------ tabs
@@ -414,7 +437,7 @@ class WorkBrowserActivity : AppCompatActivity() {
     private fun createWebView(tab: Tab): WebView {
         val web = WebView(this)
         web.settings.apply {
-            javaScriptEnabled = true; domStorageEnabled = true
+            javaScriptEnabled = true; domStorageEnabled = true; safeBrowsingEnabled = true
             mediaPlaybackRequiresUserGesture = false
             builtInZoomControls = true; displayZoomControls = false
             setSupportMultipleWindows(true); javaScriptCanOpenWindowsAutomatically = true
@@ -649,7 +672,7 @@ class WorkBrowserActivity : AppCompatActivity() {
     // ------------------------------------------------------------------ sidebar
 
     private fun toggleSidebar() {
-        store.sidebar = sidebar.visibility != View.VISIBLE
+        store.sidebar = !store.sidebar
         sidebar.visibility = if (store.sidebar) View.VISIBLE else View.GONE
         if (store.sidebar) showPanel(panel)
     }
@@ -803,6 +826,11 @@ class WorkBrowserActivity : AppCompatActivity() {
         // The layout (macOS, Windows 11, Windows 10, ChromeOS) can be changed in Settings while this is open: redraw in the new one.
         if (::kit.isInitialized && ShellLayout.from(androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)) != kit.shell) relayout()
         else if (current?.home == true) home.refresh()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::kit.isInitialized && ShellLayout.from(androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)) != kit.shell) relayout()
     }
 
     /** Draws the chrome again for the layout now in use. The tabs and their pages are kept as they are. */

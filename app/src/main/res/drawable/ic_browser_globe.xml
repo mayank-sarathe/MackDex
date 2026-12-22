@@ -1,8 +1,0 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
-    <!-- Browser tab cue, top left. -->
-    <path android:fillColor="#33FFFFFF" android:pathData="M10,14a5,5 0,0 1,5 -5h22a5,5 0,0 1,5 5v6H10z" />
-    <path android:fillColor="#66FFFFFF" android:pathData="M16,13.5h14a1.5,1.5 0,0 1,0 3h-14a1.5,1.5 0,0 1,0 -3z" />
-    <!-- Globe: ring, equator and two meridians. -->
-    <path android:fillColor="#00000000" android:strokeColor="#8CFFFFFF" android:strokeWidth="2.6" android:pathData="M48,54m-31,0a31,31 0,1 1,62 0a31,31 0,1 1,-62 0" />
-    <path android:fillColor="#00000000" android:strokeColor="#59FFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M17,54h62M48,23c-16,15 -16,47 0,62M48,23c16,15 16,47 0,62" />
-</vector>
