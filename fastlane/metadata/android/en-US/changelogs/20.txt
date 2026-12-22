@@ -1,0 +1,1 @@
+New: dock dot/bar for open and front apps, password stars, tx forwards typing and tab-completes Termux files, optional Termux-to-MackDex bridge approved with the password in a MackDex terminal (mdx approve), zsh/jq/less for 32-bit ARM and x86_64. Fixed many small bugs found in a full code review, including security gaps in the command gates. See CHANGELOG.md.

@@ -90,6 +90,9 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
                 session = if (zsh != null && !intent.getBooleanExtra("force_sh", false)) startZsh(zsh, home) else startSh(home, who)
                 view.attachSession(session)
                 view.requestFocus(); showKeyboard()
+                // Opened by the Termux bridge: ask for the password here, in the terminal, like sudo.
+                if (intent.getBooleanExtra("bridge_approve", false) && io.github.mackdex.termux.BridgeServer.pending != null)
+                    view.postDelayed({ session?.write("mdx approve\n") }, 1800)
             }
         }, "MackDex-zsh-setup").start()
     }

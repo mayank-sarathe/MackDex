@@ -373,7 +373,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val WELCOME_SHOWN = "welcome_shown"
+        private const val WELCOME_SHOWN = "permission_intro_shown"   // not the creator-welcome key of AccountActivity
         private const val REQUEST_NOTIFICATIONS = 77
         /** Whether MackDex's settings screen is the one being used right now. */
         @Volatile

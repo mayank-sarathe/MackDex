@@ -61,6 +61,24 @@ object MdxClient {
           done
           echo "sudo: 3 incorrect password attempts" >&2; return 1
         }
+        _mdx_approve() {
+          [ "§(_mdx_raw need x)" = SET ] && { echo "mdx: set a password first (mdx passwd)." >&2; return 1; }
+          _r=§(_mdx_raw bpend "")
+          case "§_r" in ""|NONE*) echo "mdx: nothing is waiting for approval." >&2; return 1;; esac
+          _d=§{_r%%§_nl*}; _cmd=§{_r#*§_nl}
+          echo "Termux wants to run this at shell level:" >&2; echo "  §_cmd" >&2
+          [ "§_d" = D ] && echo "It is a dangerous command." >&2
+          _i=0
+          while [ §_i -lt 3 ]; do
+            _i=§((_i+1))
+            _mdx_read "[sudo] password for §{USER:-shell} (Ctrl+C denies): " || { _mdx_raw bdeny "" >/dev/null; echo "mdx: denied." >&2; return 1; }
+            _r=§(_mdx_raw bauth "§_mdx_in§_nl§_cmd"); _mdx_in=
+            [ "§_r" = OK ] && { echo "mdx: approved." >&2; return 0; }
+            echo "§{_r#NO }" >&2
+            case §_r in *wait*) return 1;; esac
+          done
+          _mdx_raw bdeny "" >/dev/null; echo "mdx: 3 incorrect password attempts; denied." >&2; return 1
+        }
         _mdx_passwd() {
           [ "§(_mdx_raw need x)" = SET ] && { _mdx_auth "mdx passwd"; return; }
           _mdx_read "Current password: " || return 1; _o=§_mdx_in
@@ -102,7 +120,7 @@ object MdxClient {
         sudo() { case §1 in -k) _mdx_call forget;; -i|-s) _mdx_call shell;; -h|--help|'') _mdx_help sudo; return 2;; --) shift; _mdx_call run "§@";; *) _mdx_call run "§@";; esac; }
         _mdx_abs() { case "§1" in /*) printf %s "§1";; *) printf %s "§PWD/§1";; esac; }
         tx() { case §1 in --put) shift; [ §# -ge 1 ] || { echo "usage: tx --put FILE [NAME]" >&2; return 2; }; _f=§(_mdx_abs "§1"); shift; _mdx_call tx --put "§_f" "§@";; --get) shift; [ §# -ge 1 ] || { echo "usage: tx --get NAME [DEST]" >&2; return 2; }; _n=§1; _d=§(_mdx_abs "§{2:-§_n}"); _mdx_call tx --get "§_n" "§_d";; --ls) _mdx_call tx --ls;; --setup|setup) _mdx_call txsetup;; -i|--shell|shell) _mdx_call txshell;; -h|--help|'') echo "usage: tx <command>   run it in Termux, output live (Ctrl+C stops it)" >&2; echo "       tx -i          open a full Termux session in a new window" >&2; echo "       tx --put FILE [NAME] | tx --get NAME [DEST] | tx --ls   exchange folder shared with Termux" >&2; echo "       tx --setup     check or finish the Termux setup" >&2; return 2;; --) shift; _mdx_call tx "§@";; *) _mdx_call tx "§@";; esac; }
-        mdx() { case §1 in log) shift; _mdx_call log "§@";; -k|forget) _mdx_call forget;; -i|shell) _mdx_call shell;; passwd) _mdx_passwd;; -h|--help|help|'') _mdx_help mdx; return 2;; run) shift; _mdx_call run "§@";; *) _mdx_call run "§@";; esac; }
+        mdx() { case §1 in log) shift; _mdx_call log "§@";; -k|forget) _mdx_call forget;; -i|shell) _mdx_call shell;; passwd) _mdx_passwd;; approve) _mdx_approve;; deny) _mdx_raw bdeny "" >/dev/null;; -h|--help|help|'') _mdx_help mdx; return 2;; run) shift; _mdx_call run "§@";; *) _mdx_call run "§@";; esac; }
     """.trimIndent()) + "\n"
 
     /** zsh version of the helpers (the normal terminal and MackShell both load it). */
@@ -154,6 +172,22 @@ object MdxClient {
             [[ §r == *wait* ]] && return 1
           done
           print -u2 "sudo: 3 incorrect password attempts"; return 1
+        }
+        _mdx_approve() {
+          local r cmd d i
+          [[ §(_mdx_raw need x) == SET ]] && { print -u2 "mdx: set a password first (mdx passwd)."; return 1 }
+          r=§(_mdx_raw bpend "")
+          [[ -z §r || §r == NONE* ]] && { print -u2 "mdx: nothing is waiting for approval."; return 1 }
+          d=§{r%%§'\n'*}; cmd=§{r#*§'\n'}
+          print -u2 "Termux wants to run this at shell level:"; print -u2 -r -- "  §cmd"
+          [[ §d == D ]] && print -u2 "It is a dangerous command."
+          for i in 1 2 3; do
+            _mdx_read "[sudo] password for §{USER:-shell} (Ctrl+C denies): " || { _mdx_raw bdeny "" >/dev/null; print -u2 "mdx: denied."; return 1 }
+            r=§(_mdx_raw bauth "§_mdx_in"§'\n'"§cmd"); _mdx_in=
+            [[ §r == OK ]] && { print -u2 "mdx: approved."; return 0 }
+            print -u2 "§{r#NO }"; [[ §r == *wait* ]] && return 1
+          done
+          _mdx_raw bdeny "" >/dev/null; print -u2 "mdx: 3 incorrect password attempts; denied."; return 1
         }
         _mdx_passwd() {
           local o n1 n2 r

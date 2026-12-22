@@ -96,6 +96,17 @@ class MdxServer(private val context: Context, private val host: Host) {
                         else ShellGate.audit(context, "tx", "BADPW", cmd.substring(i + 1).take(200))
                         say(answer(r) + "\n")
                     }
+                    // Termux asked for a command to be run (see BridgeServer); the person answers here, in the terminal.
+                    "bpend" -> { val p = io.github.mackdex.termux.BridgeServer.pending; say(if (p == null) "NONE\n" else (if (p.dangerous) "D\n" else "N\n") + p.command + "\n") }
+                    "bauth" -> {
+                        val i = cmd.indexOf('\n')
+                        val p = io.github.mackdex.termux.BridgeServer.pending
+                        val r = if (i < 0) SudoAuth.Result.Bad(0) else SudoAuth.verify(context, cmd.substring(0, i))
+                        if (r !is SudoAuth.Result.Ok) say(answer(r) + "\n")
+                        else if (p != null && p.command == cmd.substring(i + 1)) { p.approved = true; p.latch.countDown(); say("OK\n") }
+                        else say("NO that request is gone\n")
+                    }
+                    "bdeny" -> { io.github.mackdex.termux.BridgeServer.pending?.let { it.approved = false; it.latch.countDown() }; say("OK\n") }
                     "setpw" -> say(if (cmd.length >= SudoAuth.MIN_LENGTH && SudoAuth.setFirst(context, cmd)) "OK\n" else "NO\n")
                     "chpw" -> {
                         val i = cmd.indexOf('\n')
@@ -145,7 +156,7 @@ class MdxServer(private val context: Context, private val host: Host) {
     /** `mdx log [-a] [-n N] [word]`: arguments arrive shell-quoted (backslashes before special characters). */
     @Volatile private var lineOkUntil = 0L
     @Volatile private var lineOkRisk = ShellGate.Risk.NORMAL   // what the approved line was; a harmless one never covers a dangerous program
-    private val ignoredExit = setOf("ask", "line", "need", "setpw", "chpw", "authpw", "txneed", "txauth")
+    private val ignoredExit = setOf("ask", "line", "need", "setpw", "chpw", "authpw", "txneed", "txauth", "bpend", "bauth", "bdeny")
     private val tickets = HashMap<String, Long>()
 
     private fun key(command: String) =

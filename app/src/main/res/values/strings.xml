@@ -975,13 +975,7 @@
     <string name="termux_remove_msg">MackDex will no longer be allowed to run commands in Termux, and Termux\'s allow-external-apps is switched off again where possible. MackDex restarts once, which is normal when a permission is taken away.</string>
     <string name="termux_ext_removed">Switched off in Termux. Termux was restarted.</string>
     <string name="termux_ext_remove_manual">MackDex could not edit Termux\'s settings (a store build). To switch it off, delete the allow-external-apps line from ~/.termux/termux.properties in Termux.</string>
-    <string name="bridge_title">Termux wants to run a command in MackDex\'s shell</string>
-    <string name="bridge_info">A program in Termux (the mdx command) asked MackDex to run this as the Android shell user. Allow it only if you started it. A good password covers harmless commands for five minutes.</string>
-    <string name="bridge_dangerous">This command can delete data or change the system. It is asked about every single time. Allow it only if you started it.</string>
-    <string name="bridge_password">MackDex password</string>
-    <string name="bridge_allow">Allow</string>
-    <string name="bridge_deny">Deny</string>
-    <string name="bridge_wrong">Wrong password.</string>
-    <string name="bridge_locked">Too many wrong passwords; wait %1$d seconds.</string>
-    <string name="bridge_no_password">MackDex has no password yet. Set one in MackDex\'s terminal (type mdx id) and try again. Nothing is run until then.</string>
+    <string name="desktop_mode_dock_failed">MackDex is now the home screen, but the dock could not be started: %1$s</string>
+    <string name="desktop_mode_no_other_home">No other home screen app is installed</string>
+    <string name="desktop_mode_home_refused">The system refused to change the home screen</string>
 </resources>

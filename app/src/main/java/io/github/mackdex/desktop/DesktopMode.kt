@@ -1,5 +1,6 @@
 package io.github.mackdex.desktop
 
+import io.github.mackdex.R
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -173,7 +174,7 @@ object DesktopMode {
             DeviceUtils.enableService(context)
         } catch (e: SecurityException) {
             Log.w(TAG, "Could not start the dock service", e)
-            return Result.Failure("MackDex is now the home screen, but the dock could not be started: ${e.message}")
+            return Result.Failure(context.getString(R.string.desktop_mode_dock_failed, e.message ?: ""))
         }
         holdLandscape(context, prefs)
         goHome(context)
@@ -187,7 +188,7 @@ object DesktopMode {
             ?.let(ComponentName::unflattenFromString)
             ?.takeIf { isInstalled(context, it) }
             ?: findOtherHome(context)
-            ?: return Result.Failure("No other home screen app is installed")
+            ?: return Result.Failure(context.getString(R.string.desktop_mode_no_other_home))
 
         setHome(context, previous)?.let { return it }
         // Xiaomi changes navigation a moment after the home screen changes, so a single write can be overwritten:
@@ -232,7 +233,7 @@ object DesktopMode {
         // Check the outcome, not the exit code: some systems report success without applying it.
         if (currentHome(context) == home) return null
         Log.w(TAG, "Home screen did not change: ${result.describeFailure()}")
-        return Result.Failure("The system refused to change the home screen")
+        return Result.Failure(context.getString(R.string.desktop_mode_home_refused))
     }
 
     private fun restoreFile(context: Context) = "/data/local/tmp/mackdex_restore_${context.packageName}"

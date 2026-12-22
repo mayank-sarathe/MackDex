@@ -66,7 +66,7 @@ object MdxShell {
         typeset -A _mdxw
         for _w in $words; do _mdxw[${'$'}_w]=1; done
         typeset -g _mdx_busy=
-        _mdx_hit() { local w; for w in ${'$'}{(s: :)${'$'}{1//[^A-Za-z0-9_.\/-]/ }}; do [[ -n ${'$'}{_mdxw[${'$'}{w:t}]} ]] && return 0; done; return 1 }
+        _mdx_hit() { local w; for w in ${'$'}{(s: :)${'$'}{${'$'}{1//[\'\"\\]/}//[^A-Za-z0-9_.\/-]/ }}; do [[ -n ${'$'}{_mdxw[${'$'}{w:t}]} ]] && return 0; done; return 1 }
         ${MdxClient.ZSH_AUTH}
         _mdx_line() {
           local c=${'$'}1 r

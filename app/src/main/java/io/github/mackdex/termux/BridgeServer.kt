@@ -2,7 +2,6 @@ package io.github.mackdex.termux
 
 import android.content.Context
 import android.content.Intent
-import io.github.mackdex.activities.BridgeApprovalActivity
 import io.github.mackdex.privileged.AdbShell
 import io.github.mackdex.privileged.ShellGate
 import java.io.File
@@ -147,6 +146,7 @@ exit ${'$'}code
                 val covered = false   // every command is approved on its own; nothing a script sends rides on an earlier yes
                 if (!covered) {
                     if (!asking.compareAndSet(false, true)) { ShellGate.audit(ctx, "bridge", "BUSY", cmd.take(200)); say("mdx: MackDex is already asking about another command.\n"); finish(1); return }
+                    say("mdx: waiting for your approval in a MackDex terminal (type the password there)...\n")
                     val ok = try { ask(ctx, cmd, dangerous) } finally { asking.set(false) }
                     if (!ok) { ShellGate.audit(ctx, "bridge", "DENIED", cmd.take(200)); say("mdx: not approved in MackDex; nothing was run.\n"); finish(1); return }
                 }
@@ -162,13 +162,15 @@ exit ${'$'}code
         }
     }
 
-    /** The approval window: shows the command, takes the password. Waits up to a minute. */
+    /** Puts the command up for approval and waits up to two minutes for `mdx approve` in a MackDex terminal. */
     private fun ask(ctx: Context, cmd: String, dangerous: Boolean): Boolean {
         val p = Pending(cmd, dangerous)
         pending = p
         try {
-            ctx.startActivity(Intent(ctx, BridgeApprovalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
-            p.latch.await(60, TimeUnit.SECONDS)
+            // The password is asked inside a MackDex terminal, like sudo: a new window opens and types `mdx approve`
+            // (or run it in any MackDex terminal you already have open).
+            ctx.startActivity(Intent(ctx, io.github.mackdex.activities.TerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK).putExtra("bridge_approve", true))
+            p.latch.await(120, TimeUnit.SECONDS)
         } catch (_: Exception) {}
         finally { if (pending === p) pending = null }
         return p.approved
