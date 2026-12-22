@@ -1675,7 +1675,11 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     options.toBundle()
                 )
             else {
-                val launchIntent: Intent = (if (intent == null && packageName != null)
+                // A second launcher entry of MackDex (Work Mode Meetings) starts its own screen, not the package's first one.
+                val own = app?.componentName?.takeIf { it.packageName == this.packageName && it.className.endsWith("MeetingActivity") }
+                val launchIntent: Intent = (if (intent == null && own != null)
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(own).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                else if (intent == null && packageName != null)
                     packageManager.getLaunchIntentForPackage(packageName)
                 else
                     intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) ?: return

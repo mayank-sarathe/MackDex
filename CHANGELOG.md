@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added: Work Mode Meetings also takes Zoho Meeting, Webex, Jitsi Meet, GoTo Meeting, Whereby, BlueJeans and Slack huddle links (nothing else on those sites), and appears in the Launchpad and app lists (it was hidden because it shares MackDex's package).
+- Added: "Check Desktop site" in Work Mode Meetings. It asks the browser, through a one-time page served on this device only, whether it presents the laptop version of sites, and reports the answer. It does not and cannot change the browser's setting (Android keeps that inside the browser).
+
 - Added: **Work Mode Meetings** is now its own app (blue camera icon, launcher entry, desktop right-click menu, its own dock/taskbar entry that disappears when closed). It offers to open meeting links (Google Meet, Teams, Zoom, Discord invites only; never general web links) with an "Open in Work Mode (Browser)" sheet drawn in the active layout, and always sends them to the default browser, never to an installed meeting app. A tick box skips the question. Malformed links, non-meeting links and a missing browser are handled with a message instead of a crash.
 
 - Removed: the macOS dock's hover magnification and launch bounce (and their setting). The dock now behaves like the Windows 11, Windows 10 and ChromeOS taskbars: fixed icons, a name label under the pointer, nothing that moves.

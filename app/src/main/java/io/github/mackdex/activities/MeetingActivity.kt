@@ -33,6 +33,7 @@ class MeetingActivity : AppCompatActivity() {
     /** A meeting link another app sent here, waiting for the user's choice. */
     private var incoming: Uri? = null
     private var problem: String? = null
+    private var pageView: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +43,7 @@ class MeetingActivity : AppCompatActivity() {
         kit = PageKit(this)
         val (view, col) = kit.page(getString(R.string.meet_title), getString(R.string.meet_subtitle))
         column = col
+        pageView = view
         setContentView(view)
         takeIncoming(intent)
         render()
@@ -52,6 +54,7 @@ class MeetingActivity : AppCompatActivity() {
         setIntent(intent)
         takeIncoming(intent)
         render()
+        if (incoming != null) pageView?.post { pageView?.scrollTo(0, 0); (pageView as? android.widget.ScrollView)?.smoothScrollTo(0, 0) }
     }
 
     /** Only meeting links are accepted from other apps; anything else is refused politely, never opened. */
@@ -90,9 +93,13 @@ class MeetingActivity : AppCompatActivity() {
     private fun isMeetingLink(uri: Uri): Boolean {
         if (uri.scheme != "https" && uri.scheme != "http") return false
         val h = uri.host?.lowercase() ?: return false
-        return h == "meet.google.com" || h == "teams.microsoft.com" || h == "teams.live.com" ||
-            h == "zoom.us" || h.endsWith(".zoom.us") || h == "discord.gg" ||
-            (h == "discord.com" && (uri.path ?: "").startsWith("/channels"))
+        val path = uri.path ?: ""
+        fun on(d: String) = h == d || h.endsWith(".$d")
+        return h == "meet.google.com" || h == "teams.microsoft.com" || h == "teams.live.com" || on("zoom.us") ||
+            h == "discord.gg" || (h == "discord.com" && path.startsWith("/channels")) ||
+            h == "meeting.zoho.com" || h == "meeting.zoho.in" || (on("zoho.com") && path.startsWith("/meeting")) ||
+            on("webex.com") || h == "meet.jit.si" || h == "app.gotomeeting.com" || h == "global.gotomeeting.com" ||
+            on("whereby.com") || on("bluejeans.com") || (h == "app.slack.com" && path.startsWith("/huddle"))
     }
 
     /** Turns what was typed into an address, or null when it cannot be one. A missing https:// is added. */
@@ -135,6 +142,61 @@ class MeetingActivity : AppCompatActivity() {
         row.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
         row.addView(kit.text("›", 22f, 0xFF77777C.toInt()))
         return row
+    }
+
+    /** What the last Desktop-site check found: null = not checked, true = laptop-style requests, false = phone-style. */
+    private var desktopSite: Boolean? = null
+    private var checking = false
+
+    /**
+     * Asks the browser how it presents itself. A one-shot server on the loopback address (this device only) answers a
+     * single request from the browser and looks at the User-Agent it sent: no "Android"/"Mobile" means Desktop site is on.
+     * It only reads; nothing about the browser is changed, and nothing leaves the device.
+     */
+    private fun checkDesktopSite() {
+        val pkg = defaultBrowser() ?: run { problem = getString(R.string.meet_no_browser_card); render(); return }
+        checking = true; render()
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                try {
+                    java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+                        server.soTimeout = 20_000
+                        val port = server.localPort
+                        withContext(Dispatchers.Main) {
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://127.0.0.1:$port/")).addCategory(Intent.CATEGORY_BROWSABLE)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).setPackage(pkg))
+                            } catch (_: Exception) { }
+                        }
+                        // A browser may probe the address first; answer until one real page request has been seen.
+                        var verdict: Boolean? = null
+                        val end = System.currentTimeMillis() + 20_000
+                        while (verdict == null && System.currentTimeMillis() < end) {
+                            val c = try { server.accept() } catch (_: Exception) { break }
+                            c.use {
+                                val ua = it.getInputStream().bufferedReader().readLines2()
+                                    .firstOrNull { l -> l.startsWith("User-Agent:", true) } ?: ""
+                                if (ua.isNotEmpty()) verdict = !(ua.contains("Android", true) || ua.contains("Mobile", true))
+                                val body = "<html><head><meta name=viewport content='width=device-width'></head><body style='font-family:sans-serif;padding:24px'>" +
+                                    "<h2>Work Mode check</h2><p>${if (verdict == true) "Desktop site is ON." else "Desktop site is OFF."}</p><p>You can close this tab and go back to Work Mode Meetings.</p></body></html>"
+                                it.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: ${body.toByteArray().size}\r\n\r\n$body").toByteArray())
+                            }
+                        }
+                        verdict
+                    }
+                } catch (_: Exception) { null }
+            }
+            checking = false; desktopSite = result; render()
+            // Bring the page back so the answer is seen.
+            try { startActivity(Intent(this@MeetingActivity, MeetingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } catch (_: Exception) {}
+        }
+    }
+
+    /** Reads the header lines of a request (up to the blank line). */
+    private fun java.io.BufferedReader.readLines2(): List<String> {
+        val out = ArrayList<String>()
+        while (out.size < 60) { val l = readLine() ?: break; if (l.isEmpty()) break; out.add(l) }
+        return out
     }
 
     private fun render() {
@@ -198,7 +260,12 @@ class MeetingActivity : AppCompatActivity() {
             note ?: if (av) getString(R.string.meet_av_ok, name) else getString(R.string.meet_av_no, name)).apply {
             if (!av) addView(kit.button(getString(R.string.meet_allow), true) { allowCameraAndMic(pkg) })
         })
-        column.addView(kit.step("🖥", kit.accent, getString(R.string.meet_desktop_title), getString(R.string.meet_desktop_text)))
+        val ds = desktopSite
+        column.addView(kit.step(if (ds == true) "✓" else if (ds == false) "!" else "🖥", if (ds == true) kit.ok else if (ds == false) kit.warn else kit.accent,
+            getString(R.string.meet_desktop_title),
+            when { checking -> getString(R.string.meet_check_running); ds == true -> getString(R.string.meet_check_on, name); ds == false -> getString(R.string.meet_check_off, name); else -> getString(R.string.meet_desktop_text) }).apply {
+            if (!checking) addView(kit.button(getString(R.string.meet_check_button), ds != true) { checkDesktopSite() })
+        })
         column.addView(kit.step("⎘", kit.accent, getString(R.string.meet_share_title), getString(R.string.meet_share_text)))
         column.addView(kit.step("?", kit.accent, getString(R.string.meet_trouble_title), getString(R.string.meet_trouble_text)))
         column.addView(android.widget.CheckBox(this).apply {

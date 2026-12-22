@@ -24,7 +24,7 @@ class LaunchpadLayout(context: Context) {
         abstract val name: String
 
         class Single(val app: App) : Entry() {
-            override val key get() = app.packageName
+            override val key get() = keyOf(app)
             override val name get() = app.name
         }
 
@@ -71,7 +71,7 @@ class LaunchpadLayout(context: Context) {
     /** The items to show, in order: folders with their apps, and the apps that are not in one. */
     fun arrange(all: List<App>): List<Entry> {
         val byPackage = LinkedHashMap<String, App>()
-        all.forEach { byPackage.putIfAbsent(it.packageName, it) }
+        all.forEach { byPackage.putIfAbsent(keyOf(it), it) }
         // A folder left with fewer than two apps dissolves; apps that were uninstalled drop out.
         folders.values.forEach { it.apps.retainAll(byPackage.keys) }
         // The one app left in a dissolved folder takes the folder's place instead of dropping to the end.
@@ -93,9 +93,9 @@ class LaunchpadLayout(context: Context) {
         folders.values.filter { KEY_PREFIX + it.id !in entries }.forEach {
             entries[KEY_PREFIX + it.id] = Entry.Group(it, it.apps.mapNotNull { p -> byPackage[p] })
         }
-        byPackage.values.filter { it.packageName !in inFolders && it.packageName !in entries }
+        byPackage.values.filter { keyOf(it) !in inFolders && keyOf(it) !in entries }
             .sortedBy { it.name.lowercase() }
-            .forEach { entries[it.packageName] = Entry.Single(it) }
+            .forEach { entries[keyOf(it)] = Entry.Single(it) }
         return entries.values.toList()
     }
 
@@ -141,6 +141,10 @@ class LaunchpadLayout(context: Context) {
     }
 
     companion object {
+        /** Work Mode Meetings is a second launcher entry of MackDex's package; it needs a key of its own. */
+        fun keyOf(app: App): String =
+            if (app.componentName?.className?.endsWith("MeetingActivity") == true) app.packageName + "/meeting" else app.packageName
+
         const val KEY_PREFIX = "folder:"
     }
 }

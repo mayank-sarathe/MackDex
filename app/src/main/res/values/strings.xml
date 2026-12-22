@@ -1016,4 +1016,8 @@
     <string name="meet_blocked_link">Work Mode only opens meeting links (Meet, Teams, Zoom, Discord).</string>
     <string name="meet_no_browser_card">No web browser is available. Install or enable one (Brave, Chrome, Edge) and try again.</string>
     <string name="meet_another_app">Another app</string>
+    <string name="meet_check_button">Check Desktop site</string>
+    <string name="meet_check_running">Looking at how %1$s presents itself… a page opens for a moment; come back here after.</string>
+    <string name="meet_check_on">Desktop site is on in %1$s: pages are asked for in their laptop version. Nothing to do.</string>
+    <string name="meet_check_off">Desktop site is off in %1$s, so meeting sites may show the phone version. In %1$s open the menu (three dots) and tick Desktop site (Brave: Settings, Appearance, Desktop mode), then check again. Android does not let another app switch it for you.</string>
 </resources>
