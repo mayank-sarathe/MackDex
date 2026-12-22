@@ -16,8 +16,22 @@ object ZshSetup {
     private const val MARKER = ".unpacked-$VERSION-1"
 
     /** The zsh program, or null when this device does not have one. */
-    fun binary(context: Context): File? =
-        File(context.applicationInfo.nativeLibraryDir, "libzsh.so").takeIf { it.canExecute() }
+    fun binary(context: Context): File? {
+        val f = File(context.applicationInfo.nativeLibraryDir, "libzsh.so").takeIf { it.canExecute() } ?: return null
+        // The arm64 program is proven on real phones. The 32-bit ARM and x86_64 ones are tried once per app version
+        // (a one-line command): if it does not run on this device the terminal keeps using Android's own sh.
+        if (android.os.Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a") return f
+        val prefs = context.getSharedPreferences("zsh_check", Context.MODE_PRIVATE)
+        val key = "ok_" + try { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode } catch (_: Exception) { 0L }
+        if (prefs.contains(key)) return if (prefs.getBoolean(key, false)) f else null
+        val ok = try {
+            val p = ProcessBuilder(f.path, "-f", "-c", "print -r -- mdx-ok").redirectErrorStream(true).start()
+            val out = p.inputStream.bufferedReader().readText()
+            p.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) && out.trim() == "mdx-ok"
+        } catch (_: Exception) { false }
+        prefs.edit().putBoolean(key, ok).apply()
+        return if (ok) f else null
+    }
 
     /**
      * `less` and `jq`, small programs built from source for arm64 and carried in the app. Android only runs programs from

@@ -1,21 +1,27 @@
 #!/usr/bin/env bash
 # Builds zsh 5.9 for Android arm64 (static ncurses, modules built in) and stages it for MackDex.
-# Usage: tools/zsh/build.sh <work dir>   (sources must be unpacked in <work>/ncurses-src/ncurses-6.5
+# Usage: ARCH=arm64|arm|x86_64 tools/zsh/build.sh <work dir>   (sources must be unpacked in <work>/ncurses-src/ncurses-6.5
 #                                         and <work>/zsh-src/zsh-5.9; see docs/ZSH.md)
 set -euo pipefail
 WORK=${1:?work dir}
 NDK=${ANDROID_NDK:-$HOME/Android/Sdk/ndk/27.2.12479018}
 TC=$NDK/toolchains/llvm/prebuilt/linux-x86_64
 API=30
-export CC=$TC/bin/aarch64-linux-android$API-clang AR=$TC/bin/llvm-ar RANLIB=$TC/bin/llvm-ranlib STRIP=$TC/bin/llvm-strip
-HOST=aarch64-linux-android
-PREFIX=$WORK/prefix
+ARCH=${ARCH:-arm64}
+case $ARCH in
+  arm64)  HOST=aarch64-linux-android;   CLANG=aarch64-linux-android$API-clang;  ABI=arm64-v8a;;
+  arm)    HOST=arm-linux-androideabi;   CLANG=armv7a-linux-androideabi$API-clang; ABI=armeabi-v7a;;
+  x86_64) HOST=x86_64-linux-android;    CLANG=x86_64-linux-android$API-clang;   ABI=x86_64;;
+  *) echo "unknown ARCH $ARCH" >&2; exit 2;;
+esac
+export CC=$TC/bin/$CLANG AR=$TC/bin/llvm-ar RANLIB=$TC/bin/llvm-ranlib STRIP=$TC/bin/llvm-strip
+PREFIX=$WORK/prefix-$ARCH
 # Where MackDex unpacks zsh's function files at run time (see ZshSetup.kt).
 DATA=/data/data/io.github.mackdex/files/zsh
 mkdir -p "$PREFIX"
 
 echo "== ncurses (static, terminfo entries compiled in)"
-mkdir -p "$WORK/ncurses-build" && cd "$WORK/ncurses-build"
+mkdir -p "$WORK/ncurses-build-$ARCH" && cd "$WORK/ncurses-build-$ARCH"
 "$WORK/ncurses-src/ncurses-6.5/configure" --host=$HOST --prefix="$PREFIX" \
   --without-shared --with-normal --without-debug --without-cxx --without-cxx-binding --without-ada \
   --without-progs --without-tests --without-manpages --disable-database --with-fallbacks=xterm-256color,xterm,dumb,vt100,linux \
@@ -23,7 +29,7 @@ mkdir -p "$WORK/ncurses-build" && cd "$WORK/ncurses-build"
 make -j8 >/dev/null && make install >/dev/null
 
 echo "== zsh"
-mkdir -p "$WORK/zsh-build" && cd "$WORK/zsh-build"
+mkdir -p "$WORK/zsh-build-$ARCH" && cd "$WORK/zsh-build-$ARCH"
 export CPPFLAGS="-I$PREFIX/include -I$PREFIX/include/ncursesw" LDFLAGS="-L$PREFIX/lib -static-libstdc++"
 export LIBS="-ltinfow"
 "$WORK/zsh-src/zsh-5.9/configure" --host=$HOST --prefix="$DATA" \
@@ -38,6 +44,6 @@ for m in stat files mathfunc regex system zpty mapfile zselect param/private nea
 done
 make prep >/dev/null 2>&1 || true
 make -j8
-$STRIP -o "$WORK/zsh.stripped" Src/zsh
-make install.fns DESTDIR="$WORK/stage" >/dev/null 2>&1 || true
+$STRIP -o "$WORK/zsh.stripped.$ARCH" Src/zsh   # install as app/src/main/jniLibs/$ABI/libzsh.so
+make install.fns DESTDIR="$WORK/stage-$ARCH" >/dev/null 2>&1 || true
 echo done
