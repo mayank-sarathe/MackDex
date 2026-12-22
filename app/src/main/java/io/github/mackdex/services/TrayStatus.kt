@@ -181,9 +181,16 @@ class TrayStatus(private val service: AccessibilityService, private val host: Ho
     private fun paintWifi(icon: android.widget.ImageView) {
         try {
             val info = wifiManager.connectionInfo
-            val joined = info != null && info.networkId != -1 && info.rssi > -127
+            // Without location access Android hides the network id, so ask the connection itself whether Wi-Fi is in use.
+            val cm = service.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val onWifi = cm.allNetworks.any { n ->
+                cm.getNetworkCapabilities(n)?.let { it.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) &&
+                    it.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) } == true
+            }
+            val joined = onWifi || (info != null && info.networkId != -1 && info.rssi > -127)
             icon.imageAlpha = if (joined) 255 else 110
-            val level = if (joined) WifiManager.calculateSignalLevel(info.rssi, 5) else -1
+            val rssi = info?.rssi ?: -127
+            val level = if (joined && rssi > -127) WifiManager.calculateSignalLevel(rssi, 5) else if (joined) 4 else -1
             icon.contentDescription = if (level < 0) "Wi-Fi: not connected" else "Wi-Fi: signal ${level} of 4"
         } catch (_: Exception) {}
     }

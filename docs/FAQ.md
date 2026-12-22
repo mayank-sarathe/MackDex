@@ -80,6 +80,10 @@ screen, or lower the tablet's own resolution to 16:9 in its display settings. To
 or smaller on any screen, use **Settings, Appearance, Interface size** (Automatic, six presets, or Custom with a slider from
 50% to 200%).
 
+**Can I join video meetings with MackDex?**
+Yes, in the browser. Right-click the desktop, choose **Meetings**, paste the link, and tick Desktop site in the browser menu.
+The meeting sees your real browser and device. See [WORK.md](WORK.md).
+
 **What are the dot and the bar under dock icons?**
 A small dot means the app is open in the background. A short bar means it is the app in front. Terminal windows count under
 the Terminal icon.

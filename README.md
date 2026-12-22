@@ -97,7 +97,7 @@ MackDex controls windows through Android's own debug link (the one `adb` uses), 
 You need **Android 11 or newer** and the APK from the [Releases page](https://github.com/mayank-sarathe/MackDex/releases).
 
 > **Full step-by-step guide with every screen you will see: [docs/INSTALL.md](docs/INSTALL.md).**
-> Short version below. If Google Play Protect blocks the install, the guide says what to do. Questions: [FAQ](docs/FAQ.md).
+> Short version below. If Google Play Protect blocks the install, the guide says what to do. Questions: [FAQ](docs/FAQ.md). Working while travelling: [docs/WORK.md](docs/WORK.md).
 
 **1. Install**
 - Download the APK from the Releases page and open it from your browser's download list. Chrome warns "File might be harmful": tap **Download anyway**. If Android asks, allow installs from your browser.

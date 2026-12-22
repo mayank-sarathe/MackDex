@@ -980,4 +980,16 @@
     <string name="desktop_mode_dock_failed">MackDex is now the home screen, but the dock could not be started: %1$s</string>
     <string name="desktop_mode_no_other_home">No other home screen app is installed</string>
     <string name="desktop_mode_home_refused">The system refused to change the home screen</string>
+    <string name="meet_title">Meetings</string>
+    <string name="meet_intro">Join a meeting from the browser, the way you would on a laptop: with the keyboard, mouse and a big screen. The meeting site sees your real browser; nothing is hidden or changed.</string>
+    <string name="meet_link_hint">Paste a meeting link</string>
+    <string name="meet_open_link">Open the link in the browser</string>
+    <string name="meet_start_new">OPEN ON THE WEB</string>
+    <string name="meet_prepare">GET THE BROWSER READY</string>
+    <string name="meet_allow_av">Allow camera and microphone for the browser</string>
+    <string name="meet_no_browser">No browser found.</string>
+    <string name="meet_need_helper">This needs the MackDex helper (Settings, Advanced, MackDex Helper). Or allow Camera and Microphone in the browser\'s App info.</string>
+    <string name="meet_av_done">Camera and microphone allowed for %1$s.</string>
+    <string name="meet_av_failed">Could not allow them for %1$s. Allow Camera and Microphone in its App info instead.</string>
+    <string name="meet_tips">Tips\n\n• Desktop layout: in Chrome open the three-dot menu and tick Desktop site (Brave and Edge have the same option). It gives the full web version of Meet, Teams and Zoom, with the grid and the chat panel.\n• Sharing the screen: use the meeting\'s Present or Share button and choose a window or the whole screen. If the option is missing, update the browser, or share a tab.\n• No picture or sound: check the site\'s lock icon, then the browser\'s App info, Permissions.\n• Echo: use headphones, or lower the speaker volume.\n• Keep the screen awake: Android\'s Settings, Display, Screen timeout.\n• The meeting always sees the browser you use, as it is. If your employer has rules about which devices may join, ask them to approve this setup.</string>
 </resources>

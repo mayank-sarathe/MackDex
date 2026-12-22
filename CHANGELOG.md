@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New: Meetings window (desktop menu, Meetings). Opens a pasted meeting link or Google Meet, Teams, Zoom or Discord on the web in the browser, allows camera and microphone for the default browser through the helper, and lists tips for Desktop site and screen sharing. Guide: docs/WORK.md.
+- Fixed: the Wi-Fi icon in the bar looked greyed out while connected, because Android hides the network id from apps without location access. It now asks the connection itself.
+
 ## 0.3.9 (2026-12-22)
 
 - Fixed: the desktop menu (wallpaper, display, Add widget, Remove all widgets, Terminal, MackDex Settings) now opens from a mouse right-click wherever the mouse reports it (as a touch with the secondary button, or only as a button-press event), from a press-and-hold with the left button, and from the Menu key or Shift+F10. A click on the desktop closes it again.
