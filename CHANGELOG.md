@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added: **Work Mode Browser**, a small browser on Android's own System WebView (nothing bundled): address bar, back, forward, reload, a clearly labelled Desktop site switch you control, camera and microphone only after you say yes, and "open in another browser". It is one of the choices in Work Mode Meetings' new **Open with** menu (also on the "Open this meeting?" sheet), next to every installed browser, with a "Remember my choice" box. A remembered browser that is gone falls back to the system default.
+- Added: opt-in screen sharing in Work Mode Browser. WebView has no screen capture, so when a page asks and you agree (each time, with a red "Sharing your screen / Stop" banner), the MackDex helper streams the screen (H.264, 1280x800) into the page. Measured on the Redmi Pad Pro 5G: about 40 fps decoded in the page before the 15 fps cap was added. Needs the helper.
+- Fixed: on the macOS Launchpad the mouse wheel and trackpad scroll did nothing. Each notch now turns one page, up or left going back.
+- Changed: the tray's Wi-Fi icon shows live signal bars, off, not joined, and joined-without-internet; the sound icon shows the volume tier; the Bluetooth icon is dimmer when nothing is connected. They update from system callbacks, with no polling.
 - Fixed: the dock now shows a bar under the app in front and a dot for the others, for MackDex's own windows too (Settings, Support, Work Mode, Terminal); clicking the icon toggles minimise and restore the same way every time. Before, the first task in the list decided which app was "current", so the wrong icon (or none) got the bar.
 - Fixed: on the Windows 11 and ChromeOS layouts the list of running apps scrolls when it is longer than the strip, and the app you just opened could sit off the edge. The list now scrolls to the app in front.
 - Fixed: Work Mode's button row stacks vertically in a narrow window instead of squeezing "Cancel" into single letters; the Termux page keeps its title; the "Open this meeting?" link survives a resize or a toggle to floating.

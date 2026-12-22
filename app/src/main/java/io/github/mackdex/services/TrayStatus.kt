@@ -171,27 +171,10 @@ class TrayStatus(private val service: AccessibilityService, private val host: Ho
             if (airplane) bar.findViewById<View>(id).visibility = View.GONE
         }
         val ringer = (service.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).ringerMode
-        show(R.id.volume_btn, ringer != android.media.AudioManager.RINGER_MODE_NORMAL).setImageResource(
-            if (ringer == android.media.AudioManager.RINGER_MODE_VIBRATE) R.drawable.ic_vibrate else R.drawable.ic_volume_off
-        )
+        // What the icon shows (vibrate, silent, or the volume tier) is painted by LiveIcons, as it changes.
+        show(R.id.volume_btn, ringer != android.media.AudioManager.RINGER_MODE_NORMAL)
     }
 
-    /** Wi-Fi that is on but not joined to a network is drawn dimmed; the name of the icon says how strong the signal is. */
-    @Suppress("DEPRECATION")
-    private fun paintWifi(icon: android.widget.ImageView) {
-        try {
-            val info = wifiManager.connectionInfo
-            // Without location access Android hides the network id, so ask the connection itself whether Wi-Fi is in use.
-            val cm = service.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-            val onWifi = cm.allNetworks.any { n ->
-                cm.getNetworkCapabilities(n)?.let { it.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) &&
-                    it.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) } == true
-            }
-            val joined = onWifi || (info != null && info.networkId != -1 && info.rssi > -127)
-            icon.imageAlpha = if (joined) 255 else 110
-            val rssi = info?.rssi ?: -127
-            val level = if (joined && rssi > -127) WifiManager.calculateSignalLevel(rssi, 5) else if (joined) 4 else -1
-            icon.contentDescription = if (level < 0) "Wi-Fi: not connected" else "Wi-Fi: signal ${level} of 4"
-        } catch (_: Exception) {}
-    }
+    /** The Wi-Fi icon (bars, joined or not, internet or not) is painted by LiveIcons, from the network's own reports. */
+    private fun paintWifi(icon: android.widget.ImageView) {}
 }

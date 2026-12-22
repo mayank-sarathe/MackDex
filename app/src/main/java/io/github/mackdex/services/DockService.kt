@@ -191,6 +191,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private lateinit var recentBtn: ImageView
     private lateinit var assistBtn: ImageView
     private lateinit var bluetoothBtn: ImageView
+    private val liveIcons: LiveIcons by lazy {
+        LiveIcons(this,
+            { if (::wifiBtn.isInitialized) wifiBtn else null },
+            { if (::volumeBtn.isInitialized) volumeBtn else null },
+            { if (::bluetoothBtn.isInitialized) bluetoothBtn else null })
+    }
     private lateinit var wifiBtn: ImageView
     private lateinit var batteryBtn: TextView
     private lateinit var volumeBtn: ImageView
@@ -714,6 +720,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         }, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
 
 
+        liveIcons.start()
         bindNotificationService()
 
         //Play startup sound
@@ -751,12 +758,13 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         dismissTaskPopup()
         if (app.packageName == TERMINAL_KEY) { onTerminalClicked(); return }
         // MackDex's own windows are told apart by activity, so each toggles on its own.
-        if ((app.packageName == AppUtils.MEETING_KEY || app.packageName == AppUtils.ACCOUNT_KEY || app.packageName == packageName) && app.tasks.size <= 1 && app.tasks.firstOrNull()?.id != -1) {
+        if ((app.packageName == AppUtils.MEETING_KEY || app.packageName == AppUtils.ACCOUNT_KEY || app.packageName == AppUtils.BROWSER_KEY || app.packageName == packageName) && app.tasks.size <= 1 && app.tasks.firstOrNull()?.id != -1) {
             val key = app.packageName
-            if (app.tasks.isNotEmpty() || key == AppUtils.MEETING_KEY || key == AppUtils.ACCOUNT_KEY) {
+            if (app.tasks.isNotEmpty() || key == AppUtils.MEETING_KEY || key == AppUtils.ACCOUNT_KEY || key == AppUtils.BROWSER_KEY) {
                 onOwnAppClicked({ it == key }) {
                     if (key == AppUtils.MEETING_KEY) launchApp(null, null, Intent(context, io.github.mackdex.activities.MeetingActivity::class.java))
                     else if (key == AppUtils.ACCOUNT_KEY) openAccount(0)
+                    else if (key == AppUtils.BROWSER_KEY) launchApp(null, null, Intent(context, io.github.mackdex.activities.WorkBrowserActivity::class.java))
                     else launchApp(getDefaultLaunchMode(key), key)
                 }
                 return
@@ -2481,6 +2489,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         release("rotation observer") { rotationObserver?.let { contentResolver.unregisterContentObserver(it) }; rotationObserver = null }
         release("preference listener") { sharedPreferences.unregisterOnSharedPreferenceChangeListener(this) }
         release("lock receiver") { lockStateReceiver?.let { unregisterReceiver(it) }; lockStateReceiver = null }
+        release("live icons") { liveIcons.stop() }
         release("battery receiver") { if (::batteryReceiver.isInitialized) unregisterReceiver(batteryReceiver) }
         release("sound receiver") { if (::soundEventsReceiver.isInitialized) unregisterReceiver(soundEventsReceiver) }
         release("display listener") {
@@ -2676,6 +2685,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         bluetoothBtn = trayHost.findViewById(R.id.bluetooth_btn)
         wifiBtn = trayHost.findViewById(R.id.wifi_btn)
         volumeBtn = trayHost.findViewById(R.id.volume_btn)
+        // New views (a layout change builds them again) show what the icons last drew only after a repaint.
+        dockHandler.postDelayed({ liveIcons.schedule() }, 600)
         batteryBtn = trayHost.findViewById(R.id.battery_btn)
         dateTv = trayHost.findViewById(R.id.date_btn)
         if (barDockLayout) {
@@ -3232,15 +3243,14 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         sharedPreferences.edit { putBoolean("first_hide", false) }
     }
 
-    private fun updateWiFiStatus() {
-        wifiBtn.setImageResource(if (wifiManager.isWifiEnabled) R.drawable.ic_wifi_on else R.drawable.ic_wifi_off)
-    }
+    private fun updateWiFiStatus() { liveIcons.schedule() }
 
     private fun updateBluetoothStatus() {
         val enabled = bluetoothManager.adapter?.isEnabled ?: false
         bluetoothBtn.setImageResource(R.drawable.ic_bluetooth)
         if (!barDockLayout) bluetoothBtn.isVisible =
             enabled && sharedPreferences.getBoolean("enable_qs_bluetooth$orientationValue", true)
+        liveIcons.schedule()
     }
 
     private fun bluetoothIsOn() = Settings.Global.getInt(contentResolver, Settings.Global.BLUETOOTH_ON, 0) == 1

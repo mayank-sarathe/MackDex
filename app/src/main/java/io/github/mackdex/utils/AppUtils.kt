@@ -244,6 +244,7 @@ object AppUtils {
         pkg != "io.github.mackdex" -> pkg
         cls.endsWith("MeetingActivity") -> MEETING_KEY
         cls.endsWith("AccountActivity") -> ACCOUNT_KEY
+        cls.endsWith("WorkBrowserActivity") -> BROWSER_KEY
         cls.endsWith("TerminalActivity") -> "io.github.mackdex.terminal"
         else -> pkg
     }
@@ -252,6 +253,8 @@ object AppUtils {
     const val MEETING_KEY = "io.github.mackdex.meeting"
     /** The same for the Account / About / Support window. */
     const val ACCOUNT_KEY = "io.github.mackdex.account"
+    /** The same for the Work Mode Browser window. */
+    const val BROWSER_KEY = "io.github.mackdex.workbrowser"
 
     fun getRunningTasks(
         activityManager: ActivityManager,
@@ -282,7 +285,7 @@ object AppUtils {
                 ) continue
 
                 //Hack to save Dock settings activity from being excluded
-                if (!(taskInfo.topActivity!!.className == "io.github.mackdex.activities.MainActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.DebugActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.MeetingActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.AccountActivity" || taskInfo.baseActivity!!.className.startsWith("io.github.mackdex.activities.") && taskInfo.baseActivity!!.className.endsWith("TerminalActivity")) && taskInfo.topActivity!!.packageName == getCurrentLauncher(
+                if (!(taskInfo.topActivity!!.className == "io.github.mackdex.activities.MainActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.DebugActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.MeetingActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.AccountActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.WorkBrowserActivity" || taskInfo.baseActivity!!.className.startsWith("io.github.mackdex.activities.") && taskInfo.baseActivity!!.className.endsWith("TerminalActivity")) && taskInfo.topActivity!!.packageName == getCurrentLauncher(
                         packageManager
                     )
                 ) continue
@@ -300,7 +303,7 @@ object AppUtils {
                         taskInfo.id,
                         packageManager.getActivityInfo(taskInfo.topActivity!!, 0)
                             .loadLabel(packageManager).toString(),
-                        taskInfo.baseActivity!!.className.let { c -> if (taskInfo.topActivity!!.packageName == "io.github.mackdex" && (c.endsWith("MeetingActivity") || c.endsWith("AccountActivity"))) taskKey("io.github.mackdex", c) else taskInfo.topActivity!!.packageName },
+                        taskInfo.baseActivity!!.className.let { c -> if (taskInfo.topActivity!!.packageName == "io.github.mackdex" && (c.endsWith("MeetingActivity") || c.endsWith("AccountActivity") || c.endsWith("WorkBrowserActivity"))) taskKey("io.github.mackdex", c) else taskInfo.topActivity!!.packageName },
                         packageManager.getActivityIcon(taskInfo.topActivity!!),
                         getWindowingModeMethod.invoke(taskInfo) as Int,
                         taskInfo.baseActivity!!.className

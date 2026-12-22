@@ -42,6 +42,7 @@ does not work around it. What does work:
 - Present from the service's own Android app for that call, while the browser tab carries on (split screen if you like).
 - Put the file or link in the meeting chat instead.
 - Cast or mirror the tablet to a TV or monitor in the room, if you are presenting to people in the room.
+- **Work Mode Browser** (built into MackDex, on Android's System WebView) can share the screen when you agree: the MackDex helper streams the screen into the page. It asks every time and shows a red banner with Stop while it runs. No sound is shared. Tested on a local page and Jitsi; not yet on Google Meet.
 - Not tested here: a Linux desktop browser inside a Termux X11 session, which may or may not be able to capture the screen.
 
 ## Troubleshooting

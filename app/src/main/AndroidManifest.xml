@@ -33,10 +33,16 @@
     <uses-permission android:name="android.permission.ACCESS_SUPERUSER" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- Work Mode Browser: meetings need the camera and microphone; asked for only when a page asks (never silently). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
 
-    <application
+    <application android:networkSecurityConfig="@xml/network_security_config"
         android:name=".App"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
@@ -86,6 +92,8 @@
         <activity android:name=".activities.DebugActivity" />
         <activity android:name=".activities.AccountActivity" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|fontScale" android:launchMode="singleTask" android:taskAffinity="io.github.mackdex.account" android:label="@string/acct_tab_account" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".activities.TerminalActivity" android:exported="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode|fontScale" android:taskAffinity="io.github.mackdex.terminal" android:label="@string/terminal" android:windowSoftInputMode="adjustResize" />
+        <!-- Work Mode Browser: a small WebView browser for meetings. No web-link filter, so it is never offered as a system browser. -->
+        <activity android:name=".activities.WorkBrowserActivity" android:exported="true" android:icon="@drawable/ic_browser_app" android:roundIcon="@drawable/ic_browser_app" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode|fontScale" android:launchMode="singleTask" android:taskAffinity="io.github.mackdex.workbrowser" android:label="@string/wb_name" android:windowSoftInputMode="adjustResize" />
         <!-- Work Mode Meetings: its own app entry, and an offer for meeting links only (never for web browsing in general). -->
         <activity android:name=".activities.MeetingActivity" android:exported="true" android:icon="@drawable/ic_meeting_app" android:roundIcon="@drawable/ic_meeting_app" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|uiMode|fontScale" android:launchMode="singleTask" android:taskAffinity="io.github.mackdex.meeting" android:label="@string/meet_app_label">
             <intent-filter>

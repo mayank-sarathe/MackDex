@@ -105,7 +105,7 @@ class AppContextMenus(
     private fun dockAppActions(app: DockApp): ArrayList<Action> {
         val actions = ArrayList<Action>()
         // Work Mode Meetings only has a dock entry while it runs; its stand-in package name must never be pinned.
-        if (app.packageName == AppUtils.MEETING_KEY || app.packageName == AppUtils.ACCOUNT_KEY) { /* no pin / move */ }
+        if (app.packageName == AppUtils.MEETING_KEY || app.packageName == AppUtils.ACCOUNT_KEY || app.packageName == AppUtils.BROWSER_KEY) { /* no pin / move */ }
         else if (AppUtils.isPinned(context, app, AppUtils.DOCK_PINNED_LIST)) {
             actions.add(Action(R.drawable.ic_unpin, context.getString(R.string.unpin)))
             actions.add(Action(R.drawable.ic_arrow_right, context.getString(R.string.move)))

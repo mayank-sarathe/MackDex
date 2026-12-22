@@ -316,12 +316,14 @@ class Launchpad(private val context: Context, private val windowManager: WindowM
                 pageSnap.attachToRecyclerView(null)
                 pageSnap.attachToRecyclerView(host.appsGv)
             }
+            host.appsGv.setOnGenericMotionListener(wheelListener)
             host.appsGv.stopScroll()
             host.appsGv.scrollToPosition(0)
             host.appsGv.post { host.appsGv.requestLayout() }
             return
         }
         host.folderHeader.visibility = View.GONE
+        host.appsGv.setOnGenericMotionListener(wheelListener)
         // The menu puts its own grid back every time it opens, so the pages' layout is checked, not just the mode.
         val manager = host.appsGv.layoutManager
         if (!pagedMode || manager !is LinearLayoutManager || manager is GridLayoutManager) {
@@ -379,7 +381,33 @@ class Launchpad(private val context: Context, private val windowManager: WindowM
         override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) = markPageDot()
     }
 
+    private var lastWheelAt = 0L
+    private var wheelTarget = 0
+
+    /** Mouse wheel and trackpad: one page per notch, clamped at the first and last page. */
+    private val wheelListener = View.OnGenericMotionListener { _, e ->
+        if (e.actionMasked != MotionEvent.ACTION_SCROLL || !pagedMode || folderPopup != null) return@OnGenericMotionListener false
+        val v = e.getAxisValue(MotionEvent.AXIS_VSCROLL)
+        val h = e.getAxisValue(MotionEvent.AXIS_HSCROLL)
+        // Wheel down (negative) and right (positive) go forward; up and left go back.
+        val step = when { v < 0f -> 1; v > 0f -> -1; h > 0f -> 1; h < 0f -> -1; else -> return@OnGenericMotionListener false }
+        val now = SystemClock.uptimeMillis()
+        if (now - lastWheelAt < 300) return@OnGenericMotionListener true
+        lastWheelAt = now
+        val rv = host.appsGv
+        val count = rv.adapter?.itemCount ?: 0
+        if (count == 0) return@OnGenericMotionListener true
+        val manager = rv.layoutManager as? LinearLayoutManager ?: return@OnGenericMotionListener false
+        val current = if (rv.scrollState == RecyclerView.SCROLL_STATE_IDLE)
+            pageSnap.findSnapView(manager)?.let { rv.getChildAdapterPosition(it) } ?: manager.findFirstVisibleItemPosition()
+        else wheelTarget
+        wheelTarget = (current + step).coerceIn(0, count - 1)
+        rv.smoothScrollToPosition(wheelTarget)
+        true
+    }
+
     fun leavePages() {
+        host.appsGv.setOnGenericMotionListener(null)
         pagedMode = false
         pageSnap.attachToRecyclerView(null)
         host.appsGv.removeOnScrollListener(pageDotListener)

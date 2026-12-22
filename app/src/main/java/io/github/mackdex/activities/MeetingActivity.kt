@@ -84,18 +84,30 @@ class MeetingActivity : AppCompatActivity() {
     override fun onResume() { super.onResume(); render() }
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 
-    private fun defaultBrowser(): String? {
-        val r = packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")), PackageManager.MATCH_DEFAULT_ONLY)
-        return r?.activityInfo?.packageName?.takeIf { it != "android" }
+    private fun defaultBrowser(): String? = MeetBrowsers.effective(this)
+
+    private fun browserLabel(pkg: String?) = MeetBrowsers.label(this, pkg)
+
+    private val builtIn get() = MeetBrowsers.BUILT_IN
+
+    /** "Open with" row and the remember box, shared by the page and the incoming-link sheet. */
+    private fun browserPicker(pkg: String?, into: LinearLayout) {
+        val choices = MeetBrowsers.installed(this).map { it.label to it.pkg }
+        into.addView(kit.selector(getString(R.string.meet_open_with), browserLabel(pkg), choices) { MeetBrowsers.pick(this, it); render() })
+        into.addView(android.widget.CheckBox(this).apply {
+            text = getString(R.string.meet_remember); setTextColor(0xFFB4B4B9.toInt()); textSize = 13f
+            isChecked = MeetBrowsers.remember(this@MeetingActivity)
+            setOnCheckedChangeListener { _, on -> MeetBrowsers.setRemember(this@MeetingActivity, on, defaultBrowser()) }
+            setPadding(kit.dp(2), kit.dp(6), 0, 0)
+        })
     }
 
-    private fun browserLabel(pkg: String?) = try {
-        packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg!!, 0)).toString()
-    } catch (_: Exception) { getString(R.string.meet_the_browser) }
+    /** The built-in browser is MackDex itself, so its camera and microphone are MackDex's own. */
+    private fun realPkg(pkg: String) = if (pkg == builtIn) packageName else pkg
 
     private fun hasAv(pkg: String) =
-        packageManager.checkPermission(android.Manifest.permission.CAMERA, pkg) == PackageManager.PERMISSION_GRANTED &&
-            packageManager.checkPermission(android.Manifest.permission.RECORD_AUDIO, pkg) == PackageManager.PERMISSION_GRANTED
+        packageManager.checkPermission(android.Manifest.permission.CAMERA, realPkg(pkg)) == PackageManager.PERMISSION_GRANTED &&
+            packageManager.checkPermission(android.Manifest.permission.RECORD_AUDIO, realPkg(pkg)) == PackageManager.PERMISSION_GRANTED
 
     private fun isMeetingLink(uri: Uri): Boolean {
         if (uri.scheme != "https" && uri.scheme != "http") return false
@@ -129,7 +141,8 @@ class MeetingActivity : AppCompatActivity() {
         if (uri == null) { Toast.makeText(this, R.string.meet_bad_link, Toast.LENGTH_SHORT).show(); return false }
         val pkg = defaultBrowser()
         if (pkg == null) { problem = getString(R.string.meet_no_browser_card); render(); return false }
-        val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+        val intent = if (pkg == builtIn) Intent(this, WorkBrowserActivity::class.java).setData(uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        else Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).setPackage(pkg)
         return try { startActivity(intent); problem = null; true }
         catch (_: Exception) { problem = getString(R.string.meet_no_browser_card); render(); false }
@@ -162,6 +175,7 @@ class MeetingActivity : AppCompatActivity() {
      */
     private fun checkDesktopSite() {
         val pkg = defaultBrowser() ?: run { problem = getString(R.string.meet_no_browser_card); render(); return }
+        if (pkg == builtIn) { desktopSite = io.github.mackdex.activities.WorkBrowserActivity.desktopOn(this); render(); return }
         checking = true; render()
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -218,7 +232,8 @@ class MeetingActivity : AppCompatActivity() {
             column.addView(kit.card().apply {
                 addView(kit.text(getString(R.string.meet_incoming_title), 17f, bold = true))
                 addView(kit.text(getString(R.string.meet_incoming_sub, getString(R.string.meet_another_app), name), 13.5f, 0xFFB4B4B9.toInt()).apply { setPadding(0, kit.dp(4), 0, kit.dp(8)) })
-                addView(kit.text(uri.host + (uri.path ?: ""), 14f, kit.accent, bold = true).apply { setPadding(0, 0, 0, kit.dp(10)) })
+                addView(kit.text(uri.host + (uri.path ?: ""), 14f, kit.accent, bold = true).apply { setPadding(0, 0, 0, kit.dp(4)) })
+                browserPicker(pkg, this)
                 addView(kit.buttons(
                     kit.button(getString(R.string.meet_open_work), true) {
                         if (open(uri.toString())) { intent.action = null; intent.data = null; incoming = null; finish() }
@@ -233,6 +248,7 @@ class MeetingActivity : AppCompatActivity() {
             addView(kit.text(getString(R.string.meet_join_sub, name), 13.5f, 0xFFB4B4B9.toInt()).apply { setPadding(0, kit.dp(2), 0, kit.dp(10)) })
             val field = kit.input(getString(R.string.meet_link_hint))
             addView(field, LinearLayout.LayoutParams(-1, -2))
+            if (incoming == null) browserPicker(pkg, this)
             addView(kit.buttons(
                 kit.button(getString(R.string.meet_join), true) {
                     val raw = field.text.toString().trim()
@@ -292,8 +308,8 @@ class MeetingActivity : AppCompatActivity() {
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 try {
-                    AdbShell.run("pm grant $pkg android.permission.CAMERA", 8_000).exitOk &&
-                        AdbShell.run("pm grant $pkg android.permission.RECORD_AUDIO", 8_000).exitOk
+                    AdbShell.run("pm grant ${realPkg(pkg)} android.permission.CAMERA", 8_000).exitOk &&
+                        AdbShell.run("pm grant ${realPkg(pkg)} android.permission.RECORD_AUDIO", 8_000).exitOk
                 } catch (_: Exception) { false }
             }
             note = if (ok) null else getString(R.string.meet_av_failed, browserLabel(pkg))

@@ -127,6 +127,32 @@ class PageKit(private val activity: Activity) {
         layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10); marginEnd = dp(8) }
     }
 
+    /**
+     * "Open with: Brave ▾": a pill drawn with the layout's own corners and accent. A tap opens a menu of [choices]
+     * (label to value); [onPick] gets the value.
+     */
+    fun selector(caption: String, current: String, choices: List<Pair<String, String>>, onPick: (String) -> Unit): View =
+        TextView(activity).apply {
+            text = "$caption  $current  ▾"
+            setTextColor(Color.WHITE); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(look.control.coerceAtLeast(look.radius / 2)).toFloat()
+                setColor(look.control.let { if (look.flat) 0xFF3A3A3A.toInt() else 0x22FFFFFF })
+                if (look.stroke != 0) setStroke(dp(1), look.stroke) else setStroke(dp(1), 0x33FFFFFF)
+            }
+            foreground = RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), null, GradientDrawable().apply { cornerRadius = dp(look.control).toFloat(); setColor(Color.WHITE) })
+            isClickable = true
+            setOnClickListener { v ->
+                val menu = android.widget.PopupMenu(activity, v)
+                choices.forEachIndexed { i, c -> menu.menu.add(0, i, i, c.first) }
+                menu.setOnMenuItemClickListener { onPick(choices[it.itemId].second); true }
+                menu.show()
+            }
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) }
+        }
+
     /** Buttons side by side; wraps to the width of the card. */
     fun buttons(vararg b: View): LinearLayout = object : LinearLayout(activity) {
         // In a narrow window the buttons stack instead of squeezing the labels into single letters.
