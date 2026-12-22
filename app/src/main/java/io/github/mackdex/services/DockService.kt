@@ -1565,6 +1565,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun unpinDock() {
         // Its space is reserved, so hiding it would only leave an empty strip.
         if (dockInReservedStrip || phoneDesktop()) return
+        // The macOS dock stays put: sliding it away and back re-measured it at the wrong width and left icons piled up.
+        if (barDockLayout) return
         pinBtn.setImageResource(R.drawable.ic_unpin)
         isPinned = false
         if (dockLayout.isVisible)
