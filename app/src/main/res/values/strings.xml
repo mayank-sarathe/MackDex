@@ -999,7 +999,7 @@
     <string name="meet_desktop_title">Desktop layout</string>
     <string name="meet_desktop_text">Links open in your browser, never in the installed Meet, Teams, Zoom or Discord app. Once, in the browser menu, tick Desktop site (in Brave: Settings, Appearance, desktop mode) for the full web version.</string>
     <string name="meet_share_title">Share your screen</string>
-    <string name="meet_share_text">Android browsers cannot share the screen: Google Meet says so on this tablet. To present, use the meeting service's own Android app for that call, or share a file or link in the chat.</string>
+    <string name="meet_share_text">Android browsers cannot share the screen: Google Meet says so on this tablet. To present, use the meeting service\'s own Android app for that call, or share a file or link in the chat.</string>
     <string name="meet_trouble_title">No picture or sound?</string>
     <string name="meet_trouble_text">Check the lock icon in the address bar, then the browser\'s App info, Permissions. Use headphones to avoid echo.</string>
     <string name="meet_honest">The meeting sees your browser as it is. If your employer limits which devices may join, ask them to approve this setup.</string>
