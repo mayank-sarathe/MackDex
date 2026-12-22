@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Dock (macOS and ChromeOS): an app that is open in the background now has a small dot, and the app in front has a short bar, like the Zorin OS dock. Before, both looked the same. Terminal windows now count under the Terminal icon (dot or bar, and the number of windows), where before they were not marked at all.
+- The password typed in the terminal now shows one `*` per key, with a working Backspace, instead of nothing. The Termux window and `mdx passwd` do the same.
+- `tx` now passes what you type, or pipe in, to the command (`echo hi | tx cat`, `tx sh -c 'read x; echo $x'`); `tx -n` sends nothing. Tab completion for `tx`: its options, Termux's programs, and file names in Termux.
+- New, off by default: `tx --bridge on|off|status`. It installs an `mdx` command in Termux; running `mdx <command>` there opens an approval window in MackDex (command and password), and only then runs the command at shell level and sends the output back. Dangerous commands ask every time; everything is in `mdx log bridge`.
+- zsh, `jq` and `less` also for 32-bit ARM and x86_64 (compiled, load-checked, not yet run on real hardware); a non-arm64 phone tests zsh once per version and falls back to `sh`.
+
 ## 0.3.7 (2026-12-22)
 
 - Fixed: two quick `tx`, `sudo` or `mdx` calls in a row inside a pipeline or `$(...)` (for example `for i in 1 2 3; do tx ... | wc -c; done`) failed from the second call on, with no output and exit code 143. They shared one status file. Each call has its own now. Found by the stability test of this release; the same flaw was in 0.3.6's `sudo`/`mdx`.

@@ -26,7 +26,7 @@ mdx log                            # the audit log
 mdx passwd                         # change the MackDex password
 ```
 
-- The first time you run one, MackDex asks you to **create a password**. It is typed in the terminal itself, hidden, like Linux (`[sudo] password for shell:`). Only a salted hash is stored (PBKDF2) and repeated wrong tries lock it for a while.
+- The first time you run one, MackDex asks you to **create a password**. It is typed in the terminal itself, one `*` per key (so you can see it is being taken), like the Linux terminals that do the same (`[sudo] password for shell:`). Only a salted hash is stored (PBKDF2) and repeated wrong tries lock it for a while.
 - Harmless commands run straight away. Risky ones (`reboot`, `pm`, `cmd`, `settings`, `svc`, `rm -r`, and similar) ask for the password; after you enter it you have a five-minute window.
 - Every use is written to a local log you can read with `mdx log`.
 - It runs through MackDex's built-in debug link. There is no Shizuku and no `rish` to install.
@@ -60,15 +60,29 @@ tx --get result.csv out.csv   # bring a file back into MackDex
 tx --ls                       # what is in the exchange folder
 ```
 
-Ctrl+C stops the command inside Termux too. `tx` does not forward your keyboard input to the command; use `tx -i` for programs that ask questions.
+Ctrl+C stops the command inside Termux too.
+
+**Typing reaches the command.** What you type (or pipe in) goes to the command's standard input, line by line, like `ssh` without `-t`: `echo data | tx cat`, or `tx sh -c 'read name; echo hi $name'` and then type the name. Add `-n` (`tx -n cmd`) to send nothing, for example inside a `while read` loop. Programs that need a real terminal (full-screen editors, `python` with no script) still need `tx -i`.
+
+**Tab completion.** `tx` completes its options, Termux's programs, and file names inside Termux (a quick listing is fetched through Termux, so the first Tab can take a moment).
 
 ### Safety rules
 
 - Plain commands run without a prompt. **Sensitive** ones (installing packages, `curl | sh`, `ssh`, editing shell start-up files, `am`/`pm`/`su`) ask for the MackDex password once, then stay open for five minutes. **Dangerous** ones (`rm -r`, `dd`, `mkfs`, removing packages, `git reset --hard`, ...) ask **every time**.
 - The Termux session window asks for the password every time it opens.
 - The exchange folder is the only file path between the two apps. MackDex only sends or receives files inside its own folders, never its secrets (debug key, audit log, shell history), never overwrites an existing file or a shell start-up file, and limits names and size (64 MB).
-- There is **no bridge from Termux back into MackDex's shell level**. Termux cannot run `sudo` through MackDex. That is on purpose.
+- The way back from Termux into MackDex's shell level is **off** until you switch it on (next section).
 - All of it is in `mdx log tx`.
+
+## Termux to MackDex: the optional bridge
+
+Off by default. `tx --bridge on` (asks your password every time) puts a small `mdx` program into Termux. Typing `mdx pm list packages` in Termux then makes MackDex open a **window on the device** showing the exact command and asking for the MackDex password. Only after you allow it does the command run at shell level, and its output and exit code come back to Termux.
+
+- A harmless command, once approved, covers other harmless commands for five minutes. Dangerous ones (`rm -r`, `pm uninstall`, `reboot`, ...) ask **every time**.
+- Leaving the window, pressing Back, three wrong passwords or a minute of silence is a "no".
+- A random secret, stored only in Termux's `~/.mackdex/bridge` (mode 600) and in MackDex, is needed to even be answered; the port listens on the device's loopback only.
+- Any program running in Termux can ask, because they all share Termux's files, but none can get an answer without you typing the password in MackDex.
+- `tx --bridge status` shows the state, `tx --bridge off` (or **Remove access** on the Termux page) removes the program and the secret. Everything is in `mdx log bridge`.
 
 ## Oh My Zsh and plugins
 
@@ -87,7 +101,7 @@ Nothing extra is installed until you ask. In the terminal: **menu (three lines),
 | Linux packages (`python`, `git`, `ffmpeg`, `ssh`, ...) | Yes, all of Termux | Yes, through Termux (`tx`, `tx -i`). The MackDex side itself only has Android's tools plus zsh, `jq`, `less` |
 | Shell-level commands | `rish` inside Termux, after Shizuku is running | `sudo` / `mdx` in the MackDex terminal, no Shizuku |
 | Second app for shell level | Shizuku (install, start it with Wireless debugging or adb after every reboot, copy `rish` files, set `RISH_APPLICATION_ID`) | None. MackDex starts and heals its own helper |
-| Termux scripts can use shell level | **Yes**: `rish` works inside any Termux script | **No**, by design. Shell level is available in MackDex's terminal only, behind a password |
+| Termux scripts can use shell level | **Yes**: `rish` works inside any Termux script, silently | Only if you switch on the bridge, and then every command is approved in a MackDex window with the password |
 | Password and audit for shell level | None: any program in Termux can call `rish` once allowed | Password, risk gate and audit log |
 | Setup | About ten manual steps | Install Termux, tap **Set up** once |
 | Live output, Ctrl+C, exit codes between the two | n/a (one app) | Yes (`tx`) |
@@ -97,8 +111,9 @@ So: **for a heavy Linux workflow nothing replaces Termux itself, and MackDex doe
 
 ## Known limits
 
-- The bundled `zsh`, `jq` and `less` are built for **arm64**. Other chips (32-bit ARM, x86_64) get Android's `sh` and no `jq` or `less`.
+- `zsh`, `jq` and `less` are built for arm64 (tested on real phones), 32-bit ARM and x86_64 (compiled and checked to load, not yet run on real hardware). On a 32-bit or x86_64 device MackDex tries zsh once per version and keeps using Android's `sh` if it does not start.
 - Shell level needs the helper connected: Wi-Fi on and Wireless debugging paired once. Without Wi-Fi after a restart there is nothing to reconnect to, and the terminal says so.
 - `tx` needs Termux installed and set up. Without it `tx` explains what to do.
 - On Xiaomi (HyperOS/MIUI), Termux must be allowed to run in the background, or the first `tx` after a long idle can take a few seconds while Termux starts.
-- Programs that read your typing (`tx python` waiting on `input()`) need `tx -i`.
+- Full-screen programs (editors, REPLs) need `tx -i`: `tx` gives the command a pipe, not a terminal.
+- The password is typed in the terminal with one `*` per key and a working Backspace.
