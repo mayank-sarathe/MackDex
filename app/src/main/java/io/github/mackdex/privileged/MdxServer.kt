@@ -109,7 +109,7 @@ class MdxServer(private val context: Context, private val host: Host) {
                         val i = cmd.indexOf('\n')
                         val r = if (i < 0) SudoAuth.Result.Bad(0) else SudoAuth.verify(context, cmd.substring(0, i))
                         if (r is SudoAuth.Result.Ok) allow(cmd.substring(i + 1))
-                        else ShellGate.audit(context, "sudo", "BADPW", cmd.substring(i + 1).take(200))
+                        else if (i >= 0) ShellGate.audit(context, "sudo", "BADPW", cmd.substring(i + 1).take(200))
                         say(answer(r) + "\n")
                     }
                     // From inside MackShell: "ask" comes from the wrapper programs, "line" from the zsh hook that sees
@@ -118,12 +118,12 @@ class MdxServer(private val context: Context, private val host: Host) {
                     "ask", "line" -> {
                         val now = android.os.SystemClock.elapsedRealtime()
                         // A typed line the person just approved also covers the programs it starts (settings runs cmd settings).
-                        val pre = verb == "ask" && now < lineOkUntil
+                        val pre = verb == "ask" && now < lineOkUntil && ShellGate.risk(cmd).ordinal <= lineOkRisk.ordinal
                         val n = if (pre) "OK" else need(cmd)
                         val r = if (n == "PW" && takeTicket(cmd)) "OK" else n
                         if (r == "OK" && !pre) {
                             if (ShellGate.risk(cmd) == ShellGate.Risk.DANGEROUS) ShellGate.audit(context, "mackshell", "ALLOWED!", cmd)
-                            if (verb == "line") lineOkUntil = android.os.SystemClock.elapsedRealtime() + 6_000L
+                            if (verb == "line") { lineOkRisk = ShellGate.risk(cmd); lineOkUntil = android.os.SystemClock.elapsedRealtime() + 6_000L }
                         }
                         say(r + "\n")
                     }
@@ -144,6 +144,7 @@ class MdxServer(private val context: Context, private val host: Host) {
 
     /** `mdx log [-a] [-n N] [word]`: arguments arrive shell-quoted (backslashes before special characters). */
     @Volatile private var lineOkUntil = 0L
+    @Volatile private var lineOkRisk = ShellGate.Risk.NORMAL   // what the approved line was; a harmless one never covers a dangerous program
     private val ignoredExit = setOf("ask", "line", "need", "setpw", "chpw", "authpw", "txneed", "txauth")
     private val tickets = HashMap<String, Long>()
 
@@ -308,9 +309,9 @@ class MdxServer(private val context: Context, private val host: Host) {
                 done(1); return
             }
         }
-        if (cmd.startsWith("--bridge")) { bridgeCommand(words(cmd).getOrNull(1) ?: "status", out, done); return }
+        if (words(cmd).firstOrNull() == "--bridge") { bridgeCommand(words(cmd).getOrNull(1) ?: "status", out, done); return }
         // Tab completion lists folders this way many times a minute; those are not worth a line each in the log.
-        val quiet = level == TermuxGate.Level.NORMAL && cmd.startsWith("ls -1Ap -- ")
+        val quiet = level == TermuxGate.Level.NORMAL && Regex("""ls -1Ap -- \S+""").matches(cmd)
         if (!quiet) ShellGate.audit(context, "tx", if (level == TermuxGate.Level.DANGEROUS) "RUN!" else "RUN", cmd)
         val code = try { io.github.mackdex.termux.TermuxBridge.stream(context, cmd, out, input, null, forwardInput) } catch (e: Exception) { 127 }
         if (!quiet) ShellGate.audit(context, "tx", "EXIT", "$code  $cmd")

@@ -15,7 +15,7 @@ object TermuxGate {
     private const val CP = """(?:^|[;&|(`\n]|\$\()\s*(?:(?:env|exec|nohup|command|time|sudo)\s+)*(?:(?:ba|z|da)?sh\s+-c\s+)?(?:\S*/)?"""
 
     private val dangerous = listOf(
-        Regex("""\brm\s+(-\S*[rRf]\S*|--recursive|--force|--no-preserve-root)"""),
+        Regex("""\brm\s+(-\S+\s+)*(-\S*[rRf]\S*|--recursive|--force|--no-preserve-root)"""),
         Regex(CP + """(shred|mkfs\S*|wipefs|dd)\b"""),
         Regex("""\bfind\b.*(-delete\b|-exec\s+(rm|shred|dd)\b)"""),
         Regex("""\b(chmod|chown|chgrp)\s+(-\S*R\S*|--recursive)"""),

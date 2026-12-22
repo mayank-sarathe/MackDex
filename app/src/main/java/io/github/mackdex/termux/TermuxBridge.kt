@@ -61,7 +61,7 @@ object TermuxBridge {
     fun disableExternalApps(): Boolean = try {
         if (!canEditTermux()) false else {
             val f = "files/home/.termux/termux.properties"
-            val ok = AdbShell.run("run-as $PKG sh -c \"[ -f $f ] && grep -v '^allow-external-apps' $f > $f.new && mv $f.new $f; true\"", 8_000).exitOk
+            val ok = AdbShell.run("run-as $PKG sh -c \"if [ -f $f ]; then grep -v '^allow-external-apps' $f > $f.new; mv $f.new $f; fi; true\"", 8_000).exitOk
             if (ok) AdbShell.run("am force-stop $PKG", 5_000)
             ok
         }

@@ -83,7 +83,7 @@ object BridgeServer {
         val ctx = c.applicationContext
         stop()
         prefs(ctx).edit().clear().apply()
-        try { TermuxBridge.stream(ctx, "rm -f ~/.mackdex/bridge \"\$PREFIX/bin/mdx\"", java.io.ByteArrayOutputStream(), null) } catch (_: Exception) {}
+        try { TermuxBridge.stream(ctx, "rm -f ~/.mackdex/bridge; if grep -q 'Installed by .tx --bridge on' \"\$PREFIX/bin/mdx\" 2>/dev/null; then rm -f \"\$PREFIX/bin/mdx\"; fi", java.io.ByteArrayOutputStream(), null) } catch (_: Exception) {}
         ShellGate.audit(ctx, "bridge", "OFF")
     }
 
@@ -144,12 +144,11 @@ exit ${'$'}code
                 val risk = ShellGate.risk(cmd)
                 val dangerous = risk == ShellGate.Risk.DANGEROUS
                 if (!AdbShell.isAvailable()) { say("mdx: shell access is not on in MackDex.\n"); finish(127); return }
-                val covered = !dangerous && android.os.SystemClock.elapsedRealtime() < openUntil
+                val covered = false   // every command is approved on its own; nothing a script sends rides on an earlier yes
                 if (!covered) {
                     if (!asking.compareAndSet(false, true)) { ShellGate.audit(ctx, "bridge", "BUSY", cmd.take(200)); say("mdx: MackDex is already asking about another command.\n"); finish(1); return }
                     val ok = try { ask(ctx, cmd, dangerous) } finally { asking.set(false) }
                     if (!ok) { ShellGate.audit(ctx, "bridge", "DENIED", cmd.take(200)); say("mdx: not approved in MackDex; nothing was run.\n"); finish(1); return }
-                    if (!dangerous) openUntil = android.os.SystemClock.elapsedRealtime() + WINDOW_MS
                 }
                 ShellGate.audit(ctx, "bridge", if (dangerous) "RUN!" else "RUN", cmd.take(400))
                 val handle = AdbShell.StreamHandle()

@@ -49,13 +49,14 @@ object ShellGate {
         Regex("""\bsvc\s+power\s+(reboot|shutdown)"""),
         Regex("""\bam\s+(start|broadcast|startservice)\b.*\b(REBOOT|REQUEST_SHUTDOWN|MASTER_CLEAR|FACTORY_RESET)\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcmd\s+(power|statusbar|device_policy)\b.*\b(reboot|shutdown|wipe)""", RegexOption.IGNORE_CASE),
-        Regex("""\binput\s+(keyevent|keycombination)\b.*\b(POWER|SLEEP|26|223|276|TV_POWER|SYSRQ)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\binput\s+(keyevent|keycombination)\b.*(POWER|SLEEP|SYSRQ|\b26\b|\b223\b|\b276\b)""", RegexOption.IGNORE_CASE),
         Regex("""\bpm\s+(uninstall|clear|disable|disable-user|suspend|hide|reset-permissions|trim-caches)\b"""),
         Regex("""\bcmd\s+package\s+(uninstall|clear|disable|suspend|hide)\b"""),
-        Regex("""\bsettings\s+(put|delete)\b"""),
+        Regex("""\bsettings\s+(--\S+\s+(\d+\s+)?)*(put|delete)\b"""),
+        Regex("""\b(content\s+(delete|insert|update)|locksettings\s+(clear|set-\S+)|dpm\s+remove-active-admin|appops\s+set|cmd\s+-w\s+package\s+uninstall)\b"""),
         Regex("""\bsm\s+(partition|format|forget)\b"""),
         Regex("""\bwm\s+(density|size)\b"""),
-        Regex("""\brm\s+(-[a-zA-Z]*[rf][a-zA-Z]*\s)"""),
+        Regex("""\brm\s+(-\S+\s+)*(-[a-zA-Z]*[rRf][a-zA-Z]*|--recursive|--force)\s"""),
         Regex("""/proc/sysrq-trigger|sys\.powerctl|ctl\.(stop|start|restart)""")
     )
 

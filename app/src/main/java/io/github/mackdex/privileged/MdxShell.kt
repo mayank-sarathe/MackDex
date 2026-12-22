@@ -101,7 +101,7 @@ object MdxShell {
             "for n in ${wrapped.joinToString(" ")}; do " +
             "if [ -x /system/bin/${'$'}n ] || [ -x /system/xbin/${'$'}n ]; then cp $DIR/wrap $DIR/bin/${'$'}n; chmod 700 $DIR/bin/${'$'}n; fi; done && " +
             "printf '%s' ${q(rc(port, token))} > $RC && chmod 600 $RC" +
-            (if (zshBinary != null) " && cp ${q(zshBinary)} $ZSH && chmod 700 $ZSH && printf '%s' ${q(zshrc(port, token))} > $DIR/.zshrc && chmod 600 $DIR/.zshrc" else "")
+            (if (zshBinary != null) " && cp ${q(zshBinary)} $ZSH.new && chmod 700 $ZSH.new && mv -f $ZSH.new $ZSH && printf '%s' ${q(zshrc(port, token))} > $DIR/.zshrc && chmod 600 $DIR/.zshrc" else "")
         val out = AdbShell.run(script, 10_000)
         if (!out.exitOk) throw java.io.IOException("could not prepare the shell")
     }

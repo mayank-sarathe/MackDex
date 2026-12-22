@@ -78,7 +78,7 @@ Ctrl+C stops the command inside Termux too.
 
 Off by default. `tx --bridge on` (asks your password every time) puts a small `mdx` program into Termux. Typing `mdx pm list packages` in Termux then makes MackDex open a **window on the device** showing the exact command and asking for the MackDex password. Only after you allow it does the command run at shell level, and its output and exit code come back to Termux.
 
-- A harmless command, once approved, covers other harmless commands for five minutes. Dangerous ones (`rm -r`, `pm uninstall`, `reboot`, ...) ask **every time**.
+- **Every** command is approved on its own, with the password; nothing rides on an earlier yes. Commands over 600 characters are refused, so nothing can hide past the end of what the window shows. Dangerous ones (`rm -r`, `pm uninstall`, `reboot`, ...) get a red warning.
 - Leaving the window, pressing Back, three wrong passwords or a minute of silence is a "no".
 - A random secret, stored only in Termux's `~/.mackdex/bridge` (mode 600) and in MackDex, is needed to even be answered; the port listens on the device's loopback only.
 - Any program running in Termux can ask, because they all share Termux's files, but none can get an answer without you typing the password in MackDex.
