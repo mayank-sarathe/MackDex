@@ -43,6 +43,13 @@ class AppearancePreferences : ThemedPreferenceFragment() {
             mainColorPref.isVisible = newValue.toString() == "custom"
             true
         }
+        // Moving the size slider means the person wants a custom size: switch the list to Custom for them.
+        findPreference<Preference>(io.github.mackdex.utils.ScreenScale.PERCENT_PREF)?.setOnPreferenceChangeListener { _, _ ->
+            findPreference<androidx.preference.ListPreference>(io.github.mackdex.utils.ScreenScale.PREF)?.let {
+                if (it.value != io.github.mackdex.utils.ScreenScale.CUSTOM) it.value = io.github.mackdex.utils.ScreenScale.CUSTOM
+            }
+            true
+        }
         val dockAlpha = findPreference<SliderPreference>("dock_background_alpha")!!
         dockAlpha.setOnDialogShownListener(object : SliderPreference.OnDialogShownListener {
             override fun onDialogShown() {

@@ -22,6 +22,8 @@ import kotlin.math.roundToInt
 object ScreenScale {
     const val PREF = "ui_scale"
     const val AUTO = "auto"
+    const val CUSTOM = "custom"
+    const val PERCENT_PREF = "ui_scale_percent"
 
     private const val PHONE_DP = 360f
     private const val TABLET_DP = 800f
@@ -57,6 +59,7 @@ object ScreenScale {
     /** The scale to use on display [displayId]: the person's choice, or the automatic one. */
     fun factor(base: Context, prefs: SharedPreferences, displayId: Int): Float {
         val choice = prefs.getString(PREF, AUTO) ?: AUTO
+        if (choice == CUSTOM) return (prefs.getInt(PERCENT_PREF, 100) / 100f).coerceIn(0.5f, 2f)
         choice.toFloatOrNull()?.let { return it.coerceIn(0.5f, 2f) }
         val m = metricsOf(base, displayId)
         val shortSideDp = min(m.widthPixels, m.heightPixels) / (m.densityDpi / 160f)

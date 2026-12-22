@@ -1790,7 +1790,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             return
         // Before the dock is first built, or after it failed to rebuild, there are no views to update.
         if (serviceStopped || dock == null || !::context.isInitialized) return
-        if (preference == "shell_layout" || preference == io.github.mackdex.utils.ScreenScale.PREF)
+        if (preference == "shell_layout" || preference == io.github.mackdex.utils.ScreenScale.PREF || preference == io.github.mackdex.utils.ScreenScale.PERCENT_PREF)
             restartUI()
         else if (preference.startsWith("theme"))
             applyTheme()

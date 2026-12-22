@@ -77,6 +77,100 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
         }
     }
 
+    /** The desktop menu (wallpaper, display, widgets, terminal, settings), opened by a long press or a mouse right-click. */
+    private fun showDesktopMenu() {
+        val view = LayoutInflater.from(this).inflate(R.layout.task_list, null)
+        val layoutParams = Utils.makeWindowParams(-2, -2, this)
+        ColorUtils.applyMainColor(this, sharedPreferences, view)
+        layoutParams.gravity = Gravity.TOP or Gravity.START
+        layoutParams.flags = (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
+        layoutParams.x = x.toInt()
+        layoutParams.y = y.toInt()
+        val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        dismissDesktopMenu()
+        contextMenu = view
+        menuShownAt = SystemClock.uptimeMillis()
+        view.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_OUTSIDE) dismissDesktopMenu()
+            false
+        }
+        val actionsLv = view.findViewById<ListView>(R.id.tasks_lv)
+        val actions = ArrayList<Action>()
+        val windows = io.github.mackdex.desktop.ShellLayout.from(sharedPreferences).let {
+            it == io.github.mackdex.desktop.ShellLayout.CENTERED || it == io.github.mackdex.desktop.ShellLayout.CLASSIC
+        }
+        val chrome = io.github.mackdex.desktop.ShellLayout.from(sharedPreferences) == io.github.mackdex.desktop.ShellLayout.SHELF
+        val wallpaperText = getString(if (windows) R.string.win_personalise else if (chrome) R.string.chrome_wallpaper_style else R.string.change_wallpaper)
+        val displayText = getString(if (windows || chrome) R.string.win_display_settings else R.string.display_settings)
+        actions.add(Action(R.drawable.ic_wallpaper, wallpaperText))
+        actions.add(Action(R.drawable.ic_fullscreen, displayText))
+        actions.add(Action(R.drawable.ic_widgets, getString(R.string.widget_add)))
+        if (widgets.hasWidgets()) actions.add(Action(R.drawable.ic_widgets, getString(R.string.widget_remove_all)))
+        actions.add(Action(R.drawable.ic_adb, getString(R.string.terminal)))
+        actions.add(Action(R.drawable.ic_fullscreen, getString(R.string.mackdex_settings_entry)))
+        actionsLv.adapter = AppActionsAdapter(this, actions)
+        actionsLv.setOnItemClickListener { adapterView, _, position, _ ->
+            val action = adapterView.getItemAtPosition(position) as Action
+            if (action.text == getString(R.string.widget_add)) widgets.showPicker()
+            else if (action.text == getString(R.string.widget_remove_all)) widgets.removeAll()
+            else if (action.text == getString(R.string.terminal)) startActivity(Intent(this, TerminalActivity::class.java))
+            else if (action.text == getString(R.string.mackdex_settings_entry)) startActivity(
+                Intent(this, MainActivity::class.java)
+            ) else if (action.text == wallpaperText) startActivityForResult(
+                Intent.createChooser(
+                    Intent(Intent.ACTION_SET_WALLPAPER),
+                    getString(R.string.change_wallpaper)
+                ), 18
+            ) else if (action.text == displayText) startActivity(
+                Intent(
+                    Settings.ACTION_DISPLAY_SETTINGS
+                )
+            )
+            dismissDesktopMenu()
+        }
+        windowManager.addView(view, layoutParams)
+    }
+
+    /**
+     * Some mice and Bluetooth stacks report a right-click only as a button-press event (no touch event with the
+     * secondary button set), so the desktop menu also opens from that. Skipped when the menu has just opened.
+     */
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_BUTTON_PRESS && ev.actionButton == MotionEvent.BUTTON_SECONDARY
+            && SystemClock.uptimeMillis() - menuShownAt > 500 && ev.isFromSource(android.view.InputDevice.SOURCE_MOUSE)
+        ) {
+            val over = (window.decorView.findViewById<View>(android.R.id.content) as? android.view.ViewGroup)
+            // Not over a widget or a desktop icon: those have menus of their own.
+            if (over == null || !isOverDesktopItem(over, ev.rawX, ev.rawY)) {
+                x = ev.rawX; y = ev.rawY
+                showDesktopMenu()
+                return true
+            }
+        }
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
+    private fun isOverDesktopItem(root: android.view.ViewGroup, rx: Float, ry: Float): Boolean {
+        val loc = IntArray(2)
+        fun hit(v: View): Boolean {
+            v.getLocationOnScreen(loc)
+            return rx >= loc[0] && rx <= loc[0] + v.width && ry >= loc[1] && ry <= loc[1] + v.height
+        }
+        // The widget layer is the last child of the content frame; its children are the widgets.
+        val layer = root.getChildAt(root.childCount - 1) as? android.view.ViewGroup ?: return false
+        for (i in 0 until layer.childCount) if (hit(layer.getChildAt(i))) return true
+        return false
+    }
+
+    /** The Menu key (or Shift+F10 on a keyboard) opens the desktop menu where the pointer last was. */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_MENU || (keyCode == android.view.KeyEvent.KEYCODE_F10 && event.isShiftPressed)) {
+            showDesktopMenu(); return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The dock service tells the desktop apart from MackDex's app windows by this window title.
@@ -93,63 +187,17 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(this)
         serviceBtn
             .setOnClickListener { startActivity(Intent(this, MainActivity::class.java)) }
-        backgroundLayout.setOnLongClickListener {
-            val view = LayoutInflater.from(this).inflate(R.layout.task_list, null)
-            val layoutParams = Utils.makeWindowParams(-2, -2, this)
-            ColorUtils.applyMainColor(this, sharedPreferences, view)
-            layoutParams.gravity = Gravity.TOP or Gravity.START
-            layoutParams.flags = (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                    or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH)
-            layoutParams.x = x.toInt()
-            layoutParams.y = y.toInt()
-            val windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-            dismissDesktopMenu()
-            contextMenu = view
-            menuShownAt = SystemClock.uptimeMillis()
-            view.setOnTouchListener { _, event ->
-                if (event.action == MotionEvent.ACTION_OUTSIDE) dismissDesktopMenu()
-                false
-            }
-            val actionsLv = view.findViewById<ListView>(R.id.tasks_lv)
-            val actions = ArrayList<Action>()
-            val windows = io.github.mackdex.desktop.ShellLayout.from(sharedPreferences).let {
-                it == io.github.mackdex.desktop.ShellLayout.CENTERED || it == io.github.mackdex.desktop.ShellLayout.CLASSIC
-            }
-            val chrome = io.github.mackdex.desktop.ShellLayout.from(sharedPreferences) == io.github.mackdex.desktop.ShellLayout.SHELF
-            val wallpaperText = getString(if (windows) R.string.win_personalise else if (chrome) R.string.chrome_wallpaper_style else R.string.change_wallpaper)
-            val displayText = getString(if (windows || chrome) R.string.win_display_settings else R.string.display_settings)
-            actions.add(Action(R.drawable.ic_wallpaper, wallpaperText))
-            actions.add(Action(R.drawable.ic_fullscreen, displayText))
-            actions.add(Action(R.drawable.ic_widgets, getString(R.string.widget_add)))
-            if (widgets.hasWidgets()) actions.add(Action(R.drawable.ic_widgets, getString(R.string.widget_remove_all)))
-            actions.add(Action(R.drawable.ic_adb, getString(R.string.terminal)))
-            actions.add(Action(R.drawable.ic_fullscreen, getString(R.string.mackdex_settings_entry)))
-            actionsLv.adapter = AppActionsAdapter(this, actions)
-            actionsLv.setOnItemClickListener { adapterView, _, position, _ ->
-                val action = adapterView.getItemAtPosition(position) as Action
-                if (action.text == getString(R.string.widget_add)) widgets.showPicker()
-                else if (action.text == getString(R.string.widget_remove_all)) widgets.removeAll()
-                else if (action.text == getString(R.string.terminal)) startActivity(Intent(this, TerminalActivity::class.java))
-                else if (action.text == getString(R.string.mackdex_settings_entry)) startActivity(
-                    Intent(this, MainActivity::class.java)
-                ) else if (action.text == wallpaperText) startActivityForResult(
-                    Intent.createChooser(
-                        Intent(Intent.ACTION_SET_WALLPAPER),
-                        getString(R.string.change_wallpaper)
-                    ), 18
-                ) else if (action.text == displayText) startActivity(
-                    Intent(
-                        Settings.ACTION_DISPLAY_SETTINGS
-                    )
-                )
-                dismissDesktopMenu()
-            }
-            windowManager.addView(view, layoutParams)
-            true
-        }
+        backgroundLayout.setOnLongClickListener { showDesktopMenu(); true }
+        backgroundLayout.setOnContextClickListener { showDesktopMenu(); true }
         backgroundLayout.setOnTouchListener { _, event ->
             x = event.x
             y = event.y
+            if (event.actionMasked == MotionEvent.ACTION_DOWN && contextMenu != null && SystemClock.uptimeMillis() - menuShownAt > 300) dismissDesktopMenu()
+            // A mouse right-click opens the menu at once (a press-and-hold is only for touch).
+            if (event.actionMasked == MotionEvent.ACTION_DOWN && event.buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
+                showDesktopMenu()
+                return@setOnTouchListener true
+            }
             false
         }
         ContextCompat.registerReceiver(
@@ -212,6 +260,9 @@ open class LauncherActivity : AppCompatActivity(), OnAppClickListener,
     private fun askForLayout(force: Boolean) {
         val key = "layout_chosen"
         if (!force) {
+            // The Support and welcome pages come first; the layout question follows once they are closed.
+            if (io.github.mackdex.privileged.ShizukuManager.hasPermission &&
+                !sharedPreferences.getBoolean(AccountActivity.WELCOME_SHOWN, false)) return
             if (sharedPreferences.getBoolean(key, false)) return
             if (sharedPreferences.contains(io.github.mackdex.desktop.ShellLayout.PREFERENCE)) {
                 sharedPreferences.edit().putBoolean(key, true).apply()

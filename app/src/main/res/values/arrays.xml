@@ -127,6 +127,7 @@
         <item>Large</item>
         <item>Larger</item>
         <item>Largest (TV across the room)</item>
+        <item>Custom (set the percent below)</item>
     </string-array>
     <string-array name="ui_scale_values">
         <item>auto</item>
@@ -136,6 +137,7 @@
         <item>1.2</item>
         <item>1.4</item>
         <item>1.7</item>
+        <item>custom</item>
     </string-array>
 </resources>
 

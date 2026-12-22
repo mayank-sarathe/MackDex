@@ -54,6 +54,8 @@ class DesktopWidgets(private val activity: Activity, private val layer: FrameLay
         try {
             val a = JSONArray(prefs.getString(KEY, "[]"))
             for (i in 0 until a.length()) a.getJSONObject(i).let {
+                // The older rectangular Network and SIM card is retired; the round network gauge replaces it.
+                if (it.getString("kind") == WidgetCards.Kind.NETWORK.key) return@let
                 entries.add(Entry(it.getInt("id"), it.getString("kind"), it.getInt("x"), it.getInt("y"), it.getInt("w"), it.getInt("h")))
             }
         } catch (_: Exception) {}
@@ -103,7 +105,7 @@ class DesktopWidgets(private val activity: Activity, private val layer: FrameLay
         val columns = 3
         val tile = (dialogWidth - dp(60) - dp(12) * (columns - 1)) / columns
         val grid = android.widget.GridLayout(activity).apply { columnCount = columns }
-        WidgetCards.Kind.entries.forEach { kind ->
+        WidgetCards.Kind.entries.filter { it != WidgetCards.Kind.NETWORK }.forEach { kind ->
             val natW = dp(kind.width); val natH = dp(kind.height)
             val scale = (tile.toFloat() / natW).coerceAtMost(1f)
             val shown = (natH * scale).toInt() + dp(12)

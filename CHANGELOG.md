@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: the desktop menu (wallpaper, display, Add widget, Remove all widgets, Terminal, MackDex Settings) now opens from a mouse right-click wherever the mouse reports it (as a touch with the secondary button, or only as a button-press event), from a press-and-hold with the left button, and from the Menu key or Shift+F10. A click on the desktop closes it again.
+- Removed: the rectangular Network and SIM widget (it is gone from Add widget and removed from desktops that had it). The round network gauge stays.
+- New: Settings, Appearance, Interface size has a Custom choice with a slider from 50% to 200% that scales the bar, dock, taskbar, menus, panels, widgets and text together.
+- The welcome and Support pages now come before the layout question on first run, and say how to help.
+
 - Docs: every screenshot retaken on the tablet (desktops with widgets and the Network and SIM card, menus, quick settings, settings pages, Support and About, terminal, Termux setup, the new bridge prompt). New: docs/FAQ.md, docs/RELEASES.md (history from 0.1.0), README sections for widgets, dock marks, the terminal packages, Support and a short FAQ, and a terminal step in the install guide.
 
 ## 0.3.8 (2026-12-22)

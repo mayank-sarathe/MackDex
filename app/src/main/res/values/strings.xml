@@ -419,6 +419,8 @@
     <string name="desktop_mode_needs_shizuku">Pair MackDex with Wireless debugging (MackDex settings > permissions) to switch modes</string>
     <string name="desktop_mode_allow_shizuku">Pair MackDex first, then tap the tile again</string>
     <string name="ui_scale_title">Interface size</string>
+    <string name="ui_scale_custom_title">Custom size (percent)</string>
+    <string name="ui_scale_custom_summary">Scales the bar, dock, taskbar, menus, panels, widgets and text together. Moving this switches Interface size to Custom. 100% is normal.</string>
     <string name="shell_layout_title">Layout</string>
     <string name="shell_layout_bar_dock">macOS (top bar, floating dock)</string>
     <string name="shell_layout_centered">Windows 11 (centred taskbar, apps in the middle)</string>
@@ -500,7 +502,7 @@
     <string name="gm_account">Account…</string>
     <string name="acct_tab_guide">Guide</string>
     <string name="welcome_title">Welcome to MackDex</string>
-    <string name="welcome_intro">Thanks for installing. MackDex is made by one developer, so here is who is behind it and how you can help it grow.</string>
+    <string name="welcome_intro">Thanks for installing. MackDex is free and made by one developer. If it is useful to you, please support it: star it on GitHub, join the Discord community, share it with a friend, and tell us what to improve. Every bit helps it grow.</string>
     <string name="welcome_skip">Skip</string>
     <string name="welcome_next">Next</string>
     <string name="welcome_done">Get started</string>

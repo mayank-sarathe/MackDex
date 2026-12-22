@@ -13,6 +13,15 @@
         android:summary="%s"
         android:title="@string/ui_scale_title" />
 
+    <SeekBarPreference
+        android:defaultValue="100"
+        android:key="ui_scale_percent"
+        android:max="200"
+        android:summary="@string/ui_scale_custom_summary"
+        android:title="@string/ui_scale_custom_title"
+        app:min="50"
+        app:showSeekBarValue="true" />
+
     <ListPreference
         android:defaultValue="top_bar"
         android:entries="@array/floating_buttons"

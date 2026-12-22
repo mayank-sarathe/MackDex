@@ -66,8 +66,19 @@ you change every shortcut or add your own.
 **How do I add or remove widgets?**
 Long-press or right-click the desktop, **Add widget**. Press and hold a widget to move it; right-click or long-press it for
 **Remove widget**. **Remove all widgets** is in the desktop menu. MackDex's own widgets: clocks, calendar, up next,
-weather, battery, storage and memory, notes, reminders, now playing, focus timer, clipboard, calculator, and **Network and
-SIM** (live download and upload with a one-minute graph, the connection type and the SIM). Widgets from your apps work too.
+weather, battery, storage and memory, notes, reminders, now playing, focus timer, clipboard, calculator and the round
+**network gauge** (live speed, connection type, SIM). Widgets from your apps work too.
+
+**How do I open the desktop menu with a mouse?**
+Right-click the empty desktop (or press and hold with the left button, or press the Menu key). It offers wallpaper, display
+settings, Add widget, Remove all widgets, Terminal and MackDex Settings.
+
+**The picture on my TV has black bars at the sides.**
+Screen mirroring (Miracast) copies the tablet's 16:10 picture into the TV's 16:9 frame, so the TV draws bars; that is done by
+Android's cast system, not by MackDex. To fill more of the TV, use a cable or a display that Android treats as a second
+screen, or lower the tablet's own resolution to 16:9 in its display settings. To make the bar, dock, widgets and text larger
+or smaller on any screen, use **Settings, Appearance, Interface size** (Automatic, six presets, or Custom with a slider from
+50% to 200%).
 
 **What are the dot and the bar under dock icons?**
 A small dot means the app is open in the background. A short bar means it is the app in front. Terminal windows count under

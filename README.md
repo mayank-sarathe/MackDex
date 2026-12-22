@@ -58,225 +58,7 @@ It also suits people who already own a tablet and want it to behave like a lapto
 
 ---
 
-## What is new in 0.3.8
-
-- **Dock marks.** A small dot under an app that is open in the background, a short bar under the one in front. Terminal windows count under the Terminal icon.
-- **Terminal upgrades.** Passwords show one `*` per key. `tx` passes your typing to the command and tab-completes Termux files. Optional **Termux bridge**: `mdx` in Termux asks, and you approve with your password in a MackDex terminal, like `sudo`.
-- **More CPUs.** zsh, `jq` and `less` are also built for 32-bit ARM and x86_64 phones.
-- **A full code review.** Dozens of crash, leak and security fixes, and sturdier command gates.
-- **Refreshed screenshots, guides and FAQ.** Every release from 0.1.0 is written up in [docs/RELEASES.md](docs/RELEASES.md).
-
----
-
-## The four desktops
-
-Choose the look you already know. Switch any time in one tap from **Settings, Appearance**, or from the MackDex menu. Open windows stay open when you switch.
-
-| Layout | Looks like | Best for |
-|---|---|---|
-| **Bar + Dock** | macOS | A clean top menu bar, a floating dock and Launchpad |
-| **Centred taskbar** | Windows 11 | A centred Start button, search, widgets and quick settings |
-| **Classic taskbar** | Windows 10 | A left Start button, live tiles and the Action Center |
-| **Shelf** | ChromeOS | A rounded shelf, a launcher bubble and a status area |
-
-Each layout is more than a theme. Menus, shortcuts, window buttons, panels and even MackDex's own settings pages follow the desktop you pick.
-
-### macOS: Bar + Dock
-
-A global menu bar with the app name and File, Edit, View, Go, Window and Help, a glass dock that swells under the pointer, Launchpad, Spotlight, Control Centre and Mission Control.
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/macos-desktop.jpg" alt="macOS layout: menu bar, glass dock and desktop widgets"><br><sub><b>Desktop.</b> Menu bar with the MackDex M, app menus, live network speed and the system tray. Glass dock with a bounce when an app opens. Widgets sit on the wallpaper.</sub></td>
-<td width="50%"><img src="docs/screenshots/macos-menu.jpg" alt="The M menu with About, Account and the layout switch"><br><sub><b>The M menu.</b> About, Account, System Settings, Force Quit, Sleep, Restart, Shut Down and Lock Screen, as on a Mac. The layout switch (Bar + Dock, Centred, Classic, Shelf) is right here.</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/macos-launchpad.jpg" alt="Launchpad with apps"><br><sub><b>Launchpad.</b> A full-screen grid with a search field and pages, and folders you create by dropping one icon on another.</sub></td>
-<td width="50%"><img src="docs/screenshots/macos-spotlight.jpg" alt="Spotlight search"><br><sub><b>Spotlight.</b> Ctrl or Cmd + Space finds apps, settings, contacts and files, does quick sums such as 12*(3+4), and searches the web.</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/macos-control-centre.jpg" alt="macOS Control Centre"><br><sub><b>Control Centre.</b> Round toggles that turn blue when on, and pill sliders for display and sound.</sub></td>
-<td width="50%"><img src="docs/screenshots/macos-windows.jpg" alt="Floating windows with traffic lights"><br><sub><b>Floating windows.</b> Red, yellow and green traffic lights, back and forward, snap left or right, and Mission Control (F3 or Ctrl + Up) to see every window at once.</sub></td>
-</tr>
-</table>
-
-### Windows 11: Centred taskbar
-
-The taskbar from Windows 11: weather at the left, the Start button and search pill in the middle, Task View, your apps, then the tray and a two-line clock.
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/win11-desktop.jpg" alt="Windows 11 layout"><br><sub><b>Desktop.</b> Weather button, the MackDex M as the Start button, a rounded search pill, Task View and a tray with a hidden-icons chevron.</sub></td>
-<td width="50%"><img src="docs/screenshots/win11-start.jpg" alt="Windows 11 Start menu"><br><sub><b>Start menu.</b> Search, Pinned apps, All apps with letter headings, Recommended, and your name and power button at the bottom. Arrow keys and Enter work.</sub></td>
-</tr>
-<tr>
-<td colspan="2"><img src="docs/screenshots/win11-quick-settings.jpg" alt="Windows 11 quick settings"><br><sub><b>Quick settings.</b> Three tiles per row that light up in the accent colour, with volume and brightness sliders. Win + A opens it, Win + N the notifications. Tap the weather button at the left of the taskbar for the widgets board: weather, up next, calendar, reminders, battery and storage.</sub></td>
-</tr>
-</table>
-
-### Windows 10: Classic taskbar
-
-A flat, square taskbar with the Start button at the left, Cortana-style search, the Start menu with live tiles and the Action Center.
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/win10-desktop.jpg" alt="Windows 10 layout"><br><sub><b>Desktop.</b> Flat taskbar in Windows 10 blue, with square hover highlights, running-app underlines and the Action Center bubble in the tray.</sub></td>
-<td width="50%"><img src="docs/screenshots/win10-start.jpg" alt="Windows 10 Start menu with live tiles"><br><sub><b>Start menu.</b> Left rail with user, files, settings and power. Alphabetical app list. Live tiles on the right (date, clock, weather) that you can resize, move or unpin. The Action Center bubble in the tray shows how many notifications wait.</sub></td>
-</tr>
-<tr>
-<td colspan="2"><img src="docs/screenshots/win10-control-panel.jpg" alt="Windows 10 control panel"><br><sub><b>Control panel.</b> Flat square tiles in Windows 10 blue, with brightness and volume sliders.</sub></td>
-</tr>
-</table>
-
-### ChromeOS: Shelf
-
-A rounded shelf with a launcher bubble that rises from the corner, the way a Chromebook does it.
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/chromeos-desktop.jpg" alt="ChromeOS layout"><br><sub><b>Desktop.</b> Rounded shelf, status area with network speed and signal, and icons that light up under the pointer.</sub></td>
-<td width="50%"><img src="docs/screenshots/chromeos-launcher.jpg" alt="ChromeOS launcher"><br><sub><b>Launcher.</b> Search pill, "Continue where you left off" with recent apps, and the app grid. Typing filters, arrows and Enter work.</sub></td>
-</tr>
-<tr>
-<td colspan="2"><img src="docs/screenshots/chromeos-quick-settings.jpg" alt="ChromeOS quick settings"><br><sub><b>Quick settings.</b> Rounded dark panels with a light-blue accent for the toggles, sliders and notifications. Shift + Esc or F5 opens the overview.</sub></td>
-</tr>
-</table>
-
-### Four control panels
-
-The same switches (Wi-Fi, Bluetooth, Night Light, Dark Style, Airplane Mode, Do Not Disturb, Battery Saver, Rotation Lock, brightness and volume), dressed as each desktop would dress them: round blue toggles on macOS, accent tiles on Windows 11, flat blue squares on Windows 10, and tonal rounded cards on ChromeOS. Long-press Wi-Fi or Bluetooth for a full page to scan, join and pair.
-
-<p align="center"><img src="docs/screenshots/control-panels.jpg" alt="Control panels of macOS, Windows 11, Windows 10 and ChromeOS side by side" width="100%"></p>
-
-### Desktop widgets
-
-Long-press or right-click the desktop and choose **Add widget**. Widgets sit on the wallpaper, take the accent colour of the desktop you picked, and scale to any size.
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/macos-desktop.jpg" alt="macOS desktop with an analog clock, a network gauge, a calendar, a focus timer and the Network and SIM widget"><br><sub><b>Widgets on the macOS desktop.</b> Analog clock, the round <b>network gauge</b> (live speed, Wi-Fi and SIM bubbles), calendar, focus timer and the <b>Network and SIM</b> card with download, upload and a one-minute graph.</sub></td>
-<td width="50%"><img src="docs/screenshots/win11-desktop-menu.jpg" alt="Desktop menu with Add widget, Remove all widgets and Terminal"><br><sub><b>The desktop menu.</b> Personalise, display settings, <b>Add widget</b>, <b>Remove all widgets</b>, a <b>Terminal</b> window and MackDex Settings. Here on the Windows 11 layout.</sub></td>
-</tr>
-</table>
-
-Available widgets: clock, analog clock, world clock, calendar, up next, weather, battery, storage and memory, notes, reminders, now playing, focus timer, clipboard, calculator, network gauge and **Network and SIM**, plus any widget from your apps. The Network and SIM widget also shows how you are connected (Wi-Fi, mobile data or Ethernet) and the SIM signal and type (5G, 4G...); press and hold the speed readout beside the clock to pin or unpin it.
-
-### Dock marks
-
-The dock shows which apps are running. A **dot** under an icon means the app is open in the background; a short **bar** means it is the app in front (macOS and ChromeOS layouts; the Windows layouts use the familiar underline). Terminal windows count under the Terminal icon.
-
-### Switching between windows
-
-Every layout has its own way to see all your open windows and jump between them, with live pictures of each one.
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/macos-mission-control.jpg" alt="macOS Mission Control"><br><sub><b>macOS: Mission Control.</b> F3, Ctrl + Up or Window, Show All Windows. Every window large over the dimmed wallpaper with its name and a close dot, and a Desktop 1 pill at the top.</sub></td>
-<td width="50%"><img src="docs/screenshots/macos-app-switcher.jpg" alt="macOS App Switcher"><br><sub><b>macOS: App Switcher.</b> Cmd + Tab (or Window, App Switcher). A floating strip of app icons with the chosen app named underneath.</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/win11-task-view.jpg" alt="Windows 11 Task View"><br><sub><b>Windows 11: Task View.</b> Win + Tab or the taskbar button. Rounded window cards with a live picture, app name and close button.</sub></td>
-<td width="50%"><img src="docs/screenshots/win11-alt-tab.jpg" alt="Windows 11 Alt+Tab"><br><sub><b>Windows 11: Alt + Tab.</b> A rounded dark panel with window pictures and a white outline on the chosen one.</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="docs/screenshots/win10-task-view.jpg" alt="Windows 10 Task View"><br><sub><b>Windows 10: Task View.</b> The same idea in square, flat cards.</sub></td>
-<td width="50%"><img src="docs/screenshots/win10-alt-tab.jpg" alt="Windows 10 Alt+Tab"><br><sub><b>Windows 10: Alt + Tab.</b> A dimmed screen with flat window pictures and a white frame on the selection.</sub></td>
-</tr>
-<tr>
-<td colspan="2"><img src="docs/screenshots/chromeos-overview.jpg" alt="ChromeOS overview"><br><sub><b>ChromeOS: Overview.</b> Shift + Esc, F5, or long-press the launcher button and choose Overview. Windows sit centred on the screen, like on a Chromebook.</sub></td>
-</tr>
-</table>
-
----
-
-## What you get
-
-**Desktop shell**
-- Top bar or taskbar with the focused app, clock, battery, Wi-Fi, Bluetooth, signal (5G, 4G, LTE) and live download and upload speed.
-- Dock or taskbar with pinned and running apps, reordering by drag, and an app menu on right-click.
-- Start menu, Launchpad or launcher with search, folders and pages.
-- Task View, Mission Control and an Alt + Tab switcher, with live pictures of each window.
-- Notification centre with a calendar, today's events, world clocks and weather, plus toast banners.
-- Control panel with Wi-Fi and Bluetooth pages (scan, join, pair), sliders, Night Light, Dark Style, Do Not Disturb, Airplane Mode, Battery Saver and Rotation Lock.
-
-**Windows**
-- Floating, resizable windows with a title bar, back, forward, minimise, maximise and close.
-- Snap left, right or full screen. Long-press the maximise button for the snap menu.
-- Keyboard shortcuts for each desktop: Win + D, E, L, S, I, A, N and Tab and arrows on Windows; Cmd + H, M, Q, W, comma, Space and Tab on macOS; Shift + Esc and F5 on ChromeOS.
-
-**Desktop widgets**
-- Analog clock, world clock, calendar, up next, weather, battery, storage and memory, notes, reminders, now playing, focus timer, clipboard, calculator and network and SIM (live speed, connection and SIM state), plus any widget from your apps.
-- Move them by pressing and holding, resize them, and remove one with right-click (or a long press) and **Remove widget**. **Remove all widgets** is in the desktop menu.
-
-**Terminal**
-- A built-in terminal with zsh, `jq` and `less`, Oh My Zsh on request, and `sudo` / `mdx` for shell-level commands behind a password, with no Shizuku.
-- Termux link: `tx <command>` runs a command in Termux with live output (your typing is passed along, Tab completes Termux files), `tx -i` opens a full Termux session in a tab, and `tx --put/--get` move files between the two.
-- Optional bridge back from Termux: `mdx` in Termux, approved with your password in a MackDex terminal.
-- Details, setup and a comparison with Termux + Shizuku + rish: [docs/TERMINAL.md](docs/TERMINAL.md).
-
-**Tools**
-- Clipboard history (Win + V), emoji picker (Win + .) and a screenshot snipping tool (Win + Shift + S), with Mac equivalents.
-- Gemini button in the bar, where Siri, Copilot or Cortana would sit.
-- Desktop and tablet mode switch as a Quick Settings tile.
-
-**Make it yours**
-- **Account page:** a profile picture, name, email and your GitHub, Instagram and LinkedIn handles, shown in the Start menu or launcher. Everything stays on the device.
-- A wallpaper picker, dock size and magnification, taskbar options, signal label and more under Appearance.
-- MackDex's own screens (Account, About, Contact, Settings) restyle themselves for the layout you choose.
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/profile.jpg" alt="Account page with profile picture and social handles"><br><sub><b>Account.</b> A profile picture, name and social handles that stay on the device.</sub></td>
-<td width="50%" valign="top"><br><b>Your name, everywhere.</b><br><sub>Set a photo and name once. They show up in the Windows 11 Start menu, the Windows 10 user rail, the ChromeOS launcher and the macOS M menu (Account...). Tap Contact to report a bug on GitHub without leaving the app.</sub></td>
-</tr>
-</table>
-
----
-
-## The terminal
-
-<p align="center">
-  <img src="docs/screenshots/terminal-tx.jpg" alt="MackDex terminal running zsh and jq, with commands run in Termux" width="100%">
-</p>
-
-Open it from the dock, Start menu, launcher, Spotlight, or the desktop menu. It is zsh with history, completion and colours, plus `jq` and `less`, with nothing to download.
-
-**What to install for the best result** (everything except the first is optional):
-
-| Package | What for | Where from |
-|---|---|---|
-| zsh, `jq`, `less` | The shell and two everyday tools | **Inside MackDex**, nothing to install (arm64, 32-bit ARM and x86_64) |
-| **Oh My Zsh** + plugins | Themes, autosuggestions, syntax colouring | Terminal menu, **Oh My Zsh**, **Download and install** (one download from github.com; MackDex unpacks it itself) |
-| **Termux** | `pkg install python git openssh ...`, `tx` | F-Droid or the Termux GitHub releases (not the Play Store build) |
-| **Wireless debugging pairing** | `sudo` / `mdx` at shell level | Once, in MackDex: Manage permissions, Advanced access |
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/termux-setup.jpg" alt="Termux setup page, every step ticked"><br><sub><b>Termux link.</b> <code>tx --setup</code> checks each step: Termux installed, MackDex allowed, Termux accepting commands.</sub></td>
-<td width="50%"><img src="docs/screenshots/terminal-bridge.jpg" alt="mdx approve asking for the password in a terminal"><br><sub><b>Approve in the terminal.</b> A script in Termux asked to run a command at shell level; the password is typed here, like <code>sudo</code>, one <code>*</code> per key.</sub></td>
-</tr>
-</table>
-
-Read the full guide: [docs/TERMINAL.md](docs/TERMINAL.md). Questions: [docs/FAQ.md](docs/FAQ.md).
-
----
-
-## Settings, Support and About
-
-MackDex's own screens restyle themselves for the desktop you choose.
-
-<table>
-<tr>
-<td width="33%"><img src="docs/screenshots/macos-settings.jpg" alt="Settings in the macOS look"><br><sub><b>macOS.</b> Coloured icon tiles, as in System Settings.</sub></td>
-<td width="33%"><img src="docs/screenshots/win11-settings.jpg" alt="Settings in the Windows 11 look"><br><sub><b>Windows 11.</b> Rounded rows with accent icons.</sub></td>
-<td width="33%"><img src="docs/screenshots/chromeos-settings.jpg" alt="Settings in the ChromeOS look"><br><sub><b>ChromeOS.</b> Pill rows with round icons.</sub></td>
-</tr>
-<tr>
-<td colspan="3"><img src="docs/screenshots/settings-appearance.jpg" alt="Appearance page with the four layouts to choose from"><br><sub><b>Appearance.</b> Pick macOS, Windows 11, Windows 10 or ChromeOS, set the interface size, window-button style, and pin the network speed and SIM readout in the bar.</sub></td>
-</tr>
-</table>
-
-### Support MackDex
+## Support MackDex
 
 <table>
 <tr>
@@ -399,7 +181,7 @@ The APK is written to `app/build/outputs/apk/debug/`.
 
 ## Support MackDex
 
-MackDex is free, open source and built by one person. If it makes your tablet or phone better, here is how to help it grow:
+MackDex is free, open source and built by one person, and it grows only when people use it, share it and back it. If it makes your tablet or phone better, this is the best way to help:
 
 - **Star the project** on [GitHub](https://github.com/mayank-sarathe/MackDex). It is the simplest way for others to find it.
 - **Join the Dynamic Mack Discord** and say hello: [discord.gg/jEbw6UYEkN](https://discord.gg/jEbw6UYEkN).
@@ -408,7 +190,227 @@ MackDex is free, open source and built by one person. If it makes your tablet or
 - **Follow** [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe).
 - **Donate.** A donation link is planned. It is not live yet; when it is, it will appear here, as a badge at the top of this page, and on the Support page inside MackDex (the red heart in the dock).
 
-## FAQ
+---
+
+## What is new in 0.3.8
+
+- **Dock marks.** A small dot under an app that is open in the background, a short bar under the one in front. Terminal windows count under the Terminal icon.
+- **Terminal upgrades.** Passwords show one `*` per key. `tx` passes your typing to the command and tab-completes Termux files. Optional **Termux bridge**: `mdx` in Termux asks, and you approve with your password in a MackDex terminal, like `sudo`.
+- **More CPUs.** zsh, `jq` and `less` are also built for 32-bit ARM and x86_64 phones.
+- **A full code review.** Dozens of crash, leak and security fixes, and sturdier command gates.
+- **Refreshed screenshots, guides and FAQ.** Every release from 0.1.0 is written up in [docs/RELEASES.md](docs/RELEASES.md).
+
+---
+
+## The four desktops
+
+Choose the look you already know. Switch any time in one tap from **Settings, Appearance**, or from the MackDex menu. Open windows stay open when you switch.
+
+| Layout | Looks like | Best for |
+|---|---|---|
+| **Bar + Dock** | macOS | A clean top menu bar, a floating dock and Launchpad |
+| **Centred taskbar** | Windows 11 | A centred Start button, search, widgets and quick settings |
+| **Classic taskbar** | Windows 10 | A left Start button, live tiles and the Action Center |
+| **Shelf** | ChromeOS | A rounded shelf, a launcher bubble and a status area |
+
+Each layout is more than a theme. Menus, shortcuts, window buttons, panels and even MackDex's own settings pages follow the desktop you pick.
+
+### macOS: Bar + Dock
+
+A global menu bar with the app name and File, Edit, View, Go, Window and Help, a glass dock that swells under the pointer, Launchpad, Spotlight, Control Centre and Mission Control.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/macos-desktop.jpg" alt="macOS layout: menu bar, glass dock and desktop widgets"><br><sub><b>Desktop.</b> Menu bar with the MackDex M, app menus, live network speed and the system tray. Glass dock with a bounce when an app opens. Widgets sit on the wallpaper.</sub></td>
+<td width="50%"><img src="docs/screenshots/macos-menu.jpg" alt="The M menu with About, Account and the layout switch"><br><sub><b>The M menu.</b> About, Account, System Settings, Force Quit, Sleep, Restart, Shut Down and Lock Screen, as on a Mac. The layout switch (Bar + Dock, Centred, Classic, Shelf) is right here.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/macos-launchpad.jpg" alt="Launchpad with apps"><br><sub><b>Launchpad.</b> A full-screen grid with a search field and pages, and folders you create by dropping one icon on another.</sub></td>
+<td width="50%"><img src="docs/screenshots/macos-spotlight.jpg" alt="Spotlight search"><br><sub><b>Spotlight.</b> Ctrl or Cmd + Space finds apps, settings, contacts and files, does quick sums such as 12*(3+4), and searches the web.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/macos-control-centre.jpg" alt="macOS Control Centre"><br><sub><b>Control Centre.</b> Round toggles that turn blue when on, and pill sliders for display and sound.</sub></td>
+<td width="50%"><img src="docs/screenshots/macos-windows.jpg" alt="Floating windows with traffic lights"><br><sub><b>Floating windows.</b> Red, yellow and green traffic lights, back and forward, snap left or right, and Mission Control (F3 or Ctrl + Up) to see every window at once.</sub></td>
+</tr>
+</table>
+
+### Windows 11: Centred taskbar
+
+The taskbar from Windows 11: weather at the left, the Start button and search pill in the middle, Task View, your apps, then the tray and a two-line clock.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/win11-desktop.jpg" alt="Windows 11 layout"><br><sub><b>Desktop.</b> Weather button, the MackDex M as the Start button, a rounded search pill, Task View and a tray with a hidden-icons chevron.</sub></td>
+<td width="50%"><img src="docs/screenshots/win11-start.jpg" alt="Windows 11 Start menu"><br><sub><b>Start menu.</b> Search, Pinned apps, All apps with letter headings, Recommended, and your name and power button at the bottom. Arrow keys and Enter work.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/win11-quick-settings.jpg" alt="Windows 11 quick settings"><br><sub><b>Quick settings.</b> Three tiles per row that light up in the accent colour, with volume and brightness sliders. Win + A opens it, Win + N the notifications. Tap the weather button at the left of the taskbar for the widgets board: weather, up next, calendar, reminders, battery and storage.</sub></td>
+</tr>
+</table>
+
+### Windows 10: Classic taskbar
+
+A flat, square taskbar with the Start button at the left, Cortana-style search, the Start menu with live tiles and the Action Center.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/win10-desktop.jpg" alt="Windows 10 layout"><br><sub><b>Desktop.</b> Flat taskbar in Windows 10 blue, with square hover highlights, running-app underlines and the Action Center bubble in the tray.</sub></td>
+<td width="50%"><img src="docs/screenshots/win10-start.jpg" alt="Windows 10 Start menu with live tiles"><br><sub><b>Start menu.</b> Left rail with user, files, settings and power. Alphabetical app list. Live tiles on the right (date, clock, weather) that you can resize, move or unpin. The Action Center bubble in the tray shows how many notifications wait.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/win10-control-panel.jpg" alt="Windows 10 control panel"><br><sub><b>Control panel.</b> Flat square tiles in Windows 10 blue, with brightness and volume sliders.</sub></td>
+</tr>
+</table>
+
+### ChromeOS: Shelf
+
+A rounded shelf with a launcher bubble that rises from the corner, the way a Chromebook does it.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/chromeos-desktop.jpg" alt="ChromeOS layout"><br><sub><b>Desktop.</b> Rounded shelf, status area with network speed and signal, and icons that light up under the pointer.</sub></td>
+<td width="50%"><img src="docs/screenshots/chromeos-launcher.jpg" alt="ChromeOS launcher"><br><sub><b>Launcher.</b> Search pill, "Continue where you left off" with recent apps, and the app grid. Typing filters, arrows and Enter work.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/chromeos-quick-settings.jpg" alt="ChromeOS quick settings"><br><sub><b>Quick settings.</b> Rounded dark panels with a light-blue accent for the toggles, sliders and notifications. Shift + Esc or F5 opens the overview.</sub></td>
+</tr>
+</table>
+
+### Four control panels
+
+The same switches (Wi-Fi, Bluetooth, Night Light, Dark Style, Airplane Mode, Do Not Disturb, Battery Saver, Rotation Lock, brightness and volume), dressed as each desktop would dress them: round blue toggles on macOS, accent tiles on Windows 11, flat blue squares on Windows 10, and tonal rounded cards on ChromeOS. Long-press Wi-Fi or Bluetooth for a full page to scan, join and pair.
+
+<p align="center"><img src="docs/screenshots/control-panels.jpg" alt="Control panels of macOS, Windows 11, Windows 10 and ChromeOS side by side" width="100%"></p>
+
+### Desktop widgets
+
+Long-press or right-click the desktop and choose **Add widget**. Widgets sit on the wallpaper, take the accent colour of the desktop you picked, and scale to any size.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/macos-desktop.jpg" alt="macOS desktop with an analog clock, a network gauge, a calendar, a focus timer and a focus timer"><br><sub><b>Widgets on the macOS desktop.</b> Analog clock, the round <b>network gauge</b> (live speed, Wi-Fi and SIM bubbles), calendar and focus timer.</sub></td>
+<td width="50%"><img src="docs/screenshots/win11-desktop-menu.jpg" alt="Desktop menu with Add widget, Remove all widgets and Terminal"><br><sub><b>The desktop menu.</b> Personalise, display settings, <b>Add widget</b>, <b>Remove all widgets</b>, a <b>Terminal</b> window and MackDex Settings. Here on the Windows 11 layout.</sub></td>
+</tr>
+</table>
+
+Available widgets: clock, analog clock, world clock, calendar, up next, weather, battery, storage and memory, notes, reminders, now playing, focus timer, clipboard, calculator and the round **network gauge** (live speed, how you are connected, the SIM signal and type), plus any widget from your apps. Press and hold the speed readout beside the clock to pin or unpin it. **Right-click** the desktop with a mouse (or press and hold, or press the Menu key) for the desktop menu.
+
+### Dock marks
+
+The dock shows which apps are running. A **dot** under an icon means the app is open in the background; a short **bar** means it is the app in front (macOS and ChromeOS layouts; the Windows layouts use the familiar underline). Terminal windows count under the Terminal icon.
+
+### Switching between windows
+
+Every layout has its own way to see all your open windows and jump between them, with live pictures of each one.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/macos-mission-control.jpg" alt="macOS Mission Control"><br><sub><b>macOS: Mission Control.</b> F3, Ctrl + Up or Window, Show All Windows. Every window large over the dimmed wallpaper with its name and a close dot, and a Desktop 1 pill at the top.</sub></td>
+<td width="50%"><img src="docs/screenshots/macos-app-switcher.jpg" alt="macOS App Switcher"><br><sub><b>macOS: App Switcher.</b> Cmd + Tab (or Window, App Switcher). A floating strip of app icons with the chosen app named underneath.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/win11-task-view.jpg" alt="Windows 11 Task View"><br><sub><b>Windows 11: Task View.</b> Win + Tab or the taskbar button. Rounded window cards with a live picture, app name and close button.</sub></td>
+<td width="50%"><img src="docs/screenshots/win11-alt-tab.jpg" alt="Windows 11 Alt+Tab"><br><sub><b>Windows 11: Alt + Tab.</b> A rounded dark panel with window pictures and a white outline on the chosen one.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/win10-task-view.jpg" alt="Windows 10 Task View"><br><sub><b>Windows 10: Task View.</b> The same idea in square, flat cards.</sub></td>
+<td width="50%"><img src="docs/screenshots/win10-alt-tab.jpg" alt="Windows 10 Alt+Tab"><br><sub><b>Windows 10: Alt + Tab.</b> A dimmed screen with flat window pictures and a white frame on the selection.</sub></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/screenshots/chromeos-overview.jpg" alt="ChromeOS overview"><br><sub><b>ChromeOS: Overview.</b> Shift + Esc, F5, or long-press the launcher button and choose Overview. Windows sit centred on the screen, like on a Chromebook.</sub></td>
+</tr>
+</table>
+
+---
+
+## What you get
+
+**Desktop shell**
+- Top bar or taskbar with the focused app, clock, battery, Wi-Fi, Bluetooth, signal (5G, 4G, LTE) and live download and upload speed.
+- Dock or taskbar with pinned and running apps, reordering by drag, and an app menu on right-click.
+- Start menu, Launchpad or launcher with search, folders and pages.
+- Task View, Mission Control and an Alt + Tab switcher, with live pictures of each window.
+- Notification centre with a calendar, today's events, world clocks and weather, plus toast banners.
+- Control panel with Wi-Fi and Bluetooth pages (scan, join, pair), sliders, Night Light, Dark Style, Do Not Disturb, Airplane Mode, Battery Saver and Rotation Lock.
+
+**Windows**
+- Floating, resizable windows with a title bar, back, forward, minimise, maximise and close.
+- Snap left, right or full screen. Long-press the maximise button for the snap menu.
+- Keyboard shortcuts for each desktop: Win + D, E, L, S, I, A, N and Tab and arrows on Windows; Cmd + H, M, Q, W, comma, Space and Tab on macOS; Shift + Esc and F5 on ChromeOS.
+
+**Desktop widgets**
+- Analog clock, world clock, calendar, up next, weather, battery, storage and memory, notes, reminders, now playing, focus timer, clipboard, calculator and network and SIM (live speed, connection and SIM state), plus any widget from your apps.
+- Move them by pressing and holding, resize them, and remove one with right-click (or a long press) and **Remove widget**. **Remove all widgets** is in the desktop menu.
+
+**Terminal**
+- A built-in terminal with zsh, `jq` and `less`, Oh My Zsh on request, and `sudo` / `mdx` for shell-level commands behind a password, with no Shizuku.
+- Termux link: `tx <command>` runs a command in Termux with live output (your typing is passed along, Tab completes Termux files), `tx -i` opens a full Termux session in a tab, and `tx --put/--get` move files between the two.
+- Optional bridge back from Termux: `mdx` in Termux, approved with your password in a MackDex terminal.
+- Details, setup and a comparison with Termux + Shizuku + rish: [docs/TERMINAL.md](docs/TERMINAL.md).
+
+**Tools**
+- Clipboard history (Win + V), emoji picker (Win + .) and a screenshot snipping tool (Win + Shift + S), with Mac equivalents.
+- Gemini button in the bar, where Siri, Copilot or Cortana would sit.
+- Desktop and tablet mode switch as a Quick Settings tile.
+
+**Make it yours**
+- **Account page:** a profile picture, name, email and your GitHub, Instagram and LinkedIn handles, shown in the Start menu or launcher. Everything stays on the device.
+- A wallpaper picker, dock size and magnification, taskbar options, signal label and more under Appearance.
+- MackDex's own screens (Account, About, Contact, Settings) restyle themselves for the layout you choose.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/profile.jpg" alt="Account page with profile picture and social handles"><br><sub><b>Account.</b> A profile picture, name and social handles that stay on the device.</sub></td>
+<td width="50%" valign="top"><br><b>Your name, everywhere.</b><br><sub>Set a photo and name once. They show up in the Windows 11 Start menu, the Windows 10 user rail, the ChromeOS launcher and the macOS M menu (Account...). Tap Contact to report a bug on GitHub without leaving the app.</sub></td>
+</tr>
+</table>
+
+---
+
+## The terminal
+
+<p align="center">
+  <img src="docs/screenshots/terminal-tx.jpg" alt="MackDex terminal running zsh and jq, with commands run in Termux" width="100%">
+</p>
+
+Open it from the dock, Start menu, launcher, Spotlight, or the desktop menu. It is zsh with history, completion and colours, plus `jq` and `less`, with nothing to download.
+
+**What to install for the best result** (everything except the first is optional):
+
+| Package | What for | Where from |
+|---|---|---|
+| zsh, `jq`, `less` | The shell and two everyday tools | **Inside MackDex**, nothing to install (arm64, 32-bit ARM and x86_64) |
+| **Oh My Zsh** + plugins | Themes, autosuggestions, syntax colouring | Terminal menu, **Oh My Zsh**, **Download and install** (one download from github.com; MackDex unpacks it itself) |
+| **Termux** | `pkg install python git openssh ...`, `tx` | F-Droid or the Termux GitHub releases (not the Play Store build) |
+| **Wireless debugging pairing** | `sudo` / `mdx` at shell level | Once, in MackDex: Manage permissions, Advanced access |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/termux-setup.jpg" alt="Termux setup page, every step ticked"><br><sub><b>Termux link.</b> <code>tx --setup</code> checks each step: Termux installed, MackDex allowed, Termux accepting commands.</sub></td>
+<td width="50%"><img src="docs/screenshots/terminal-bridge.jpg" alt="mdx approve asking for the password in a terminal"><br><sub><b>Approve in the terminal.</b> A script in Termux asked to run a command at shell level; the password is typed here, like <code>sudo</code>, one <code>*</code> per key.</sub></td>
+</tr>
+</table>
+
+Read the full guide: [docs/TERMINAL.md](docs/TERMINAL.md). Questions: [docs/FAQ.md](docs/FAQ.md).
+
+---
+
+## Settings, Support and About
+
+MackDex's own screens restyle themselves for the desktop you choose.
+
+<table>
+<tr>
+<td width="33%"><img src="docs/screenshots/macos-settings.jpg" alt="Settings in the macOS look"><br><sub><b>macOS.</b> Coloured icon tiles, as in System Settings.</sub></td>
+<td width="33%"><img src="docs/screenshots/win11-settings.jpg" alt="Settings in the Windows 11 look"><br><sub><b>Windows 11.</b> Rounded rows with accent icons.</sub></td>
+<td width="33%"><img src="docs/screenshots/chromeos-settings.jpg" alt="Settings in the ChromeOS look"><br><sub><b>ChromeOS.</b> Pill rows with round icons.</sub></td>
+</tr>
+<tr>
+<td colspan="3"><img src="docs/screenshots/settings-appearance.jpg" alt="Appearance page with the four layouts to choose from"><br><sub><b>Appearance.</b> Pick macOS, Windows 11, Windows 10 or ChromeOS, set the interface size, window-button style, and pin the network speed and SIM readout in the bar.</sub></td>
+</tr>
+</table>
+
+### FAQ
 
 The short answers; the full list is in [docs/FAQ.md](docs/FAQ.md).
 
