@@ -654,7 +654,7 @@
     <string name="gm_shut_down">Shut Down…</string>
     <string name="dock_effects_category">Dock</string>
     <string name="dock_magnification_title">Magnification</string>
-    <string name="dock_magnification_summary">Icons swell under a mouse pointer, as on a Mac.</string>
+    <string name="dock_magnification_summary">Icons swell under a mouse pointer and bounce while an app opens, as on a Mac. Off by default; it can leave the dock looking cluttered.</string>
     <string name="dock_remove">Remove</string>
     <string name="dock_add">Keep in Dock</string>
     <string name="banners_category">Notifications</string>

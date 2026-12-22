@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Changed: the macOS dock's icon magnification and launch bounce are now off by default (stability first; they can be switched on in Settings, Appearance, Dock effects). The dock no longer lifts to make room for them.
+- Fixed: the small list of an app's windows (shown when an app has several) could stay on the screen for good, for example two "Wi-Fi" lines for Settings. It now closes when you click elsewhere, when another window comes to the front, when the dock rebuilds, or after six seconds.
+
 - Changed: the Meetings, Termux link and MackDex Helper pages are redrawn in the design of the layout in use (macOS, Windows 11, Windows 10 or ChromeOS), like Settings and Account: large title, rounded cards, tiles with status marks, layout-style buttons. Meetings has a join card, a list of services and a get-ready section with a live camera and microphone check.
 - Fixed: after an app opened or closed, the swollen dock icons could be left drawn at their old places, overlapping the new icons. The magnifier now starts again from the real icons whenever the dock changes.
 

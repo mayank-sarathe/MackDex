@@ -429,7 +429,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         label.text = name
         params.x = centreX - screenBounds().width() / 2
         // Clear of the swollen icons when magnification is on.
-        val lift = if (barDockLayout && sharedPreferences.getBoolean("dock_magnification", true)) 36 else 0
+        val lift = if (barDockLayout && sharedPreferences.getBoolean("dock_magnification", false)) 36 else 0
         params.y = dockHeight + Utils.dpToPx(context, 8 + lift)
         windowManager.updateViewLayout(label, params)
     }
@@ -737,12 +737,23 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
         return true
     }
 
+    /** The list of an app's windows that a click on its dock icon shows when it has more than one. */
+    private var taskPopup: View? = null
+    private val taskPopupTimeout = Runnable { dismissTaskPopup() }
+    private fun dismissTaskPopup() {
+        val v = taskPopup ?: return
+        taskPopup = null
+        v.removeCallbacks(taskPopupTimeout)
+        try { if (v.isAttachedToWindow) windowManager.removeViewImmediate(v) } catch (_: Exception) {}
+    }
+
     override fun onDockAppClicked(app: DockApp, anchor: View) {
+        dismissTaskPopup()
         if (app.packageName == TERMINAL_KEY) { onTerminalClicked(); return }
         if (minimizeIfInFront(app.packageName)) return
         if (app.tasks.isEmpty()) {
             magnifier.clear(immediate = true)
-            anchor.findViewById<ImageView>(R.id.icon_iv)?.let { magnifier.bounce(it) }
+            if (sharedPreferences.getBoolean("dock_magnification", false)) anchor.findViewById<ImageView>(R.id.icon_iv)?.let { magnifier.bounce(it) }
         }
         windowActions.restoreMinimized(app.packageName)
         val tasks = app.tasks
@@ -764,9 +775,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             anchor.getLocationOnScreen(location)
             layoutParams.x = location[0]
             view.setOnTouchListener { _, event ->
-                if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                    windowManager.removeView(view)
-                }
+                if (event.action == MotionEvent.ACTION_OUTSIDE) dismissTaskPopup()
                 false
             }
             val tasksLv = view.findViewById<ListView>(R.id.tasks_lv)
@@ -775,9 +784,12 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 activityManager.moveTaskToFront(
                     (adapterView.getItemAtPosition(position) as AppTask).id, 0
                 )
-                windowManager.removeView(view)
+                dismissTaskPopup()
             }
             windowManager.addView(view, layoutParams)
+            taskPopup = view
+            // It is only a quick picker: it never stays on screen if nothing is chosen.
+            view.postDelayed(taskPopupTimeout, 6_000)
         } else launchApp(getDefaultLaunchMode(app.packageName), app.packageName)
         if (getDefaultLaunchMode(app.packageName) == "fullscreen") {
             if (isPinned && sharedPreferences.getBoolean("auto_unpin", true)) {
@@ -884,6 +896,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         io.github.mackdex.utils.ServiceHealth.lastEventAt = SystemClock.uptimeMillis()
         watchDesktop(event)
+        if (taskPopup != null && event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && event.packageName != packageName) dismissTaskPopup()
         if (event.packageName == "com.android.systemui" && (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
                     event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED)) checkShade()
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
@@ -2611,7 +2624,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                     magnifier.clear()
                 } else {
                     updateDockLabel(event.rawX.toInt())
-                    if (sharedPreferences.getBoolean("dock_magnification", true))
+                    if (sharedPreferences.getBoolean("dock_magnification", false))
                         magnifier.hover(event.rawX.toInt(), dockIcons())
                 }
             }
@@ -3161,6 +3174,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
     private fun bluetoothIsOn() = Settings.Global.getInt(contentResolver, Settings.Global.BLUETOOTH_ON, 0) == 1
 
     private fun removeAllViews() {
+        dismissTaskPopup()
         // Each window is taken down on its own: a view that is not attached (the app menu while
         // it is closed, for one) throws, and that must not stop the others from being removed.
         fun safely(step: () -> Unit) { try { step() } catch (_: Exception) {} }
