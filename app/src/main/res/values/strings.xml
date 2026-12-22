@@ -980,7 +980,8 @@
     <string name="desktop_mode_dock_failed">MackDex is now the home screen, but the dock could not be started: %1$s</string>
     <string name="desktop_mode_no_other_home">No other home screen app is installed</string>
     <string name="desktop_mode_home_refused">The system refused to change the home screen</string>
-    <string name="meet_title">Meetings</string>
+    <string name="meet_title">Work Mode Meetings</string>
+    <string name="meet_app_label">Work Mode Meetings</string>
     <string name="meet_subtitle">Join from the browser, the way you would on a laptop.</string>
     <string name="meet_join_title">Join with a link</string>
     <string name="meet_join_sub">Opens in %1$s.</string>
@@ -1005,4 +1006,14 @@
     <string name="meet_no_browser">No browser found.</string>
     <string name="meet_need_helper">Needs the MackDex helper (Settings, Advanced, MackDex Helper), or allow Camera and Microphone in the browser\'s App info.</string>
     <string name="meet_av_failed">Could not allow them for %1$s. Allow Camera and Microphone in its App info instead.</string>
+    <string name="meet_incoming_title">Open this meeting?</string>
+    <string name="meet_incoming_sub">%1$s asks to open a meeting link. Work Mode opens it in %2$s, never in an installed meeting app.</string>
+    <string name="meet_open_work">Open in Work Mode (Browser)</string>
+    <string name="meet_cancel">Cancel</string>
+    <string name="meet_direct_title">Open meeting links straight away</string>
+    <string name="meet_direct_text">Skip the question when a meeting link is sent to Work Mode; it goes to the browser at once.</string>
+    <string name="meet_bad_link">That does not look like a meeting link.</string>
+    <string name="meet_blocked_link">Work Mode only opens meeting links (Meet, Teams, Zoom, Discord).</string>
+    <string name="meet_no_browser_card">No web browser is available. Install or enable one (Brave, Chrome, Edge) and try again.</string>
+    <string name="meet_another_app">Another app</string>
 </resources>

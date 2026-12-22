@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added: **Work Mode Meetings** is now its own app (blue camera icon, launcher entry, desktop right-click menu, its own dock/taskbar entry that disappears when closed). It offers to open meeting links (Google Meet, Teams, Zoom, Discord invites only; never general web links) with an "Open in Work Mode (Browser)" sheet drawn in the active layout, and always sends them to the default browser, never to an installed meeting app. A tick box skips the question. Malformed links, non-meeting links and a missing browser are handled with a message instead of a crash.
+
 - Removed: the macOS dock's hover magnification and launch bounce (and their setting). The dock now behaves like the Windows 11, Windows 10 and ChromeOS taskbars: fixed icons, a name label under the pointer, nothing that moves.
 
 - Fixed: on the macOS layout, minimizing, restoring or opening an app could leave the dock icons piled on top of each other for a moment. The dock slid away and back and was measured at the wrong width in between. The macOS dock now stays in place. (Checked on the tablet by screen recording a minimize and restore from the dock icon: no overlap in any frame.)

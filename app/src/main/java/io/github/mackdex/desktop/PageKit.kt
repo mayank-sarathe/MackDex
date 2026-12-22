@@ -31,7 +31,7 @@ class PageKit(private val activity: Activity) {
     val shell = ShellLayout.from(prefs)
     val look: Look = WinStyle(shell).let { win ->
         when (shell) {
-            ShellLayout.BAR_DOCK -> Look(0xFF1E1E1E.toInt(), 0xFF2C2C2E.toInt(), 0, 10, 7, 0xFFFF453A.toInt(), Color.WHITE)
+            ShellLayout.BAR_DOCK -> Look(0xFF1E1E1E.toInt(), 0xFF2C2C2E.toInt(), 0x24FFFFFF, 10, 7, 0xFFFF453A.toInt(), Color.WHITE)
             ShellLayout.CLASSIC -> Look(0xFF1F1F1F.toInt(), 0xFF2D2D2D.toInt(), 0, 0, 0, win.accent, Color.WHITE, flat = true)
             ShellLayout.SHELF -> Look(0xFF202124.toInt(), 0xFF303134.toInt(), 0, 22, 100, win.accent, 0xFF202124.toInt())
             else -> Look(0xFF202020.toInt(), 0xFF2B2B2B.toInt(), 0xFF383838.toInt(), 8, 4, win.accent, Color.BLACK)

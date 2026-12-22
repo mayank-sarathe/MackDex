@@ -237,6 +237,9 @@ object AppUtils {
         return resolveInfo!!.activityInfo.packageName
     }
 
+    /** Stands in for the package of a Work Mode Meetings window, so it is grouped on its own. */
+    const val MEETING_KEY = "io.github.mackdex.meeting"
+
     fun getRunningTasks(
         activityManager: ActivityManager,
         iActivityManager: ActivityManagerWrapper? = null,
@@ -248,6 +251,8 @@ object AppUtils {
         // A task can be listed without a base activity for a moment (while it starts or ends).
         tasksInfo.firstOrNull { it.baseActivity != null }?.let {
             currentApp = it.baseActivity!!.packageName
+            // Work Mode Meetings is its own entry in the dock, apart from MackDex's settings window.
+            if (currentApp == "io.github.mackdex" && it.baseActivity!!.className.endsWith("MeetingActivity")) currentApp = MEETING_KEY
             currentIsTerminal = currentApp == "io.github.mackdex" && it.baseActivity!!.className.endsWith("TerminalActivity")
         }
         val getWindowingModeMethod =
@@ -263,7 +268,7 @@ object AppUtils {
                 ) continue
 
                 //Hack to save Dock settings activity from being excluded
-                if (!(taskInfo.topActivity!!.className == "io.github.mackdex.activities.MainActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.DebugActivity" || taskInfo.baseActivity!!.className.startsWith("io.github.mackdex.activities.") && taskInfo.baseActivity!!.className.endsWith("TerminalActivity")) && taskInfo.topActivity!!.packageName == getCurrentLauncher(
+                if (!(taskInfo.topActivity!!.className == "io.github.mackdex.activities.MainActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.DebugActivity" || taskInfo.topActivity!!.className == "io.github.mackdex.activities.MeetingActivity" || taskInfo.baseActivity!!.className.startsWith("io.github.mackdex.activities.") && taskInfo.baseActivity!!.className.endsWith("TerminalActivity")) && taskInfo.topActivity!!.packageName == getCurrentLauncher(
                         packageManager
                     )
                 ) continue
@@ -281,7 +286,7 @@ object AppUtils {
                         taskInfo.id,
                         packageManager.getActivityInfo(taskInfo.topActivity!!, 0)
                             .loadLabel(packageManager).toString(),
-                        taskInfo.topActivity!!.packageName,
+                        if (taskInfo.baseActivity!!.className.endsWith("MeetingActivity") && taskInfo.topActivity!!.packageName == "io.github.mackdex") MEETING_KEY else taskInfo.topActivity!!.packageName,
                         packageManager.getActivityIcon(taskInfo.topActivity!!),
                         getWindowingModeMethod.invoke(taskInfo) as Int,
                         taskInfo.baseActivity!!.className

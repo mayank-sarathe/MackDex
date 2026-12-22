@@ -30,6 +30,9 @@ class MeetingActivity : AppCompatActivity() {
     private lateinit var kit: PageKit
     private lateinit var column: LinearLayout
     private var note: String? = null
+    /** A meeting link another app sent here, waiting for the user's choice. */
+    private var incoming: Uri? = null
+    private var problem: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,7 +43,32 @@ class MeetingActivity : AppCompatActivity() {
         val (view, col) = kit.page(getString(R.string.meet_title), getString(R.string.meet_subtitle))
         column = col
         setContentView(view)
+        takeIncoming(intent)
         render()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        takeIncoming(intent)
+        render()
+    }
+
+    /** Only meeting links are accepted from other apps; anything else is refused politely, never opened. */
+    private fun takeIncoming(i: Intent?) {
+        incoming = null
+        if (i?.action != Intent.ACTION_VIEW) return
+        val uri = i.data
+        if (uri == null || !isMeetingLink(uri)) {
+            Toast.makeText(this, if (uri == null) R.string.meet_bad_link else R.string.meet_blocked_link, Toast.LENGTH_LONG).show()
+            i.action = null; i.data = null
+            return
+        }
+        if (getSharedPreferences("meet", MODE_PRIVATE).getBoolean("open_direct", false) && defaultBrowser() != null) {
+            i.action = null; i.data = null
+            open(uri.toString()); finish(); return
+        }
+        incoming = uri
     }
 
     override fun onResume() { super.onResume(); render() }
@@ -59,20 +87,38 @@ class MeetingActivity : AppCompatActivity() {
         packageManager.checkPermission(android.Manifest.permission.CAMERA, pkg) == PackageManager.PERMISSION_GRANTED &&
             packageManager.checkPermission(android.Manifest.permission.RECORD_AUDIO, pkg) == PackageManager.PERMISSION_GRANTED
 
+    private fun isMeetingLink(uri: Uri): Boolean {
+        if (uri.scheme != "https" && uri.scheme != "http") return false
+        val h = uri.host?.lowercase() ?: return false
+        return h == "meet.google.com" || h == "teams.microsoft.com" || h == "teams.live.com" ||
+            h == "zoom.us" || h.endsWith(".zoom.us") || h == "discord.gg" ||
+            (h == "discord.com" && (uri.path ?: "").startsWith("/channels"))
+    }
+
+    /** Turns what was typed into an address, or null when it cannot be one. A missing https:// is added. */
+    private fun normalise(raw: String): Uri? {
+        val t = raw.trim()
+        if (t.isEmpty() || t.any { it.isWhitespace() }) return null
+        val u = try { Uri.parse(if (t.contains("://")) t else "https://$t") } catch (_: Exception) { return null }
+        val host = u.host ?: return null
+        return if ((u.scheme == "https" || u.scheme == "http") && host.contains('.')) u else null
+    }
+
     /**
      * Opens [url] in the default browser only. A plain "view" intent lets Android hand a meeting link to the installed Meet,
-     * Teams, Zoom or Discord app (app links), so the intent is aimed at the browser's package.
+     * Teams, Zoom or Discord app (app links), so the intent is aimed at the browser's package. FLAG_ACTIVITY_REQUIRE_NON_BROWSER
+     * is deliberately not used: it does the opposite (it refuses browsers). If there is no browser, a card says so instead
+     * of falling back to a native app.
      */
-    private fun open(url: String) {
+    private fun open(url: String): Boolean {
+        val uri = normalise(url)
+        if (uri == null) { Toast.makeText(this, R.string.meet_bad_link, Toast.LENGTH_SHORT).show(); return false }
         val pkg = defaultBrowser()
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            if (pkg != null) intent.setPackage(pkg)
-            startActivity(intent)
-        } catch (_: Exception) {
-            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            catch (_: Exception) { Toast.makeText(this, R.string.meet_no_browser, Toast.LENGTH_LONG).show() }
-        }
+        if (pkg == null) { problem = getString(R.string.meet_no_browser_card); render(); return false }
+        val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).setPackage(pkg)
+        return try { startActivity(intent); problem = null; true }
+        catch (_: Exception) { problem = getString(R.string.meet_no_browser_card); render(); false }
     }
 
     /** One line of a list: a coloured tile, a name, the address in grey. Tapping opens it. */
@@ -98,6 +144,21 @@ class MeetingActivity : AppCompatActivity() {
         val pkg = defaultBrowser()
         val name = browserLabel(pkg)
 
+        problem?.let { column.addView(kit.step("!", kit.warn, getString(R.string.meet_title), it)) }
+        incoming?.let { uri ->
+            column.addView(kit.card().apply {
+                addView(kit.text(getString(R.string.meet_incoming_title), 17f, bold = true))
+                addView(kit.text(getString(R.string.meet_incoming_sub, getString(R.string.meet_another_app), name), 13.5f, 0xFFB4B4B9.toInt()).apply { setPadding(0, kit.dp(4), 0, kit.dp(8)) })
+                addView(kit.text(uri.host + (uri.path ?: ""), 14f, kit.accent, bold = true).apply { setPadding(0, 0, 0, kit.dp(10)) })
+                addView(kit.buttons(
+                    kit.button(getString(R.string.meet_open_work), true) {
+                        if (open(uri.toString())) { intent.action = null; intent.data = null; incoming = null; finish() }
+                    },
+                    kit.button(getString(R.string.meet_cancel)) { intent.action = null; intent.data = null; incoming = null; finish() }
+                ))
+            })
+        }
+
         column.addView(kit.card().apply {
             addView(kit.text(getString(R.string.meet_join_title), 16f, bold = true))
             addView(kit.text(getString(R.string.meet_join_sub, name), 13.5f, 0xFFB4B4B9.toInt()).apply { setPadding(0, kit.dp(2), 0, kit.dp(10)) })
@@ -107,7 +168,7 @@ class MeetingActivity : AppCompatActivity() {
                 kit.button(getString(R.string.meet_join), true) {
                     val raw = field.text.toString().trim()
                     if (raw.isEmpty()) Toast.makeText(this@MeetingActivity, R.string.meet_link_hint, Toast.LENGTH_SHORT).show()
-                    else open(if (raw.startsWith("http")) raw else "https://$raw")
+                    else open(raw)
                 },
                 kit.button(getString(R.string.meet_paste)) {
                     val cm = getSystemService(android.content.ClipboardManager::class.java)
@@ -140,6 +201,13 @@ class MeetingActivity : AppCompatActivity() {
         column.addView(kit.step("🖥", kit.accent, getString(R.string.meet_desktop_title), getString(R.string.meet_desktop_text)))
         column.addView(kit.step("⎘", kit.accent, getString(R.string.meet_share_title), getString(R.string.meet_share_text)))
         column.addView(kit.step("?", kit.accent, getString(R.string.meet_trouble_title), getString(R.string.meet_trouble_text)))
+        column.addView(android.widget.CheckBox(this).apply {
+            text = getString(R.string.meet_direct_title); setTextColor(0xFFB4B4B9.toInt()); textSize = 13.5f
+            isChecked = getSharedPreferences("meet", MODE_PRIVATE).getBoolean("open_direct", false)
+            setOnCheckedChangeListener { _, on -> getSharedPreferences("meet", MODE_PRIVATE).edit().putBoolean("open_direct", on).apply() }
+            setPadding(kit.dp(6), kit.dp(14), kit.dp(6), 0)
+        })
+        column.addView(kit.text(getString(R.string.meet_direct_text), 12f, 0xFF77777C.toInt()).apply { setPadding(kit.dp(6), 0, kit.dp(6), 0) })
         column.addView(kit.text(getString(R.string.meet_honest), 12.5f, 0xFF77777C.toInt()).apply { setPadding(kit.dp(6), kit.dp(16), kit.dp(6), 0) })
     }
 
