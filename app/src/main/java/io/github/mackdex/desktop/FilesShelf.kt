@@ -348,7 +348,7 @@ class FilesShelf(private val context: Context, private val layout: () -> ShellLa
                 setImageDrawable(app.icon)
                 contentDescription = app.name
                 isClickable = true
-                setOnClickListener { context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { open(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                setOnClickListener { context.packageManager.getLaunchIntentForPackage(app.packageName)?.let { open(io.github.mackdex.workmode.WorkMode.withLayout(context, it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) } }
                 // Press and hold takes it off the favourites.
                 setOnLongClickListener {
                     performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)

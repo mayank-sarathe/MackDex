@@ -24,6 +24,25 @@ object WorkMode {
     const val BROWSER_PACKAGE = "io.github.mackdex.browser"
 
     /**
+     * Extra on every launch of the MackDex Browser: the id of MackDex's active desktop layout (`bar_dock`, `centered`,
+     * `classic` or `shelf`, see [io.github.mackdex.desktop.ShellLayout]). The browser reads it for "Layout style: Automatic".
+     */
+    const val EXTRA_LAYOUT = "io.github.mackdex.extra.LAYOUT"
+
+    /**
+     * Adds [EXTRA_LAYOUT] to [intent] when it is aimed at the MackDex Browser; any other intent is returned untouched.
+     * Strictly additive: a browser that does not know the extra ignores it.
+     */
+    fun withLayout(c: Context, intent: Intent): Intent {
+        val target = intent.component?.packageName ?: intent.`package`
+        if (target == BROWSER_PACKAGE) {
+            val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c)
+            intent.putExtra(EXTRA_LAYOUT, io.github.mackdex.desktop.ShellLayout.from(prefs).id)
+        }
+        return intent
+    }
+
+    /**
      * Where the MackDex Browser APK is downloaded from. Deliberately empty until the browser has a published home:
      * no address is invented. While it is empty the card says so instead of showing a button that goes nowhere.
      */
@@ -46,7 +65,7 @@ object WorkMode {
         when (state(activity)) {
             State.READY -> {
                 val i = (if (link != null) Intent(Intent.ACTION_VIEW, link) else activity.packageManager.getLaunchIntentForPackage(BROWSER_PACKAGE) ?: Intent(Intent.ACTION_MAIN))
-                    .setPackage(BROWSER_PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .setPackage(BROWSER_PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).let { withLayout(activity, it) }
                 try { activity.startActivity(i); onDone(); return true }
                 catch (_: Exception) { Toast.makeText(activity, R.string.wm_start_failed, Toast.LENGTH_LONG).show() }
             }
