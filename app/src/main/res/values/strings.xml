@@ -1030,19 +1030,19 @@
     <string name="meet_check_on">Desktop site is on in %1$s: pages are asked for in their laptop version. Nothing to do.</string>
     <string name="meet_check_off">Desktop site is off in %1$s, so meeting sites may show the phone version. In %1$s open the menu (three dots) and tick Desktop site (Brave: Settings, Appearance, Desktop mode), then check again. Android does not let another app switch it for you.</string>
     <string name="wm_title">Work Mode</string>
-    <string name="wm_pref_browser">MackDex Browser</string>
-    <string name="wm_pref_frames">Let MackDex Browser share the screen</string>
-    <string name="wm_pref_frames_sum">Allows the MackDex Browser (and only it, checked by its signing certificate) to ask MackDex for screen frames for meetings. The browser still asks you each time. Off by default.</string>
+    <string name="wm_pref_browser">Mack Web Browser</string>
+    <string name="wm_pref_frames">Let Mack share the screen</string>
+    <string name="wm_pref_frames_sum">Allows the Mack Web Browser (and only it, checked by its signing certificate) to ask MackDex for screen frames for meetings. The browser still asks you each time. Off by default.</string>
     <string name="wm_status_ready">Installed and verified. Tap to open it.</string>
     <string name="wm_status_untrusted">A package with this name is installed but is not signed with MackDex\'s certificate, so it is not used.</string>
     <string name="wm_status_missing">Not installed. Tap to see how to get it.</string>
-    <string name="wm_card_title">Work Mode needs MackDex Browser</string>
-    <string name="wm_card_body">Work Mode runs in the standalone MackDex Browser, a separate app. It is not installed on this device yet.</string>
-    <string name="wm_card_untrusted">An app called io.github.mackdex.browser is installed, but it is not signed with MackDex\'s certificate, so MackDex will not send it meeting links. Remove it and install the official MackDex Browser.</string>
+    <string name="wm_card_title">Work Mode needs Mack Web Browser</string>
+    <string name="wm_card_body">Work Mode runs in the standalone Mack Web Browser, a separate app. It is not installed on this device yet.</string>
+    <string name="wm_card_untrusted">An app called io.github.mackweb.browser is installed, but it is not signed with MackDex\'s certificate, so MackDex will not send it meeting links. Remove it and install the official Mack Web Browser.</string>
     <string name="wm_card_features">• Desktop mode for meeting sites\n• Privacy shields (ads and trackers)\n• A path for extensions\n• Screen sharing into meetings, through MackDex\'s helper</string>
-    <string name="wm_download">Download MackDex Browser</string>
+    <string name="wm_download">Download Mack Web Browser</string>
     <string name="wm_no_url">The download address is not published yet, so there is nothing to download from here.</string>
     <string name="wm_use_builtin">Use the built-in browser for now</string>
     <string name="wm_not_now">Not now</string>
-    <string name="wm_start_failed">MackDex Browser could not be started.</string>
+    <string name="wm_start_failed">Mack Web Browser could not be started.</string>
 </resources>

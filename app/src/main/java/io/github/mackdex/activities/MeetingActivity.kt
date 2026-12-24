@@ -23,7 +23,7 @@ class MeetingActivity : Activity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
 
     /**
-     * Work Mode goes to the standalone MackDex Browser when it is installed and verified; when it is not, a card
+     * Work Mode goes to the standalone Mack Web Browser when it is installed and verified; when it is not, a card
      * explains how to get it and offers the built-in browser for now. The activity closes when that is settled.
      */
     private fun handle(i: Intent?) {

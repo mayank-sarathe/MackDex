@@ -14,23 +14,23 @@ import io.github.mackdex.R
 import io.github.mackdex.desktop.PageKit
 
 /**
- * Work Mode runs in the standalone MackDex Browser (package [BROWSER_PACKAGE]). This is the one place that knows
+ * Work Mode runs in the standalone Mack Web Browser (package [BROWSER_PACKAGE]). This is the one place that knows
  * whether it is installed, whether it is really ours, and how to hand a link or the Meetings home to it.
  *
  * The browser is only trusted when it is signed with the same certificate as MackDex: a look-alike package with the
  * right name but another key never receives a meeting link.
  */
 object WorkMode {
-    const val BROWSER_PACKAGE = "io.github.mackdex.browser"
+    const val BROWSER_PACKAGE = "io.github.mackweb.browser"
 
     /**
-     * Extra on every launch of the MackDex Browser: the id of MackDex's active desktop layout (`bar_dock`, `centered`,
+     * Extra on every launch of the Mack Web Browser: the id of MackDex's active desktop layout (`bar_dock`, `centered`,
      * `classic` or `shelf`, see [io.github.mackdex.desktop.ShellLayout]). The browser reads it for "Layout style: Automatic".
      */
     const val EXTRA_LAYOUT = "io.github.mackdex.extra.LAYOUT"
 
     /**
-     * Adds [EXTRA_LAYOUT] to [intent] when it is aimed at the MackDex Browser; any other intent is returned untouched.
+     * Adds [EXTRA_LAYOUT] to [intent] when it is aimed at the Mack Web Browser; any other intent is returned untouched.
      * Strictly additive: a browser that does not know the extra ignores it.
      */
     fun withLayout(c: Context, intent: Intent): Intent {
@@ -43,7 +43,7 @@ object WorkMode {
     }
 
     /**
-     * Where the MackDex Browser APK is downloaded from. Deliberately empty until the browser has a published home:
+     * Where the Mack Web Browser APK is downloaded from. Deliberately empty until the browser has a published home:
      * no address is invented. While it is empty the card says so instead of showing a button that goes nowhere.
      */
     const val BROWSER_DOWNLOAD_URL = ""

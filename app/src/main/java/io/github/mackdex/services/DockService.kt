@@ -1761,7 +1761,7 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
                 if (newInstance)
                     launchIntent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
 
-                // The MackDex Browser follows MackDex's active layout (its "Automatic" style).
+                // The Mack Web Browser follows MackDex's active layout (its "Automatic" style).
                 io.github.mackdex.workmode.WorkMode.withLayout(context, launchIntent)
 
                 context.startActivity(launchIntent, options.toBundle())

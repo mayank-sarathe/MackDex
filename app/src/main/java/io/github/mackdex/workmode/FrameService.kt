@@ -15,7 +15,7 @@ import androidx.preference.PreferenceManager
 import io.github.mackdex.privileged.AdbShell
 
 /**
- * Screen frames for the standalone MackDex Browser (see docs/BROWSER_IPC.md for the full contract).
+ * Screen frames for the standalone Mack Web Browser (see docs/BROWSER_IPC.md for the full contract).
  *
  * The browser binds to this service and asks, with [MSG_OPEN], for a stream of the screen. MackDex's helper (the
  * built-in adb engine) runs `screenrecord` and pours raw H.264 (Annex-B) into a pipe whose read end is sent back.
@@ -25,7 +25,7 @@ import io.github.mackdex.privileged.AdbShell
  *     MackDex's own certificate can even bind;
  *  2. the caller: its uid must belong to [WorkMode.BROWSER_PACKAGE] and that package's certificate must equal
  *     MackDex's (checked here on every message; onBind cannot know the caller);
- *  3. the user: Settings > Work Mode > "Let MackDex Browser share the screen" must be on (off by default).
+ *  3. the user: Settings > Work Mode > "Let Mack share the screen" must be on (off by default).
  * One stream at a time. The stream ends when the browser sends [MSG_CLOSE], closes the pipe, or dies.
  */
 class FrameService : Service() {
@@ -67,7 +67,7 @@ class FrameService : Service() {
 
     override fun onDestroy() { endSession(END_CLOSED, notify = false); super.onDestroy() }
 
-    /** The uid belongs to the MackDex Browser package, and that package carries MackDex's certificate. */
+    /** The uid belongs to the Mack Web Browser package, and that package carries MackDex's certificate. */
     private fun callerOk(uid: Int): Boolean {
         val pm = packageManager
         val pkgs = pm.getPackagesForUid(uid) ?: return false

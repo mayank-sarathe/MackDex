@@ -42,7 +42,7 @@ does not work around it. What does work:
 - Present from the service's own Android app for that call, while the browser tab carries on (split screen if you like).
 - Put the file or link in the meeting chat instead.
 - Cast or mirror the tablet to a TV or monitor in the room, if you are presenting to people in the room.
-- **MackDex Browser** (a separate app, where meeting links open when it is installed) can share the screen when you agree: the MackDex helper streams the screen into the page. It asks every time and shows a red banner with Stop while it runs. No sound is shared. Tested on a local page and Jitsi; not yet on Google Meet.
+- **Mack Web Browser** (a separate app, where meeting links open when it is installed) can share the screen when you agree: the MackDex helper streams the screen into the page. It asks every time and shows a red banner with Stop while it runs. No sound is shared. Tested on a local page and Jitsi; not yet on Google Meet.
 - Not tested here: a Linux desktop browser inside a Termux X11 session, which may or may not be able to capture the screen.
 
 ## Troubleshooting
@@ -69,6 +69,6 @@ IT instead of working around it. A short message you can adapt:
 Many companies will approve a device that is enrolled and meets their security requirements.
 
 
-## Standalone MackDex Browser
+## Standalone Mack Web Browser
 
-Work Mode runs in a separate app, MackDex Browser (`io.github.mackdex.browser`, its own repository). MackDex only routes to it: when it is installed and signed with MackDex's certificate, Work Mode and meeting links open there; otherwise a card explains how to get it. Screen sharing goes through a signature-gated service; see [BROWSER_IPC.md](BROWSER_IPC.md).
+Work Mode runs in a separate app, Mack Web Browser (`io.github.mackweb.browser`, its own repository). MackDex only routes to it: when it is installed and signed with MackDex's certificate, Work Mode and meeting links open there; otherwise a card explains how to get it. Screen sharing goes through a signature-gated service; see [BROWSER_IPC.md](BROWSER_IPC.md).

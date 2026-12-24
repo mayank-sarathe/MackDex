@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Changed: the standalone browser is now **Mack Web Browser** (`io.github.mackweb.browser`, repository Mack-Web-Browser). Work Mode, meeting links and the screen-frame service (`FrameService`, still certificate-checked) now target that package. The switch reads "Let Mack share the screen". The IPC names stay in MackDex's namespace (`io.github.mackdex.extra.LAYOUT`, `io.github.mackdex.permission.SCREEN_FRAMES`). The old `io.github.mackdex.browser` is no longer trusted or launched.
 - Fixed: the tray's Bluetooth icon looked greyed out whenever Bluetooth was on but no headset or device was connected. It is now drawn at full strength whenever Bluetooth is on (it is hidden when off).
 - Removed: the embedded Work Mode Browser (a tabbed WebView browser with a blocker, userscripts and screen-share shim, never released). Work Mode now lives in the separate **MackDex Browser** app; MackDex keeps only the routing, the "get it" card and the screen-frame service.
 - Fixed: the screen-frame service could not be bound by the MackDex Browser (the caller check ran where Android reports the system server). The signature permission still keeps other apps out, and every message is checked by the sender's package and certificate.

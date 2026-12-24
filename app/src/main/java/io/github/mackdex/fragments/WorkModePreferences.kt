@@ -4,7 +4,7 @@ import android.os.Bundle
 import io.github.mackdex.R
 import io.github.mackdex.workmode.WorkMode
 
-/** Settings > Work Mode: whether the standalone MackDex Browser is installed, and whether it may ask for screen frames. */
+/** Settings > Work Mode: whether the standalone Mack Web Browser is installed, and whether it may ask for screen frames. */
 class WorkModePreferences : ThemedPreferenceFragment() {
     override fun onCreatePreferences(arg0: Bundle?, arg1: String?) {
         setPreferencesFromResource(R.xml.preferences_work_mode, arg1)
