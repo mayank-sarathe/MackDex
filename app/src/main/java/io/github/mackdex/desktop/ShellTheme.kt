@@ -26,6 +26,13 @@ class ShellTheme private constructor(
     /** How the icon of a main-list row is drawn. */
     enum class Tile { COLOURED_SQUARE, ACCENT_GLYPH, TONAL_CIRCLE }
 
+    /** The colour of a card in this layout, for custom chrome that has to match the settings rows. */
+    val surface: Int get() = card
+    /** Corner radius of a dialog or menu card, in dp (matches the MackDialog styles). */
+    val dialogRadiusDp: Float get() = when (tile) { Tile.COLOURED_SQUARE -> 14f; Tile.TONAL_CIRCLE -> 28f; else -> if (outerRadiusDp == 0f) 0f else 8f }
+    /** A hairline for the edge of a menu card; 0 when the layout draws none. */
+    val hairline: Int get() = if (stroke != 0) stroke else 0x24FFFFFF
+
     fun marginPx(context: Context) = (14 * context.resources.displayMetrics.density).toInt()
     fun gapPx(context: Context) = (gapDp * context.resources.displayMetrics.density).toInt()
 
