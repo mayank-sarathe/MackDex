@@ -60,11 +60,26 @@ class PageKit(private val activity: Activity) {
                 super.onMeasure(MeasureSpec.makeMeasureSpec(minOf(MeasureSpec.getSize(w), dp(680)), MeasureSpec.EXACTLY), h)
             }
         }.apply { addView(column, FrameLayout.LayoutParams(-1, -2)) }
-        val scroll = ScrollView(activity).apply {
+        val scroll = PageScroll(activity).apply {
             setBackgroundColor(look.bg); isFillViewport = true; isVerticalScrollBarEnabled = false
             addView(capped, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_HORIZONTAL))
         }
         return scroll to column
+    }
+
+    /**
+     * A page scroller that opens at the top and stays there until the person scrolls, touches or presses a key.
+     * Android otherwise scrolls a ScrollView to whichever child first takes focus (a button far down the page) and a
+     * page that rebuilds its cards would carry that jump with it.
+     */
+    class PageScroll(activity: Activity) : ScrollView(activity) {
+        private var engaged = false
+        override fun requestChildRectangleOnScreen(child: View, rectangle: android.graphics.Rect, immediate: Boolean) =
+            if (engaged) super.requestChildRectangleOnScreen(child, rectangle, immediate) else false
+        override fun onTouchEvent(ev: android.view.MotionEvent): Boolean { engaged = true; return super.onTouchEvent(ev) }
+        override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean { engaged = true; return super.onInterceptTouchEvent(ev) }
+        override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean { engaged = true; return super.dispatchGenericMotionEvent(ev) }
+        override fun dispatchKeyEvent(ev: android.view.KeyEvent): Boolean { engaged = true; return super.dispatchKeyEvent(ev) }
     }
 
     fun text(s: CharSequence, size: Float, color: Int = Color.WHITE, bold: Boolean = false) = TextView(activity).apply {
