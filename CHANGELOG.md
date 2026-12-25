@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 0.3.10 (2026-12-25)
+
+- Changed: the companion **Mack Web Browser 2.0.3** (`io.github.mackweb.browser`, versionCode 20300) fixes the Google Meet crash loop (Meet asked for on-device speech recognition that Android WebView lacks, so its page was killed every couple of seconds and a Meet link handed over by MackDex looked swallowed). The fix lives in the browser, not here: MackDex only routes the link, and this release was checked against it (Meet, Zoom, Teams, Discord, Zoho Meeting, Webex and Jitsi links all open in Mack, none taken over by another app).
 - Changed: the standalone browser is now **Mack Web Browser** (`io.github.mackweb.browser`, repository Mack-Web-Browser). Work Mode, meeting links and the screen-frame service (`FrameService`, still certificate-checked) now target that package. The switch reads "Let Mack share the screen". The IPC names stay in MackDex's namespace (`io.github.mackdex.extra.LAYOUT`, `io.github.mackdex.permission.SCREEN_FRAMES`). The old `io.github.mackdex.browser` is no longer trusted or launched.
 - Fixed: the tray's Bluetooth icon looked greyed out whenever Bluetooth was on but no headset or device was connected. It is now drawn at full strength whenever Bluetooth is on (it is hidden when off).
 - Changed: dialogs now follow the active desktop layout (rounded for macOS, slightly rounded for Windows 11, square for Windows 10, very round for ChromeOS) on Settings, Helper, Termux and Terminal; the terminal header and menu use the same card colours and hairline as the settings cards instead of their own blue-grey. Pages that scroll no longer ignore Tab or arrow-key focus after they have opened.
