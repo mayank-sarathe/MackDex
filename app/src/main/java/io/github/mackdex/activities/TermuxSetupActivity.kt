@@ -92,6 +92,9 @@ class TermuxSetupActivity : AppCompatActivity() {
     private fun render() {
         if (!::column.isInitialized) return
         // Keep the page title (the first child); only the cards below it are rebuilt.
+        // A rebuild empties and refills the column; keep the reader where they were instead of letting the page jump.
+        val scroller = column.parent?.parent as? ScrollView
+        val keep = scroller?.scrollY ?: 0
         while (column.childCount > 1) column.removeViewAt(1)
         column.addView(text(getString(R.string.termux_intro), 14f, alpha = 0.85f).apply { setPadding(dp(4), dp(2), dp(4), dp(4)) })
         val installed = TermuxBridge.isInstalled(this)
@@ -137,6 +140,7 @@ class TermuxSetupActivity : AppCompatActivity() {
             })
         }
         column.addView(text(getString(R.string.termux_howto), 12.5f, alpha = 0.7f).apply { setPadding(dp(4), dp(16), dp(4), 0) })
+        scroller?.post { scroller.scrollTo(0, keep) }
     }
 
     /** One button: allow, switch on, test. Each step is skipped when it is already done or cannot be done from here. */
