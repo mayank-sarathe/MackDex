@@ -74,8 +74,12 @@ class PageKit(private val activity: Activity) {
      */
     class PageScroll(activity: Activity) : ScrollView(activity) {
         private var engaged = false
+        private var shownAt = 0L
+        override fun onAttachedToWindow() { super.onAttachedToWindow(); shownAt = android.os.SystemClock.uptimeMillis() }
+        // Tab and D-pad moves go through the focus system and may never pass through this view's key handling, so a
+        // short window after the page opens covers the automatic first-focus jump; after it, focus always scrolls.
         override fun requestChildRectangleOnScreen(child: View, rectangle: android.graphics.Rect, immediate: Boolean) =
-            if (engaged) super.requestChildRectangleOnScreen(child, rectangle, immediate) else false
+            if (engaged || android.os.SystemClock.uptimeMillis() - shownAt > 700) super.requestChildRectangleOnScreen(child, rectangle, immediate) else false
         override fun onTouchEvent(ev: android.view.MotionEvent): Boolean { engaged = true; return super.onTouchEvent(ev) }
         override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean { engaged = true; return super.onInterceptTouchEvent(ev) }
         override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean { engaged = true; return super.dispatchGenericMotionEvent(ev) }

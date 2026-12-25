@@ -52,6 +52,7 @@ class HelperActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         delegate.localNightMode = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+        theme.applyStyle(io.github.mackdex.desktop.ShellTheme.current(this).overlay, true)
         title = getString(R.string.helper_title)
         supportActionBar?.hide()
         kit = io.github.mackdex.desktop.PageKit(this)

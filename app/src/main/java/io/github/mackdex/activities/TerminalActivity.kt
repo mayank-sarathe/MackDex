@@ -59,7 +59,9 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
     private fun dp(v: Int) = Utils.dpToPx(this, v)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        delegate.localNightMode = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
         super.onCreate(savedInstanceState)
+        theme.applyStyle(io.github.mackdex.desktop.ShellTheme.current(this).overlay, true)
         title = getString(R.string.terminal)
         supportActionBar?.hide()
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
@@ -254,10 +256,15 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
     private fun termUser() = PreferenceManager.getDefaultSharedPreferences(this).getString("user_name", "")
         .orEmpty().trim().substringBefore(' ').lowercase().replace(Regex("[^a-z0-9._-]"), "").ifEmpty { "user" }
 
+    private val shell by lazy { io.github.mackdex.desktop.ShellTheme.current(this) }
+    /** The menu card: this layout's card colour, corner radius and hairline. */
+    private fun menuCard() = GradientDrawable().apply {
+        setColor(shell.surface); cornerRadius = dp(shell.dialogRadiusDp.toInt().coerceAtMost(16)).toFloat(); setStroke(dp(1), shell.hairline)
+    }
     private fun round(color: Int, r: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(r).toFloat() }
 
     private fun headerButton(label: String, onTap: () -> Unit) = TextView(this).apply {
-        text = label; gravity = Gravity.CENTER; setTextColor(0xFFD7E3E8.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+        text = label; gravity = Gravity.CENTER; setTextColor(0xFFF5F5F7.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
         background = round(0x00000000, 6); isClickable = true; setOnClickListener { onTap() }
     }
 
@@ -289,12 +296,12 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
     /** The header of GNOME-style terminals: new window, the title, search and the menu. */
     private fun buildHeader(): View {
         val bar = FrameLayout(this).apply {
-            setBackgroundColor(if (privileged) 0xFF4A1F24.toInt() else 0xFF232B31.toInt())
+            setBackgroundColor(if (privileged) 0xFF4A1F24.toInt() else shell.surface)
             setPadding(dp(10), headerTop(), dp(10), dp(2))
         }
         bar.addView(headerButton("＋") { newWindow() }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
         titleTv = TextView(this).apply {
-            text = if (privileged) getString(R.string.mackshell_title, hostName()) else termUser() + "@" + hostName() + ":~"; setTextColor(0xFFCFE3EA.toInt())
+            text = if (privileged) getString(R.string.mackshell_title, hostName()) else termUser() + "@" + hostName() + ":~"; setTextColor(0xFFF5F5F7.toInt())
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f); setTypeface(typeface, Typeface.BOLD); maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
         }
@@ -373,22 +380,22 @@ open class TerminalActivity : AppCompatActivity(), TerminalViewClient, TerminalS
     }
 
     private fun menu(anchor: View) {
-        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = round(0xFF1F272C.toInt(), 12); setPadding(dp(14), dp(14), dp(14), dp(10)) }
-        val popup = PopupWindow(card, dp(240), -2, true).apply { elevation = dp(8).toFloat(); setBackgroundDrawable(round(0xFF1F272C.toInt(), 12)) }
-        fun label(t: String) = TextView(this).apply { text = t; setTextColor(0xFFD7E3E8.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f); setPadding(dp(4), dp(9), dp(4), dp(9)) }
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = menuCard(); setPadding(dp(14), dp(14), dp(14), dp(10)) }
+        val popup = PopupWindow(card, dp(240), -2, true).apply { elevation = dp(8).toFloat(); setBackgroundDrawable(menuCard()) }
+        fun label(t: String) = TextView(this).apply { text = t; setTextColor(0xFFF5F5F7.toInt()); setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f); setPadding(dp(4), dp(9), dp(4), dp(9)) }
         fun item(t: String, tap: () -> Unit) = label(t).apply { isClickable = true; setOnClickListener { popup.dismiss(); tap() } }.also { card.addView(it) }
         fun rule() = card.addView(View(this).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(4); bottomMargin = dp(4) })
         val zoomRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val pct = label("$zoom%").apply { gravity = Gravity.CENTER }
-        zoomRow.addView(headerButton("−") { applyZoom(-10, pct) }.apply { background = round(0xFF2B353B.toInt(), 8) }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        zoomRow.addView(headerButton("−") { applyZoom(-10, pct) }.apply { background = round(0x1AFFFFFF, 8) }, LinearLayout.LayoutParams(0, dp(38), 1f))
         zoomRow.addView(pct, LinearLayout.LayoutParams(0, dp(38), 1f))
-        zoomRow.addView(headerButton("＋") { applyZoom(10, pct) }.apply { background = round(0xFF2B353B.toInt(), 8) }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        zoomRow.addView(headerButton("＋") { applyZoom(10, pct) }.apply { background = round(0x1AFFFFFF, 8) }, LinearLayout.LayoutParams(0, dp(38), 1f))
         card.addView(zoomRow); rule()
         item(getString(R.string.terminal_new_window)) { newWindow() }
         item(getString(R.string.mackshell_new)) { startActivity(Intent(this, PrivilegedTerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) }
         item(getString(R.string.terminal_full_screen)) { setFull(true) }
         rule()
-        val ro = CheckBox(this).apply { text = getString(R.string.terminal_read_only); isChecked = readOnly; setTextColor(0xFFD7E3E8.toInt()); setOnCheckedChangeListener { _, on -> readOnly = on } }
+        val ro = CheckBox(this).apply { text = getString(R.string.terminal_read_only); isChecked = readOnly; setTextColor(0xFFF5F5F7.toInt()); setOnCheckedChangeListener { _, on -> readOnly = on } }
         card.addView(ro); rule()
         if (!privileged && io.github.mackdex.utils.ZshSetup.binary(this) != null) item(getString(R.string.omz_menu)) { ohMyZsh() }
         if (!privileged && !termux && io.github.mackdex.termux.TermuxBridge.isInstalled(this)) item(getString(R.string.termux_session_menu)) { startActivity(Intent(this, TermuxTerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)) }
