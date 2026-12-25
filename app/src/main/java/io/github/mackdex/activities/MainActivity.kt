@@ -18,7 +18,7 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.preference.PreferenceManager
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.mackdex.dialogs.MackDialogBuilder
 import io.github.mackdex.R
 import io.github.mackdex.dialogs.DockLayoutDialog
 import io.github.mackdex.dialogs.NotificationPermissionDialog
@@ -106,7 +106,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Shown once, before the permission list: what MackDex asks for and why, and the sideload step. */
     private fun showWelcomeDialog() {
-        val dialog = MaterialAlertDialogBuilder(this)
+        val dialog = MackDialogBuilder(this)
             .setTitle(R.string.permission_intro_title)
             .setMessage(R.string.permission_intro_message)
             .setCancelable(false)
@@ -171,7 +171,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showPermissionsDialog() {
-        val builder = MaterialAlertDialogBuilder(this)
+        val builder = MackDialogBuilder(this)
         builder.setTitle(R.string.manage_permissions)
         val view = layoutInflater.inflate(R.layout.dialog_permissions, null)
         val viewSwitcher = view.findViewById<ViewSwitcher>(R.id.permissions_view_switcher)
@@ -269,7 +269,7 @@ class MainActivity : AppCompatActivity() {
                     report.failed.forEach { appendLine("• " + it.describeFailure()) }
                     if (!report.freeformEnabled) appendLine("• " + getString(R.string.shizuku_freeform_not_applied))
                 }
-                MaterialAlertDialogBuilder(this@MainActivity)
+                MackDialogBuilder(this@MainActivity)
                     .setTitle(R.string.shizuku_setup_partial)
                     .setMessage(details.trim())
                     .setPositiveButton(R.string.ok, null)
@@ -333,7 +333,7 @@ class MainActivity : AppCompatActivity() {
         grantMethod: KFunction0<Unit>?,
         granted: Boolean
     ) {
-        val dialogBuilder = MaterialAlertDialogBuilder(this)
+        val dialogBuilder = MackDialogBuilder(this)
         dialogBuilder.setTitle(permission)
         dialogBuilder.setMessage(description)
         if (!granted)
@@ -343,7 +343,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAccessibilityDialog() {
-        val dialogBuilder = MaterialAlertDialogBuilder(this)
+        val dialogBuilder = MackDialogBuilder(this)
         dialogBuilder.setTitle(R.string.accessibility_service)
         dialogBuilder.setMessage(R.string.accessibility_service_desc)
         if (DeviceUtils.hasWriteSettingsPermission(this)) {

@@ -16,7 +16,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.mackdex.dialogs.MackDialogBuilder
 import io.github.mackdex.R
 import io.github.mackdex.privileged.AdbShell
 import io.github.mackdex.termux.TermuxBridge
@@ -161,7 +161,7 @@ class TermuxSetupActivity : AppCompatActivity() {
     }
 
     private fun removeAccess() {
-        MaterialAlertDialogBuilder(this).setTitle(R.string.termux_remove).setMessage(R.string.termux_remove_msg)
+        MackDialogBuilder(this).setTitle(R.string.termux_remove).setMessage(R.string.termux_remove_msg)
             .setPositiveButton(R.string.termux_remove) { _, _ ->
                 scope.launch {
                     val off = withContext(Dispatchers.IO) { io.github.mackdex.termux.BridgeServer.disable(applicationContext); TermuxBridge.disableExternalApps() }
@@ -182,7 +182,7 @@ class TermuxSetupActivity : AppCompatActivity() {
                 extResult = getString(R.string.termux_ext_done); render()
             } else {
                 val cmd = TermuxBridge.ENABLE_COMMAND
-                MaterialAlertDialogBuilder(this@TermuxSetupActivity).setTitle(R.string.termux_ext_manual_title)
+                MackDialogBuilder(this@TermuxSetupActivity).setTitle(R.string.termux_ext_manual_title)
                     .setMessage(getString(R.string.termux_ext_manual, cmd))
                     .setPositiveButton(android.R.string.ok, null)
                     .setNeutralButton(R.string.termux_copy) { _, _ ->

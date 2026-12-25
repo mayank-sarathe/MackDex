@@ -4,7 +4,7 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import androidx.preference.Preference
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.mackdex.dialogs.MackDialogBuilder
 import com.google.android.material.slider.Slider
 import io.github.mackdex.R
 
@@ -12,7 +12,7 @@ class SliderPreference(private val context: Context, attrs: AttributeSet?) : Pre
     private lateinit var listener: OnDialogShownListener
      lateinit var slider: Slider
     override fun onClick() {
-        val dialog = MaterialAlertDialogBuilder(context)
+        val dialog = MackDialogBuilder(context)
         dialog.setTitle(title)
         val view = LayoutInflater.from(context).inflate(R.layout.preference_slider, null)
         slider = view.findViewById(R.id.preference_slider)

@@ -15,7 +15,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.mackdex.dialogs.MackDialogBuilder
 import io.github.mackdex.R
 import io.github.mackdex.engine.Engine
 import io.github.mackdex.engine.SelfCheck
@@ -120,7 +120,7 @@ class HelperActivity : AppCompatActivity() {
         card.addView(label(R.string.helper_computer_title, 18f, bold = true))
         card.addView(label(R.string.helper_computer_text, 14f, alpha = 0.8f))
         card.addView(button(R.string.helper_view_command) {
-            MaterialAlertDialogBuilder(this)
+            MackDialogBuilder(this)
                 .setTitle(R.string.helper_view_command)
                 .setMessage(computerCommands())
                 .setPositiveButton(android.R.string.ok, null)
@@ -168,7 +168,7 @@ class HelperActivity : AppCompatActivity() {
 
     /** The code box is a notification, so the app's notifications must be on (this is not "Notification access"). */
     private fun showNotificationsOff() {
-        MaterialAlertDialogBuilder(this).setMessage(R.string.pair_notifications_denied)
+        MackDialogBuilder(this).setMessage(R.string.pair_notifications_denied)
             .setPositiveButton(R.string.open_notification_settings) { _, _ ->
                 startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
             }
@@ -186,7 +186,7 @@ class HelperActivity : AppCompatActivity() {
         if (starting) return
         starting = true
         val log = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 13f; setPadding(dp(24), dp(8), dp(24), dp(8)) }
-        val dialog = MaterialAlertDialogBuilder(this).setTitle(R.string.helper_starter).setView(ScrollView(this).apply { addView(log) }).setCancelable(false).create()
+        val dialog = MackDialogBuilder(this).setTitle(R.string.helper_starter).setView(ScrollView(this).apply { addView(log) }).setCancelable(false).create()
         dialog.show()
         fun line(s: String) = scope.launch { log.append(s + "\n") }
         scope.launch {
@@ -211,7 +211,7 @@ class HelperActivity : AppCompatActivity() {
     private fun runCheck() {
         scope.launch {
             val items = withContext(Dispatchers.IO) { SelfCheck.run(this@HelperActivity) }
-            MaterialAlertDialogBuilder(this@HelperActivity)
+            MackDialogBuilder(this@HelperActivity)
                 .setTitle(R.string.helper_check)
                 .setMessage(items.joinToString("\n") { (if (it.ok) "✓ " else "✗ ") + it.name + " — " + it.detail })
                 .setPositiveButton(android.R.string.ok, null).show()

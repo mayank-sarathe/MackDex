@@ -9,7 +9,7 @@ import android.content.pm.ResolveInfo
 import android.util.AttributeSet
 import androidx.preference.Preference
 import androidx.preference.PreferenceManager
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.mackdex.dialogs.MackDialogBuilder
 import io.github.mackdex.R
 import io.github.mackdex.utils.AppUtils
 import androidx.core.content.edit
@@ -78,7 +78,7 @@ class IconPackPreference(private val context: Context, attrs: AttributeSet?) : P
         }
         val cleanedNameList: Set<String> = LinkedHashSet(iconNameList)
         val newNameList = cleanedNameList.toTypedArray<String>()
-        val dialog = MaterialAlertDialogBuilder(context)
+        val dialog = MackDialogBuilder(context)
         dialog.setTitle(R.string.icon_pack)
         dialog.setItems(
             newNameList

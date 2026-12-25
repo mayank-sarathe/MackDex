@@ -6,7 +6,7 @@ import androidx.core.content.edit
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.mackdex.dialogs.MackDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.slider.LabelFormatter
 import io.github.mackdex.R
@@ -75,7 +75,7 @@ class DockPreferences : ThemedPreferenceFragment() {
     private fun showAutopinDialog(context: Context) {
         val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
         val editor = sharedPreferences.edit()
-        val dialogBuilder = MaterialAlertDialogBuilder(context)
+        val dialogBuilder = MackDialogBuilder(context)
         dialogBuilder.setTitle(R.string.auto_pin_summary)
         val view = layoutInflater.inflate(R.layout.dialog_auto_pin, null)
         val startupSwitch = view.findViewById<MaterialSwitch>(R.id.pin_startup_switch)

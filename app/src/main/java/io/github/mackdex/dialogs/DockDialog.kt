@@ -7,11 +7,10 @@ import android.view.WindowManager
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.preference.PreferenceManager
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.mackdex.R
 import io.github.mackdex.utils.ColorUtils
 
-class DockDialog(context: Context, val asOverlay: Boolean = false) : MaterialAlertDialogBuilder(
+class DockDialog(context: Context, val asOverlay: Boolean = false) : MackDialogBuilder(
     context,
     if (asOverlay) R.style.AppTheme_Dock_Dialog else R.style.MaterialAlertDialog_Material3
 ) {

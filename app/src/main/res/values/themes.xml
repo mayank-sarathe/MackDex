@@ -61,6 +61,7 @@
         <item name="dialogCornerRadius">28dp</item>
         <item name="cornerFamily">rounded</item>
         <item name="android:colorBackground">?attr/colorSurface</item>
+        <item name="android:windowBackground">@drawable/mack_dialog_background</item>
         <item name="android:layout" tools:ignore="PrivateResource">@layout/m3_alert_dialog</item>
     </style>
 
@@ -72,6 +73,7 @@
         <item name="shapeAppearance">@style/ShapeAppearance.Mack.Dialog.Mac</item>
     </style>
     <style name="MackDialog.Mac" parent="DialogTheme">
+        <item name="dialogCornerRadius">14dp</item>
         <item name="alertDialogStyle">@style/MaterialAlertDialog.Mack.Mac</item>
     </style>
     <style name="ShapeAppearance.Mack.Dialog.Win11" parent="">
@@ -82,6 +84,7 @@
         <item name="shapeAppearance">@style/ShapeAppearance.Mack.Dialog.Win11</item>
     </style>
     <style name="MackDialog.Win11" parent="DialogTheme">
+        <item name="dialogCornerRadius">8dp</item>
         <item name="alertDialogStyle">@style/MaterialAlertDialog.Mack.Win11</item>
     </style>
     <style name="ShapeAppearance.Mack.Dialog.Win10" parent="">
@@ -92,6 +95,7 @@
         <item name="shapeAppearance">@style/ShapeAppearance.Mack.Dialog.Win10</item>
     </style>
     <style name="MackDialog.Win10" parent="DialogTheme">
+        <item name="dialogCornerRadius">0dp</item>
         <item name="alertDialogStyle">@style/MaterialAlertDialog.Mack.Win10</item>
     </style>
     <style name="ShapeAppearance.Mack.Dialog.ChromeOS" parent="">
@@ -102,6 +106,7 @@
         <item name="shapeAppearance">@style/ShapeAppearance.Mack.Dialog.ChromeOS</item>
     </style>
     <style name="MackDialog.ChromeOS" parent="DialogTheme">
+        <item name="dialogCornerRadius">28dp</item>
         <item name="alertDialogStyle">@style/MaterialAlertDialog.Mack.ChromeOS</item>
     </style>
 
@@ -115,6 +120,7 @@
 
     <style name="ShellOverlay.Mac" parent="">
         <item name="materialAlertDialogTheme">@style/MackDialog.Mac</item>
+        <item name="alertDialogTheme">@style/MackDialog.Mac</item>
         <item name="colorPrimary">#0A84FF</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">#0A4D99</item>
@@ -132,6 +138,7 @@
     </style>
     <style name="ShellOverlay.Win11" parent="">
         <item name="materialAlertDialogTheme">@style/MackDialog.Win11</item>
+        <item name="alertDialogTheme">@style/MackDialog.Win11</item>
         <item name="colorPrimary">#4CC2FF</item>
         <item name="colorOnPrimary">#00131F</item>
         <item name="colorPrimaryContainer">#0F4C6B</item>
@@ -149,6 +156,7 @@
     </style>
     <style name="ShellOverlay.Win10" parent="">
         <item name="materialAlertDialogTheme">@style/MackDialog.Win10</item>
+        <item name="alertDialogTheme">@style/MackDialog.Win10</item>
         <item name="colorPrimary">#0078D7</item>
         <item name="colorOnPrimary">#FFFFFF</item>
         <item name="colorPrimaryContainer">#004A86</item>
@@ -166,6 +174,7 @@
     </style>
     <style name="ShellOverlay.ChromeOS" parent="">
         <item name="materialAlertDialogTheme">@style/MackDialog.ChromeOS</item>
+        <item name="alertDialogTheme">@style/MackDialog.ChromeOS</item>
         <item name="colorPrimary">#8AB4F8</item>
         <item name="colorOnPrimary">#062E6F</item>
         <item name="colorPrimaryContainer">#2B4A7C</item>

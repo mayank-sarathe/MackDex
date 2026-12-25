@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fixed: the list dialogs on the settings pages (Interface size, Buttons for floating windows and the like) now take the corner shape of the active layout, like the other dialogs: 14dp on macOS, 8dp on Windows 11, square on Windows 10, 28dp on ChromeOS. They used to stay rounded on every layout.
+- New: every dialog now has a thin one-pixel outline in the layout's outline colour, with the layout's corner shape. It is drawn by one shared dialog builder (MackDialogBuilder) and the dialog theme, so new dialogs get it without extra code.
+- Fixed: turning "Traffic-light window buttons" on or off now redraws the macOS bar at once, instead of after the next layout change.
+- Fixed: macOS Launchpad now closes with Esc, with Back, and with a tap on its empty backdrop, as well as with its dock icon. Taps on apps, the search field and page swipes work as before.
+
 ## 0.3.10 (2026-12-25)
 
 - Changed: the companion **Mack Web Browser 2.0.3** (`io.github.mackweb.browser`, versionCode 20300) fixes the Google Meet crash loop (Meet asked for on-device speech recognition that Android WebView lacks, so its page was killed every couple of seconds and a Meet link handed over by MackDex looked swallowed). The fix lives in the browser, not here: MackDex only routes the link, and this release was checked against it (Meet, Zoom, Teams, Discord, Zoho Meeting, Webex and Jitsi links all open in Mack, none taken over by another app).

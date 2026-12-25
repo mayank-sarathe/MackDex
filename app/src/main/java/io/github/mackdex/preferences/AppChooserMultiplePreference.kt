@@ -11,7 +11,7 @@ import android.widget.ImageView
 import android.widget.ListView
 import android.widget.TextView
 import androidx.preference.Preference
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.mackdex.dialogs.MackDialogBuilder
 import io.github.mackdex.R
 import io.github.mackdex.models.App
 import io.github.mackdex.utils.AppUtils
@@ -29,7 +29,7 @@ class AppChooserMultiplePreference(private val context: Context, attrs: Attribut
         val savedApps = sharedPreferences!!.getStringSet(key, emptySet())!!
         val adapter = AppAdapter(context, apps.sortedWith(compareByDescending { savedApps.contains(it.packageName) }), savedApps.toList())
 
-        val dialogBuilder = MaterialAlertDialogBuilder(context)
+        val dialogBuilder = MackDialogBuilder(context)
         dialogBuilder.setTitle(R.string.choose_apps)
         val view = LayoutInflater.from(context).inflate(R.layout.app_chooser_list, null)
         val listView: ListView = view.findViewById(R.id.app_chooser_lv)
