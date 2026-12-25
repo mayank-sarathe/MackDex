@@ -17,7 +17,7 @@ import androidx.preference.Preference
 import kotlinx.coroutines.launch
 import androidx.preference.PreferenceFragmentCompat
 import com.google.android.material.button.MaterialButtonToggleGroup
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.mackdex.dialogs.MackDialogBuilder
 import com.google.android.material.slider.Slider
 import com.google.android.material.textfield.TextInputEditText
 import io.github.mackdex.R
@@ -104,7 +104,7 @@ class AppearancePreferences : ThemedPreferenceFragment() {
     }
 
     private fun showColorPickerDialog(context: Context) {
-        val dialog = MaterialAlertDialogBuilder(context)
+        val dialog = MackDialogBuilder(context)
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_color_picker, null)
         val colorPreview = view.findViewById<View>(R.id.color_preview)
         val colorHexEt = view.findViewById<TextInputEditText>(R.id.color_hex_et)

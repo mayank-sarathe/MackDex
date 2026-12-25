@@ -3,7 +3,7 @@ package io.github.mackdex.activities
 import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.mackdex.dialogs.MackDialogBuilder
 import io.github.mackdex.R
 import io.github.mackdex.utils.Utils
 
@@ -11,7 +11,7 @@ import io.github.mackdex.utils.Utils
 class DebugActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val dialog = MaterialAlertDialogBuilder(this)
+        val dialog = MackDialogBuilder(this)
         dialog.setTitle(R.string.something_wrong)
         val report = intent.getStringExtra("report")!!
         dialog.setMessage(report)

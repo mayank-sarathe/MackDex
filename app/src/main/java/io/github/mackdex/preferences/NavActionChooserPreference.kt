@@ -5,7 +5,7 @@ import android.util.AttributeSet
 import androidx.preference.Preference
 import androidx.preference.PreferenceViewHolder
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.mackdex.dialogs.MackDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import io.github.mackdex.R
 import androidx.core.content.edit
@@ -37,7 +37,7 @@ class NavActionChooserPreference(private val context: Context, attrs: AttributeS
     }
 
     fun setAction() {
-        val dialogBuilder = MaterialAlertDialogBuilder(context)
+        val dialogBuilder = MackDialogBuilder(context)
         dialogBuilder.setTitle(R.string.long_press_action)
         val item = NAV_LONG_ACTIONS.indexOf(getAction())
         dialogBuilder.setSingleChoiceItems(

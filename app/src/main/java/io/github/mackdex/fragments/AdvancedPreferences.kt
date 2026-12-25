@@ -14,7 +14,7 @@ import androidx.preference.EditTextPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.mackdex.dialogs.MackDialogBuilder
 import com.google.android.material.slider.LabelFormatter
 import io.github.mackdex.R
 import io.github.mackdex.preferences.SliderPreference
@@ -146,7 +146,7 @@ class AdvancedPreferences : ThemedPreferenceFragment() {
     }
 
     private fun showDisplaySizeDialog(context: Context) {
-        val dialog = MaterialAlertDialogBuilder(context)
+        val dialog = MackDialogBuilder(context)
         dialog.setTitle(R.string.custom_display_size_title)
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_display_size, null)
         val contentEt = view.findViewById<EditText>(R.id.display_size_et)
@@ -167,7 +167,7 @@ class AdvancedPreferences : ThemedPreferenceFragment() {
     }
 
     private fun showIBDialog(context: Context) {
-        val dialog = MaterialAlertDialogBuilder(context)
+        val dialog = MackDialogBuilder(context)
         dialog.setTitle(R.string.icon_blacklist)
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_icon_blacklist, null)
         val contentEt = view.findViewById<EditText>(R.id.icon_blacklist_et)
@@ -184,7 +184,7 @@ class AdvancedPreferences : ThemedPreferenceFragment() {
     }
 
     private fun showRebootDialog(context: Context, softReboot: Boolean) {
-        val dialog = MaterialAlertDialogBuilder(context)
+        val dialog = MackDialogBuilder(context)
         dialog.setTitle(getString(R.string.reboot_required_title))
         dialog.setMessage(getString(R.string.reboot_required_text))
         dialog.setPositiveButton(getString(R.string.ok)) { _, _ ->

@@ -9,7 +9,7 @@ import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.preference.Preference
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.mackdex.dialogs.MackDialogBuilder
 import io.github.mackdex.R
 import io.github.mackdex.models.App
 import io.github.mackdex.utils.AppUtils
@@ -28,7 +28,7 @@ class AppChooserPreference(private val context: Context, attrs: AttributeSet?) :
     }
 
     override fun onClick() {
-        val dialog = MaterialAlertDialogBuilder(context)
+        val dialog = MackDialogBuilder(context)
         dialog.setTitle(R.string.choose_app)
         val apps = AppUtils.getInstalledApps(context)
         dialog.setAdapter(AppAdapter(context, apps)) { _, position ->
