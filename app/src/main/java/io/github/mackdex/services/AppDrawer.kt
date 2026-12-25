@@ -404,6 +404,12 @@ class AppDrawer(
                     openFolder = null
                     render()
                     return@setOnKeyListener true
+                } else if ((code == KeyEvent.KEYCODE_ESCAPE || code == KeyEvent.KEYCODE_BACK) && host.barDockLayout) {
+                    // Launchpad: Esc and Back step out one level at a time (folder, then search text), then close it.
+                    if (openFolder != null && searchEt.text.isEmpty()) { openFolder = null; render() }
+                    else if (searchEt.text.isNotEmpty()) searchEt.setText("")
+                    else host.hideAppMenu()
+                    return@setOnKeyListener true
                 } else if (code == KeyEvent.KEYCODE_ENTER && searchEt.text.toString().length > 1) {
                     try {
                         host.launchApp(
@@ -437,11 +443,37 @@ class AppDrawer(
         update()
 
         //TODO: Filter app button menu click only
+        // Launchpad fills the screen, so a tap on its empty backdrop closes it. Taps on an app, the search
+        // field or a page swipe are consumed by those views first; only the empty space ends up here.
+        appsGv.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+            private val taps = android.view.GestureDetector(context, object : android.view.GestureDetector.SimpleOnGestureListener() {
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
+                    if (host.barDockLayout && host.launchpad.pagedMode && !onApp(e)) host.hideAppMenu()
+                    return false
+                }
+            })
+
+            /** True when the finger is on an app or folder icon of the page in view. */
+            private fun onApp(e: MotionEvent): Boolean {
+                val page = appsGv.findChildViewUnder(e.x, e.y) as? RecyclerView ?: return false
+                return page.findChildViewUnder(e.x - page.left, e.y - page.top) != null
+            }
+
+            override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                taps.onTouchEvent(e)
+                return false
+            }
+        })
         appMenu!!.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_OUTSIDE
                 && (event.y < appMenu!!.measuredHeight || event.x > appMenu!!.measuredWidth)
             ) {
                 host.hideAppMenu()
+            }
+            if (host.barDockLayout) {
+                // Empty space outside the grid (around the search field, beside the page dots).
+                if (event.action == MotionEvent.ACTION_UP) host.hideAppMenu()
+                return@setOnTouchListener event.action == MotionEvent.ACTION_DOWN || event.action == MotionEvent.ACTION_UP
             }
             false
         }

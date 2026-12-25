@@ -1886,7 +1886,8 @@ class DockService : AccessibilityService(), OnSharedPreferenceChangeListener, On
             return
         // Before the dock is first built, or after it failed to rebuild, there are no views to update.
         if (serviceStopped || dock == null || !::context.isInitialized) return
-        if (preference == "shell_layout" || preference == io.github.mackdex.utils.ScreenScale.PREF || preference == io.github.mackdex.utils.ScreenScale.PERCENT_PREF)
+        // "mac_window_buttons" swaps the bar's button set (traffic lights or minus/square/cross), which is built with the bar.
+        if (preference == "shell_layout" || preference == "mac_window_buttons" || preference == io.github.mackdex.utils.ScreenScale.PREF || preference == io.github.mackdex.utils.ScreenScale.PERCENT_PREF)
             restartUI()
         else if (preference.startsWith("theme"))
             applyTheme()
