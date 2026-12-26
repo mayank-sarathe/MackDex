@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="https://github.com/mayank-sarathe/MackDex"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=GITHUB&message=STAR&color=24292f&logo=github&logoColor=white" alt="Star MackDex on GitHub"></a>
-  <a href="https://discord.gg/jEbw6UYEkN"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=DISCORD&message=JOIN&color=5865F2&logo=discord&logoColor=white" alt="Join the MackDex Discord"></a>
+  <a href="https://discord.gg/8YBNjNqHh2"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=DISCORD&message=JOIN&color=5865F2&logo=discord&logoColor=white" alt="Join the MackDex Discord"></a>
   <a href="https://www.instagram.com/dynamic_mack"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=INSTAGRAM&message=FOLLOW&color=E4405F&logo=instagram&logoColor=white" alt="Follow on Instagram"></a>
   <a href="https://www.linkedin.com/in/mayank-sarathe"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=LINKEDIN&message=FOLLOW&color=0A66C2&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yMC40NDcgMjAuNDUyaC0zLjU1NHYtNS41NjljMC0xLjMyOC0uMDI3LTMuMDM3LTEuODUyLTMuMDM3LTEuODUzIDAtMi4xMzYgMS40NDUtMi4xMzYgMi45Mzl2NS42NjdIOS4zNTFWOWgzLjQxNHYxLjU2MWguMDQ2Yy40NzctLjkgMS42MzctMS44NSAzLjM3LTEuODUgMy42MDEgMCA0LjI2NyAyLjM3IDQuMjY3IDUuNDU1djYuMjg2ek01LjMzNyA3LjQzM2MtMS4xNDQgMC0yLjA2My0uOTI2LTIuMDYzLTIuMDY1IDAtMS4xMzguOTItMi4wNjMgMi4wNjMtMi4wNjMgMS4xNCAwIDIuMDY0LjkyNSAyLjA2NCAyLjA2MyAwIDEuMTM5LS45MjUgMi4wNjUtMi4wNjQgMi4wNjV6bTEuNzgyIDEzLjAxOUgzLjU1NVY5aDMuNTY0djExLjQ1MnpNMjIuMjI1IDBIMS43NzFDLjc5MiAwIDAgLjc3NCAwIDEuNzI5djIwLjU0MkMwIDIzLjIyNy43OTIgMjQgMS43NzEgMjRoMjAuNDUxQzIzLjIgMjQgMjQgMjMuMjI3IDI0IDIyLjI3MVYxLjcyOUMyNCAuNzc0IDIzLjIgMCAyMi4yMjIgMGguMDAzeiIvPjwvc3ZnPg%3D%3D" alt="Follow on LinkedIn"></a>
   <a href="#support-mackdex"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=SUPPORT&message=MACKDEX&color=FF3B30&logo=githubsponsors&logoColor=white" alt="Support MackDex"></a>
@@ -27,7 +27,7 @@
   <a href="https://github.com/mayank-sarathe/MackDex/releases">Download</a> ·
   <a href="#install-in-five-minutes">Install guide</a> ·
   <a href="#the-four-desktops">Screenshots</a> ·
-  <a href="https://discord.gg/jEbw6UYEkN">Discord</a> ·
+  <a href="https://discord.gg/8YBNjNqHh2">Discord</a> ·
   <a href="#support-mackdex">Support</a> ·
   <a href="#about-the-developer">About</a> ·
   <a href="#documents">Documents</a> ·
@@ -78,7 +78,7 @@ It also suits people who already own a tablet and want it to behave like a lapto
 
 MackDex is designed, written, tested and released by **Mayank Sarathe**, an independent Android developer. He also makes [Mack Web Browser](https://github.com/mayank-sarathe/Mack-Web-Browser), the desktop-class browser that works with MackDex, and [VisionPath](https://github.com/mayank-sarathe/VisionPath-Showcase), a low-cost smart cane for blind and low-vision people.
 
-[GitHub](https://github.com/mayank-sarathe) · [Instagram @dynamic_mack](https://www.instagram.com/dynamic_mack) · [LinkedIn](https://www.linkedin.com/in/mayank-sarathe) · [Discord](https://discord.gg/jEbw6UYEkN)
+[GitHub](https://github.com/mayank-sarathe) · [Instagram @dynamic_mack](https://www.instagram.com/dynamic_mack) · [LinkedIn](https://www.linkedin.com/in/mayank-sarathe) · [Discord](https://discord.gg/8YBNjNqHh2)
 
 </td>
 </tr>
@@ -194,7 +194,7 @@ If your phone supports a separate desktop display, you can also use that. MackDe
 - Redmi Pad Pro 5G, Android 16, HyperOS 3, 2560 x 1600 screen (main test device).
 - Samsung Galaxy S24, One UI, phone screen (landscape desktop mode, taskbars, navigation).
 
-MackDex also has a standard-Android path for everything that was first built for the Xiaomi tablet (navigation style, window sizing, setup hints, file manager lookup), so Pixel, Motorola, Nothing, OnePlus, Samsung, Realme, Oppo and custom ROM devices on Android 11 or newer are meant to work. That path has not been tried on those devices yet. If you try one, please tell us on [Discord](https://discord.gg/jEbw6UYEkN) or in an [issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose).
+MackDex also has a standard-Android path for everything that was first built for the Xiaomi tablet (navigation style, window sizing, setup hints, file manager lookup), so Pixel, Motorola, Nothing, OnePlus, Samsung, Realme, Oppo and custom ROM devices on Android 11 or newer are meant to work. That path has not been tried on those devices yet. If you try one, please tell us on [Discord](https://discord.gg/8YBNjNqHh2) or in an [issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose).
 
 Known limits:
 - Android apps do not expose menus, so the macOS global menus offer the actions that work for any app.
@@ -222,7 +222,7 @@ The APK is written to `app/build/outputs/apk/debug/`.
 MackDex is free, open source and built by one person, and it grows only when people use it, share it and back it. If it makes your tablet or phone better, this is the best way to help:
 
 - **Star the project** on [GitHub](https://github.com/mayank-sarathe/MackDex). It is the simplest way for others to find it.
-- **Join the Dynamic Mack Discord** and say hello: [discord.gg/jEbw6UYEkN](https://discord.gg/jEbw6UYEkN).
+- **Join the Dynamic Mack Discord** and say hello: [discord.gg/8YBNjNqHh2](https://discord.gg/8YBNjNqHh2).
 - **Tell a friend**, or show your desktop in the Discord. Screenshots are very welcome.
 - **Test on your device** (any brand) and report what works and what does not.
 - **Follow** [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe).
@@ -492,7 +492,7 @@ The plan is in [ROADMAP.md](ROADMAP.md). Bug reports and device test results fro
 
 ## Community and contact
 
-- **Discord:** the Dynamic Mack community, [discord.gg/jEbw6UYEkN](https://discord.gg/jEbw6UYEkN): help, ideas, testing on other devices, and release news.
+- **Discord:** the Dynamic Mack community, [discord.gg/8YBNjNqHh2](https://discord.gg/8YBNjNqHh2): help, ideas, testing on other devices, and release news.
 - **Bugs and ideas:** [open an issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose), or use Contact inside MackDex, which opens the same form.
 - **Contributing:** read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 - **Developer:** see [About the developer](#about-the-developer).
