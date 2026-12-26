@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.3.12 (2026-12-26)
+
+- New: the Donate button inside MackDex (Support page and About) now opens GitHub Sponsors. It is always optional and never unlocks anything.
+- New: the README and the repository's Sponsor button now list both GitHub Sponsors and the Razorpay UPI/card link, and the README has an About the developer card.
+
 ## 0.3.11 (2026-12-25)
 
 - Fixed: the list dialogs on the settings pages (Interface size, Buttons for floating windows and the like) now take the corner shape of the active layout, like the other dialogs: 14dp on macOS, 8dp on Windows 11, square on Windows 10, 28dp on ChromeOS. They used to stay rounded on every layout.
