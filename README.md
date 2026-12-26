@@ -41,6 +41,8 @@
 
 ---
 
+<p align="center"><img src="docs/readme/sec_why.webp" alt="Why MackDex. A desktop on the device you already own." width="100%"></p>
+
 ## Why MackDex
 
 A laptop is a lot of money. A phone is something almost everyone already has.
@@ -93,6 +95,8 @@ MackDex controls windows through Android's own debug link (the one `adb` uses), 
 - **You can turn that off.** Settings, Advanced, "Keep window control when Wi-Fi is off". With it off the port is not opened, and window control stops whenever Wi-Fi or Wireless debugging drops.
 - **The key stays on the device.** The key the tablet trusts for MackDex is stored in the app's private storage and is left out of backups and device transfers.
 - **MackDex checks who it is talking to as far as Android allows.** It only uses the plain debug port when Android itself reports that the debug daemon is listening there, and it ignores Wireless debugging services announced by other devices on the network.
+
+<p align="center"><img src="docs/readme/sec_install.webp" alt="Install in five minutes." width="100%"></p>
 
 ## Install in five minutes
 
@@ -155,6 +159,8 @@ If your phone supports a separate desktop display, you can also use that. MackDe
 
 ---
 
+<p align="center"><img src="docs/readme/sec_status.webp" alt="Where it stands today. What works today, and what does not yet." width="100%"></p>
+
 ## Tested on
 
 - Redmi Pad Pro 5G, Android 16, HyperOS 3, 2560 x 1600 screen (main test device).
@@ -180,6 +186,8 @@ Needs JDK 17 and the Android SDK (platform 36).
 ```
 
 The APK is written to `app/build/outputs/apk/debug/`.
+
+<p align="center"><img src="docs/readme/sec_support.webp" alt="Support. Help MackDex grow." width="100%"></p>
 
 ## Support MackDex
 
@@ -211,6 +219,8 @@ MackDex is free, open source and built by one person, and it grows only when peo
 - **Refreshed screenshots, guides and FAQ.** Every release from 0.1.0 is written up in [docs/RELEASES.md](docs/RELEASES.md).
 
 ---
+
+<p align="center"><img src="docs/readme/sec_desktops.webp" alt="The four desktops. One shell, four desktops." width="100%"></p>
 
 ## The four desktops
 
@@ -333,6 +343,8 @@ Every layout has its own way to see all your open windows and jump between them,
 
 ---
 
+<p align="center"><img src="docs/readme/sec_features.webp" alt="What you get. Everything in the box." width="100%"></p>
+
 ## What you get
 
 **Desktop shell**
@@ -376,6 +388,8 @@ Every layout has its own way to see all your open windows and jump between them,
 </table>
 
 ---
+
+<p align="center"><img src="docs/readme/sec_terminal.webp" alt="The terminal. A real terminal, built in." width="100%"></p>
 
 ## The terminal
 
@@ -454,6 +468,8 @@ The plan is in [ROADMAP.md](ROADMAP.md). Bug reports and device test results fro
 - **Bugs and ideas:** [open an issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose), or use Contact inside MackDex, which opens the same form.
 - **Contributing:** read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 - **Developer:** see [About the developer](#about-the-developer).
+
+<p align="center"><img src="docs/readme/sec_about.webp" alt="About the developer. Who made MackDex." width="100%"></p>
 
 ## About the developer
 
