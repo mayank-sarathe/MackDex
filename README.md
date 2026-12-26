@@ -20,6 +20,7 @@
   <a href="https://www.linkedin.com/in/mayank-sarathe"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=LINKEDIN&message=FOLLOW&color=0A66C2&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0id2hpdGUiPjxwYXRoIGQ9Ik0yMC40NDcgMjAuNDUyaC0zLjU1NHYtNS41NjljMC0xLjMyOC0uMDI3LTMuMDM3LTEuODUyLTMuMDM3LTEuODUzIDAtMi4xMzYgMS40NDUtMi4xMzYgMi45Mzl2NS42NjdIOS4zNTFWOWgzLjQxNHYxLjU2MWguMDQ2Yy40NzctLjkgMS42MzctMS44NSAzLjM3LTEuODUgMy42MDEgMCA0LjI2NyAyLjM3IDQuMjY3IDUuNDU1djYuMjg2ek01LjMzNyA3LjQzM2MtMS4xNDQgMC0yLjA2My0uOTI2LTIuMDYzLTIuMDY1IDAtMS4xMzguOTItMi4wNjMgMi4wNjMtMi4wNjMgMS4xNCAwIDIuMDY0LjkyNSAyLjA2NCAyLjA2MyAwIDEuMTM5LS45MjUgMi4wNjUtMi4wNjQgMi4wNjV6bTEuNzgyIDEzLjAxOUgzLjU1NVY5aDMuNTY0djExLjQ1MnpNMjIuMjI1IDBIMS43NzFDLjc5MiAwIDAgLjc3NCAwIDEuNzI5djIwLjU0MkMwIDIzLjIyNy43OTIgMjQgMS43NzEgMjRoMjAuNDUxQzIzLjIgMjQgMjQgMjMuMjI3IDI0IDIyLjI3MVYxLjcyOUMyNCAuNzc0IDIzLjIgMCAyMi4yMjIgMGguMDAzeiIvPjwvc3ZnPg%3D%3D" alt="Follow on LinkedIn"></a>
   <a href="#support-mackdex"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=SUPPORT&message=MACKDEX&color=FF3B30&logo=githubsponsors&logoColor=white" alt="Support MackDex"></a>
   <a href="https://github.com/sponsors/mayank-sarathe"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=SPONSOR&message=ON+GITHUB&color=EA4AAA&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
+  <a href="https://razorpay.me/@mayanksarathe5518"><img src="https://img.shields.io/static/v1?style=for-the-badge&label=DONATE&message=UPI+%2F+CARD&color=0C7AE2&logo=razorpay&logoColor=white" alt="Donate by UPI or card with Razorpay"></a>
 </p>
 
 <p align="center">
@@ -188,7 +189,7 @@ MackDex is free, open source and built by one person, and it grows only when peo
 - **Tell a friend**, or show your desktop in the Discord. Screenshots are very welcome.
 - **Test on your device** (any brand) and report what works and what does not.
 - **Follow** [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe).
-- **Donate.** [Sponsor me on GitHub](https://github.com/sponsors/mayank-sarathe), once or monthly. It is always optional and never unlocks anything. The button inside MackDex will follow in a later build.
+- **Donate.** [Sponsor me on GitHub](https://github.com/sponsors/mayank-sarathe), once or monthly, or [donate in India with Razorpay](https://razorpay.me/@mayanksarathe5518) by UPI or card. It is always optional and never unlocks anything. The Sponsor button inside MackDex is in the source now and appears in the next release.
 
 ---
 
@@ -426,7 +427,26 @@ The short answers; the full list is in [docs/FAQ.md](docs/FAQ.md).
 - **Discord:** the Dynamic Mack community, [discord.gg/jEbw6UYEkN](https://discord.gg/jEbw6UYEkN): help, ideas, testing on other devices, and release news.
 - **Bugs and ideas:** [open an issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose), or use Contact inside MackDex, which opens the same form.
 - **Contributing:** read [CONTRIBUTING.md](CONTRIBUTING.md) first.
-- **Developer:** <img src="docs/author.jpg" width="20" height="20" alt="" align="center"> Mayank Sarathe (Dynamic_Mack) on [GitHub](https://github.com/mayank-sarathe), [Instagram](https://www.instagram.com/dynamic_mack) and [LinkedIn](https://www.linkedin.com/in/mayank-sarathe).
+- **Developer:** see [About the developer](#about-the-developer).
+
+## About the developer
+
+<table>
+<tr>
+<td width="110" valign="top"><img src="docs/author.jpg" width="96" height="96" alt="Mayank Sarathe"></td>
+<td valign="top">
+
+### Made by [**Mayank Sarathe**](https://github.com/mayank-sarathe) · *Dynamic_Mack*
+
+MackDex is designed, written, tested and released by **Mayank Sarathe**, an independent Android developer. He also makes [Mack Web Browser](https://github.com/mayank-sarathe/Mack-Web-Browser), the desktop-class browser that works with MackDex, and [VisionPath](https://github.com/mayank-sarathe/VisionPath-Showcase), a low-cost smart cane for blind and low-vision people.
+
+[GitHub](https://github.com/mayank-sarathe) · [Instagram @dynamic_mack](https://www.instagram.com/dynamic_mack) · [LinkedIn](https://www.linkedin.com/in/mayank-sarathe) · [Discord](https://discord.gg/jEbw6UYEkN)
+
+</td>
+</tr>
+</table>
+
+If you write about MackDex in a video, a post or a project, a mention of **Mayank Sarathe (Dynamic_Mack)** and a link back to this page is the credit that helps most.
 
 ## Credits and licence
 

@@ -607,7 +607,7 @@ class AccountActivity : AppCompatActivity() {
                 .putExtra(EXTRA_WELCOME, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         /** Set to a donation page (GitHub Sponsors, Buy Me a Coffee, Ko-fi, a UPI link) to show the Donate button. */
-        const val DONATE_URL = ""
+        const val DONATE_URL = "https://github.com/sponsors/mayank-sarathe"
         /** The Discord community invite. This invite never expires. */
         const val DISCORD_URL = "https://discord.gg/jEbw6UYEkN"
 
