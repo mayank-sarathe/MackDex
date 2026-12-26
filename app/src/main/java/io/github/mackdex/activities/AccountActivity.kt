@@ -609,7 +609,7 @@ class AccountActivity : AppCompatActivity() {
         /** Set to a donation page (GitHub Sponsors, Buy Me a Coffee, Ko-fi, a UPI link) to show the Donate button. */
         const val DONATE_URL = "https://github.com/sponsors/mayank-sarathe"
         /** The Discord community invite. This invite never expires. */
-        const val DISCORD_URL = "https://discord.gg/jEbw6UYEkN"
+        const val DISCORD_URL = "https://discord.gg/8YBNjNqHh2"
 
         fun intent(context: Context, tab: Int) = Intent(context, AccountActivity::class.java).putExtra(EXTRA_TAB, tab)
     }

@@ -24,4 +24,4 @@ has been rebuilt around four desktops since.
 ## Where it is going
 
 See [ROADMAP.md](../ROADMAP.md). Ideas and bug reports are welcome on
-[Discord](https://discord.gg/jEbw6UYEkN) or as [issues](https://github.com/mayank-sarathe/MackDex/issues/new/choose).
+[Discord](https://discord.gg/8YBNjNqHh2) or as [issues](https://github.com/mayank-sarathe/MackDex/issues/new/choose).

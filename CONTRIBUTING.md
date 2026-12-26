@@ -5,7 +5,7 @@ Thanks for wanting to help. MackDex is created and maintained by Mayank Sarathe 
 ## The rules
 
 1. **The maintainer decides what is merged.** Nothing reaches `main` without the maintainer's review and approval. Nobody else can push to `main`, force-push it or delete it.
-2. **Talk first for anything big.** Open an issue (or ask on [Discord](https://discord.gg/jEbw6UYEkN)) before starting a large feature, a redesign or a refactor, so work is not wasted. Small bug fixes can go straight to a pull request.
+2. **Talk first for anything big.** Open an issue (or ask on [Discord](https://discord.gg/8YBNjNqHh2)) before starting a large feature, a redesign or a refactor, so work is not wasted. Small bug fixes can go straight to a pull request.
 3. **One pull request, one change.** Keep it focused and explain what it does and how you tested it, including the device and Android version.
 4. **Licence.** By sending a pull request you agree that your contribution is licensed under the GNU GPL v3, like the rest of MackDex, and that you wrote it or have the right to share it. Sign your commits off (`git commit -s`) to say so.
 5. **No secrets and no one else's code.** Never commit keys, passwords, tokens or personal data. Do not copy code from projects whose licence is not GPL-v3 compatible. Keep the credits in [NOTICE](NOTICE) intact.
@@ -27,4 +27,4 @@ Only the maintainer builds and signs releases. APKs from anywhere else are not o
 
 ## Questions
 
-Ask on [Discord](https://discord.gg/jEbw6UYEkN) or open an issue.
+Ask on [Discord](https://discord.gg/8YBNjNqHh2) or open an issue.

@@ -146,7 +146,7 @@ Star the repository, tell a friend, report bugs, test on a device we have not tr
 is planned and will be shown in the Support page and in the README when it exists.
 
 **Where do I ask questions?**
-The **Dynamic Mack Discord**: <https://discord.gg/jEbw6UYEkN>. Bugs and ideas can also go to the
+The **Dynamic Mack Discord**: <https://discord.gg/8YBNjNqHh2>. Bugs and ideas can also go to the
 [issue tracker](https://github.com/mayank-sarathe/MackDex/issues/new/choose), or use **Contact** inside MackDex.
 
 **Is MackDex affiliated with Apple, Microsoft or Google?**
