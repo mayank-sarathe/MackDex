@@ -29,6 +29,7 @@
   <a href="#the-four-desktops">Screenshots</a> ·
   <a href="https://discord.gg/jEbw6UYEkN">Discord</a> ·
   <a href="#support-mackdex">Support</a> ·
+  <a href="#documents">Documents</a> ·
   <a href="docs/FAQ.md">FAQ</a> ·
   <a href="docs/RELEASES.md">History</a> ·
   <a href="CHANGELOG.md">Changelog</a>
@@ -59,7 +60,7 @@ It also suits people who already own a tablet and want it to behave like a lapto
 
 ---
 
-## Support MackDex
+## The Support page
 
 <table>
 <tr>
@@ -193,7 +194,15 @@ MackDex is free, open source and built by one person, and it grows only when peo
 
 ---
 
-## What is new in 0.3.8
+## What is new in 0.3.12
+
+- **Donate inside MackDex.** The Support page and About have a Donate button that opens GitHub Sponsors. The repository's Sponsor button and this page also list the Razorpay link for UPI and card in India. It is always optional and never unlocks anything. (0.3.12)
+- **Dialogs follow the desktop.** Settings list dialogs and every other dialog take the corner shape of the layout (14dp macOS, 8dp Windows 11, square Windows 10, 28dp ChromeOS) and a thin one-pixel outline. (0.3.11)
+- **The traffic-light switch redraws the bar at once**, and the macOS Launchpad closes with Esc, Back and a tap on its empty margin. (0.3.11)
+- **Work Mode uses Mack Web Browser.** The companion browser is a separate app ([Mack-Web-Browser](https://github.com/mayank-sarathe/Mack-Web-Browser)); MackDex keeps the meeting links, the "get it" card and the screen-frame service that only that browser can reach. The Launchpad scrolls with the wheel and the tray icons show live Wi-Fi and sound state. (0.3.10)
+- **Every release from 0.1.0** is written up in [docs/RELEASES.md](docs/RELEASES.md) and [CHANGELOG.md](CHANGELOG.md).
+
+### Earlier, in 0.3.8
 
 - **Dock marks.** A small dot under an app that is open in the background, a short bar under the one in front. Terminal windows count under the Terminal icon.
 - **Terminal upgrades.** Passwords show one `*` per key. `tx` passes your typing to the command and tab-completes Termux files. Optional **Termux bridge**: `mdx` in Termux asks, and you approve with your password in a MackDex terminal, like `sudo`.
@@ -421,6 +430,23 @@ The short answers; the full list is in [docs/FAQ.md](docs/FAQ.md).
 <details><summary><b>What do I need for the terminal to work well?</b></summary>Nothing for zsh, <code>jq</code> and <code>less</code>. Optional: Oh My Zsh (one tap in the Terminal menu) and Termux for <code>tx</code>. See <a href="#the-terminal">The terminal</a>.</details>
 <details><summary><b>Windows-key shortcuts open my phone maker's panels.</b></summary>Use Ctrl+Alt plus the same letter, or edit the shortcut in Settings, Keyboard.</details>
 <details><summary><b>Does MackDex collect data?</b></summary>No. No account, no analytics, no server. Everything stays on the device.</details>
+
+## Privacy and security
+
+- No account, no analytics, no server. Everything stays on the device.
+- The helper that gives MackDex window control is its own small process, paired once through Wireless debugging. It is not Shizuku and needs no root or computer.
+- Work Mode's screen-frame service is off by default and answers only to Mack Web Browser, checked by its signing certificate.
+- See [Independent by design](#independent-by-design) and [docs/AUDIT.md](docs/AUDIT.md).
+
+## What comes next
+
+The plan is in [ROADMAP.md](ROADMAP.md). Bug reports and device test results from phones other than the developer's tablet are the most useful help right now.
+
+## Documents
+
+- [Install guide](docs/INSTALL.md) · [FAQ](docs/FAQ.md) · [Release history](docs/RELEASES.md) · [Changelog](CHANGELOG.md)
+- [Terminal](docs/TERMINAL.md) · [zsh](docs/ZSH.md) · [Work Mode](docs/WORK.md) · [Browser link (IPC)](docs/BROWSER_IPC.md)
+- [Audit](docs/AUDIT.md) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md)
 
 ## Community and contact
 
