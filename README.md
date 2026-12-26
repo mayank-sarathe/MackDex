@@ -29,6 +29,7 @@
   <a href="#the-four-desktops">Screenshots</a> ·
   <a href="https://discord.gg/jEbw6UYEkN">Discord</a> ·
   <a href="#support-mackdex">Support</a> ·
+  <a href="#about-the-developer">About</a> ·
   <a href="#documents">Documents</a> ·
   <a href="docs/FAQ.md">FAQ</a> ·
   <a href="docs/RELEASES.md">History</a> ·
@@ -38,6 +39,8 @@
 <p align="center">
   <img src="docs/screenshots/hero-layouts.jpg" alt="MackDex in its four layouts: macOS, Windows 11, Windows 10 and ChromeOS" width="100%">
 </p>
+
+<p align="center"><sub>Made by <b>Mayank Sarathe</b> (Dynamic_Mack) · free software, GPL-3.0 · built on Smart Dock by axel358 and contributors · <a href="#about-the-developer">About the developer</a></sub></p>
 
 ---
 
@@ -59,6 +62,31 @@ Your apps are the ones you already have: Chrome, Docs, Sheets, Gmail, WhatsApp, 
 It also suits people who already own a tablet and want it to behave like a laptop, students sharing one device, and anyone who likes a desktop they can carry in a pocket.
 
 > **Honest note.** MackDex runs the Android apps on your device; it is not Windows or macOS and cannot run `.exe` or `.dmg` programs. Casting to a TV or monitor depends on your phone's own screen sharing, which MackDex does not control. So far the developer has tested MackDex on a Redmi Pad Pro 5G (Android 16, HyperOS 3) and a Samsung Galaxy S24. See [Tested on](#tested-on).
+
+---
+
+<p align="center"><img src="docs/readme/sec_about.webp" alt="About the developer. Who made MackDex." width="100%"></p>
+
+## About the developer
+
+<table>
+<tr>
+<td width="110" valign="top"><img src="docs/author.jpg" width="96" height="96" alt="Mayank Sarathe"></td>
+<td valign="top">
+
+### Made by [**Mayank Sarathe**](https://github.com/mayank-sarathe) · *Dynamic_Mack*
+
+MackDex is designed, written, tested and released by **Mayank Sarathe**, an independent Android developer. He also makes [Mack Web Browser](https://github.com/mayank-sarathe/Mack-Web-Browser), the desktop-class browser that works with MackDex, and [VisionPath](https://github.com/mayank-sarathe/VisionPath-Showcase), a low-cost smart cane for blind and low-vision people.
+
+[GitHub](https://github.com/mayank-sarathe) · [Instagram @dynamic_mack](https://www.instagram.com/dynamic_mack) · [LinkedIn](https://www.linkedin.com/in/mayank-sarathe) · [Discord](https://discord.gg/jEbw6UYEkN)
+
+</td>
+</tr>
+</table>
+
+**Credits in short.** Mayank Sarathe designs, writes, tests and releases MackDex. It began from [Smart Dock](https://github.com/axel358/smartdock) by axel358 and contributors, and keeps its GPL-3.0 licence and credits; the libraries and the project it grew from are listed in [Credits and licence](#credits-and-licence).
+
+If you write about MackDex in a video, a post or a project, a mention of **Mayank Sarathe (Dynamic_Mack)** and a link back to this page is the credit that helps most.
 
 ---
 
@@ -468,27 +496,6 @@ The plan is in [ROADMAP.md](ROADMAP.md). Bug reports and device test results fro
 - **Bugs and ideas:** [open an issue](https://github.com/mayank-sarathe/MackDex/issues/new/choose), or use Contact inside MackDex, which opens the same form.
 - **Contributing:** read [CONTRIBUTING.md](CONTRIBUTING.md) first.
 - **Developer:** see [About the developer](#about-the-developer).
-
-<p align="center"><img src="docs/readme/sec_about.webp" alt="About the developer. Who made MackDex." width="100%"></p>
-
-## About the developer
-
-<table>
-<tr>
-<td width="110" valign="top"><img src="docs/author.jpg" width="96" height="96" alt="Mayank Sarathe"></td>
-<td valign="top">
-
-### Made by [**Mayank Sarathe**](https://github.com/mayank-sarathe) · *Dynamic_Mack*
-
-MackDex is designed, written, tested and released by **Mayank Sarathe**, an independent Android developer. He also makes [Mack Web Browser](https://github.com/mayank-sarathe/Mack-Web-Browser), the desktop-class browser that works with MackDex, and [VisionPath](https://github.com/mayank-sarathe/VisionPath-Showcase), a low-cost smart cane for blind and low-vision people.
-
-[GitHub](https://github.com/mayank-sarathe) · [Instagram @dynamic_mack](https://www.instagram.com/dynamic_mack) · [LinkedIn](https://www.linkedin.com/in/mayank-sarathe) · [Discord](https://discord.gg/jEbw6UYEkN)
-
-</td>
-</tr>
-</table>
-
-If you write about MackDex in a video, a post or a project, a mention of **Mayank Sarathe (Dynamic_Mack)** and a link back to this page is the credit that helps most.
 
 ## Credits and licence
 
